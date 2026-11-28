@@ -1,6 +1,6 @@
 // Runs an n8n Code node body with mocked $() node outputs and a fixed clock.
 const fs = require('fs');
-function runNode(file, nodes, nowIso) {
+function runNode(file, nodes, nowIso, inputItems = []) {
   const code = fs.readFileSync(file, 'utf8');
   const RealDate = Date;
   const fixed = RealDate.parse(nowIso);
@@ -11,7 +11,8 @@ function runNode(file, nodes, nowIso) {
     const arr = nodes[name].map(json => ({ json }));
     return { all: () => arr, first: () => arr[0] };
   };
-  const fn = new Function('$', 'Date', '$execution', code);
-  return fn($, FakeDate, { id: 'test' })[0].json;
+  const $input = { all: () => inputItems.map(json => ({ json })), first: () => ({ json: inputItems[0] }) };
+  const fn = new Function('$', 'Date', '$execution', '$input', code);
+  return fn($, FakeDate, { id: 'test' }, $input)[0].json;
 }
 module.exports = { runNode };

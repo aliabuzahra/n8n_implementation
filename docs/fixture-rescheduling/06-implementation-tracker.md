@@ -66,3 +66,23 @@ diverges once WF-13 regenerates a rescheduled draft, which is the intended fix (
 - Post-deploy monitoring of WF-26/WF-13/WF-05 runs.
 - T03 single writer (WF-03/WF-04 drafts unpublished), T04 lineups/stats revalidation, WF-16 content lookup by
   content_id, global T14 audit across all competitions, dashboard and logging items.
+
+## T03 single writer — built as drafts 2026-11-28 21:07Z (not published)
+
+- New table `fixture_refresh_requests` (gBNLoYPWV2Eq9Vys): fixture_id, competition_id, season_year, reason,
+  provider_kickoff_at, stored_kickoff_at, requested_by, requested_at, request_status (PENDING/DONE/SKIPPED),
+  completed_at, completed_by_execution. Empty.
+- WF-03 draft: inserts NEW fixtures only (single inserter; runs cannot overlap: every 3h, 10 min timeout); known
+  fixtures with a different provider kickoff/status/venue → PENDING refresh request. Never writes an existing row.
+- WF-04 draft: no writes to 04_fixtures; refresh requests only; unknown fixtures reported as `not_yet_stored`.
+- WF-05 draft 4c8ecc59-faa4-43e5-8734-05ce26da5663: requested fixtures first (≤20, oldest first) whatever their
+  stored date; closes requests DONE/SKIPPED with CAS (id, requested_at, PENDING) after all fixture updates confirmed.
+  Diff vs live d191b6af verified (1 node rewritten, 3 nodes added, rewiring). With an empty table: same selection.
+- Tests: tests/t03.test.js 11/11, tests/wf03-normalize.test.js, tests/wf04-normalize.test.js, tests/wf05-t03.test.js.
+- Why not the WF-C14 lease: its resource list is fixed and expired-lease takeover is not single-winner (two callers can
+  both CAS a RUNNING row). Making WF-03 the only inserter avoids needing a lock at all.
+- Publish order when approved: WF-05, then WF-03, then WF-04. Rollback: WF-05 d191b6af, WF-03 b219fed1, WF-04 f6f08654.
+
+## Incident note 2026-11-28 ~20:59–21:01Z
+n8n stopped serving (MCP Bad Gateway, no executions started 20:58:41–21:01:24). Runs in flight were cut off and logged
+by WF-C02: WF-06 1071650, WF-C21 1071665 (and WF-10 1071662). WF-26's 21:00 tick was missed. Cause not visible from MCP.
