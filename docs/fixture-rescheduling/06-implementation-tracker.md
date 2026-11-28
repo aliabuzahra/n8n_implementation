@@ -86,3 +86,12 @@ diverges once WF-13 regenerates a rescheduled draft, which is the intended fix (
 ## Incident note 2026-11-28 ~20:59–21:01Z
 n8n stopped serving (MCP Bad Gateway, no executions started 20:58:41–21:01:24). Runs in flight were cut off and logged
 by WF-C02: WF-06 1071650, WF-C21 1071665 (and WF-10 1071662). WF-26's 21:00 tick was missed. Cause not visible from MCP.
+
+## Post-deploy monitoring
+- WF-05 d191b6af: runs 1071536 (20:51), 1071629 (20:56), 1071674 (21:01) — success.
+- WF-13 d6a37e08: run 1071598 (20:54) — success; Find Rescheduled Drafts found 0; 7/7 new drafts confirmed.
+- WF-26 f7284d11: 21:00 tick missed (n8n outage, see incident note). Run 1071921 (21:15) — success: 0 upcoming
+  (none in window), 1 result selected (fixture 1557484, catch-up), WF-22 new_rows 0, no container, no publication.
+- Pre-existing, not caused by this change: queue row 1187 `QUEUE_FINAL_FINAL_MATCH_RESULTS_EN_1557484_FT` is UNKNOWN
+  (`PROVIDER_RESULT_RECONCILIATION_REQUIRED`) since WF-23 failure 1067981 at 17:48Z. WF-26 re-selects it every run,
+  WF-22 skips UNKNOWN rows, so nothing is posted. Needs Instagram-side reconciliation (was it published?) before any retry.
