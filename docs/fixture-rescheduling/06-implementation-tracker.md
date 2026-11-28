@@ -45,3 +45,24 @@ WF-26 eligibility at 18 clock times (now, and every hour 2026-11-29 05:00Z–21:
 Result: **0 of 18 times differ.** Upcoming candidates tomorrow peak at 20 (11:00Z), identical in both; results identical.
 Meaning: on today's data the new code selects exactly what the old one does (no extra or duplicate posts). It only
 diverges once WF-13 regenerates a rescheduled draft, which is the intended fix (covered by local tests).
+
+## Production deployment — 2026-11-28 (approved by owner: "All confirmed")
+
+| Workflow | Published version | Previous (rollback) |
+|---|---|---|
+| WF-26 qDHcbLEBfMu7UFWA | f7284d11-19cc-47d9-b631-c6e90fe8e98b | b5c23fb2-5ad5-455b-803a-de0d9a7fe986 |
+| WF-13 2LFhsGsrW0mX3n3u | d6a37e08-5782-4c35-a1f5-dc843495c5fb | fc967b92-ac05-4c0d-89fd-63c8257044e9 |
+| WF-05 rWkYmbvuBymdWscS | d191b6af-a33b-42fb-ad7a-d84f0082b6de (PST refresh 6h → 1h; diff verified: one constant) | b773995d-93c3-4f41-8c2c-af0469f3b565 |
+
+### T14 data repair (execution 1071559, one-shot workflow fGfH21NVgGRk0VpS, inactive)
+- Queue rows 293, 347, 348 (`QUEUE_FINAL_FINAL_DAILY_UPCOMING_EN_1603085_20261106`, `…1603082_20261107`,
+  `…1603081_20261107`): QUEUED → PUBLISHED, `published_at` = parent carousel time, `details_json.reconciliation`
+  records parent publication 151 / 167, post ids and URLs. Compare-and-swap on id + queue_id + status + updated_at.
+- Drafts 4744, 4745, 4746 (pilot date-based keys, never approved/queued/published): generation_status → SUPERSEDED,
+  `details_json.reconciliation` names the canonical stable key. Compare-and-swap on id + key + PENDING + COMPLETED.
+- No deletes, no identifier changes. 3/3 and 3/3 saved.
+
+### Still open
+- Post-deploy monitoring of WF-26/WF-13/WF-05 runs.
+- T03 single writer (WF-03/WF-04 drafts unpublished), T04 lineups/stats revalidation, WF-16 content lookup by
+  content_id, global T14 audit across all competitions, dashboard and logging items.
