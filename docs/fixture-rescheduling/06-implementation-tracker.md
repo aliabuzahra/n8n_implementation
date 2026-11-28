@@ -15,3 +15,25 @@ Progress counts only verified work. Implementation 0/15 · Testing 0/15 · Deplo
    Instagram account. Approval is required before any save/publish, per the brief.
 2. **No isolated test environment.** There is no staging n8n instance or test Instagram account listed. Integration
    tests (T15) need either one, or test runs restricted to dry-run paths on production with is_test data.
+
+## Update 2026-11-28 — first changes saved to n8n (drafts, not published)
+
+| Workflow | New draft version | Published version (unchanged) | Change |
+|---|---|---|---|
+| WF-13 2LFhsGsrW0mX3n3u | d6a37e08-5782-4c35-a1f5-dc843495c5fb | fc967b92-ac05-4c0d-89fd-63c8257044e9 | T05/T06: `Find Rescheduled Drafts` reopens the existing pre-match draft on the same key when kickoff or venue changes; old queue/publication rows no longer block; only `PUBLISHING` blocks; pilot/_STALE keys ignored. `Insert Draft Records` writes `content_version = old + 1` on regeneration. Builds on the earlier unpublished drafts (same-key retire, upsert, saved-count check). |
+| WF-26 qDHcbLEBfMu7UFWA | f7284d11-19cc-47d9-b631-c6e90fe8e98b | b5c23fb2-5ad5-455b-803a-de0d9a7fe986 | T13: pre-match "already published" = fixture + announced kickoff, read from the immutable queue `content_snapshot`; an old schedule's post no longer blocks the current revision. Results path unchanged. |
+
+Verified: stored node code is byte-identical to `src/` (sha256), published versions unchanged.
+Tests: `node tests/fixture-rescheduling.test.js` 16/16 (incl. a test that reproduces the bug on the current
+published WF-26 code), `node tests/wf13-version-expression.test.js` 4/4.
+Downstream checked (read-only) for version-awareness: WF-14 (approval key includes version), WF-15 (stages
+`CONTENT_<draft>_v<n>`), WF-16 (job key `IMAGE_DRAFT_<row>_V<n>`), WF-21, WF-22 (keys by media/sha).
+
+Not done yet:
+- Production replay of old vs new WF-26 selection on a real run's inputs (MCP response too large; needs paging).
+- Publishing (needs approval). Order: WF-26 first, then WF-13. Rollback: publish the previous version ids above.
+- WF-16 looks up content by draft_key (last row wins); safe while ids are ascending, should key by content_id.
+- WF-05: postponed (PST) rows are refreshed only every 6h; likely why the Saudi fixtures were not upcoming
+  candidates at 12:15Z on 28 Nov. Proposed: 1h for PST (≤1 extra API call per run).
+- Carousel child queue rows stuck at QUEUED (RC3) and the pilot drafts 4744–4746: reconciliation (T14).
+- T03 single writer (WF-03/WF-04 drafts) — design still open, not safe to publish.

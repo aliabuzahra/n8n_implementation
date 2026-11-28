@@ -1,0 +1,1315 @@
+{
+  "id": "qDHcbLEBfMu7UFWA",
+  "name": "WF-26 — Instagram Auto-Publisher (every 15 min: Upcoming, Results & Standings Stories)",
+  "versionId": "b5c23fb2-5ad5-455b-803a-de0d9a7fe986",
+  "activeVersionId": "b5c23fb2-5ad5-455b-803a-de0d9a7fe986",
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "executionTimeout": 1500,
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all"
+  },
+  "nodes": [
+    {
+      "id": "27e43323-a3bc-4d2d-8f5d-d87ffb5162ce",
+      "name": "Hourly Cron Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/15 * * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "1deafd1f-08ea-4f85-a42b-bc79f26187f1",
+      "name": "Read Stored Fixtures",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "condition": "gte",
+              "keyName": "kickoff_at",
+              "keyValue": "={{ (() => { const now = Date.now(); const ksaMidnight = Date.parse(new Date(now + 3 * 3600000).toISOString().slice(0, 10) + 'T00:00:00+03:00'); return new Date(Math.min(ksaMidnight, now - 8 * 3600000) - 4 * 3600000).toISOString().slice(0, 19) + '+00:00'; })() }}"
+            },
+            {
+              "condition": "lte",
+              "keyName": "kickoff_at",
+              "keyValue": "={{ new Date(Date.now() + 34 * 3600000).toISOString().slice(0, 19) + '+00:00' }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "82ee4b79-0f68-426a-98ee-6a72b44931f8",
+      "name": "Read AI Content Drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1340,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "platform",
+              "condition": "eq",
+              "keyValue": "INSTAGRAM"
+            },
+            {
+              "keyName": "language",
+              "condition": "eq",
+              "keyValue": "en"
+            },
+            {
+              "keyName": "media_type",
+              "condition": "eq",
+              "keyValue": "IMAGE"
+            },
+            {
+              "keyName": "generation_status",
+              "condition": "eq",
+              "keyValue": "COMPLETED"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1000,
+        "orderBy": true,
+        "orderByColumn": "createdAt",
+        "orderByDirection": "DESC"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "98549d2c-8d94-4315-84c6-ba5e7e9c9f82",
+      "name": "Read Existing Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1560,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "80d45d48-14df-438d-972c-f64725458d98",
+      "name": "Read Existing Publications",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1780,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "73feac1a-b08e-47da-83cd-15c7615cffde",
+      "name": "Select Hourly Upcoming and Results Slots",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const rows = name => {\n  try { return $(name).all().map(i => i.json).filter(r => r && r.id != null); } catch { return []; }\n};\nconst obj = v => {\n  try { return typeof v === \"string\" ? JSON.parse(v || \"{}\") : (v ?? {}); } catch { return {}; }\n};\nconst now = Date.now();\nconst hourBucket = new Date(now).toISOString().slice(0, 13).replace(/[^0-9]/g, \"\");\n\nconst PRIORITY = {\n  \"39\": 1, \"307\": 2, \"2\": 3, \"140\": 4, \"135\": 5, \"78\": 6, \"61\": 7,\n  \"3\": 8, \"848\": 9, \"531\": 10, \"45\": 11, \"143\": 12, \"137\": 13, \"81\": 14, \"1\": 0,\n  \"66\": 15, \"48\": 12, \"40\": 17\n};\nconst COMP_NAME_EN = {\n  \"39\": \"Premier League\", \"307\": \"Roshn Saudi League\", \"2\": \"UEFA Champions League\",\n  \"140\": \"La Liga\", \"135\": \"Serie A\", \"78\": \"Bundesliga\", \"61\": \"Ligue 1\",\n  \"3\": \"UEFA Europa League\", \"848\": \"UEFA Conference League\", \"531\": \"UEFA Super Cup\",\n  \"45\": \"FA Cup\", \"143\": \"Copa del Rey\", \"137\": \"Coppa Italia\", \"81\": \"DFB Pokal\",\n  \"66\": \"Coupe de France\", \"48\": \"EFL Cup\", \"40\": \"EFL Championship\",\n  \"5\": \"UEFA Nations League\", \"36\": \"AFCON Qualifiers\", \"536\": \"CONCACAF Nations League\", \"10\": \"International Friendlies\"\n};\nconst compRank = cid => PRIORITY[String(cid)] ?? 99;\nconst compNameEn = cid => COMP_NAME_EN[String(cid)] || \"European Football\";\n\nfunction extractMatchMeta(fixture, draft) {\n  const raw = obj(fixture.raw_json);\n  const fx = raw.fixture || {};\n  const v = fx.venue || {};\n  const lg = raw.league || {};\n  const cap = String(draft.caption || \"\");\n  const koMatch = cap.match(/Kickoff:\\s*(\\d{4}-\\d{2}-\\d{2})\\s+(\\d{2}:\\d{2})/i);\n  const kDate = new Date(fixture.kickoff_at);\n  const ksaDate = Number.isFinite(kDate.getTime()) ? new Date(kDate.getTime() + 3 * 3600000) : null;\n  const match_date = (koMatch ? koMatch[1] : null) || (ksaDate ? ksaDate.toISOString().slice(0, 10) : \"2026-10-28\");\n  const kickoff_ksa = (koMatch ? koMatch[2] : null) || (ksaDate ? ksaDate.toISOString().slice(11, 16) : \"22:45\");\n  const kickoff_utc = Number.isFinite(kDate.getTime()) ? kDate.toISOString().slice(11, 16) : \"19:45\";\n  const competition_id = Number(fixture.competition_id);\n  const competition_name = compNameEn(competition_id);\n  const round_name = fixture.round_name || lg.round || \"Official Round\";\n  const venue_name = fixture.venue_name || v.name || \"Official Stadium\";\n  const venue_city = fixture.venue_city || v.city || \"Host City\";\n  const referee_name = String(fx.referee || \"\").split(\",\")[0].trim() || \"Official Appointed\";\n  const home_team_id = Number(fixture.home_team_id);\n  const away_team_id = Number(fixture.away_team_id);\n  return {\n    competition_id,\n    competition_name,\n    round_name,\n    match_date,\n    kickoff_ksa,\n    kickoff_utc,\n    venue_name,\n    venue_city,\n    referee_name,\n    home_team_id,\n    away_team_id,\n    home_logo_url: home_team_id ? `https://media.api-sports.io/football/teams/${home_team_id}.png` : \"\",\n    away_logo_url: away_team_id ? `https://media.api-sports.io/football/teams/${away_team_id}.png` : \"\",\n    competition_logo_url: competition_id ? `https://media.api-sports.io/football/leagues/${competition_id}.png` : \"\"\n  };\n}\n\n// Editorial exclusion: EFL Championship (league 40) is disabled; EFL Cup (48) remains enabled.\nconst fixtures = rows(\"Read Stored Fixtures\").filter(f => Number(f.competition_id) !== 40);\nconst drafts = rows(\"Read AI Content Drafts\").filter(d =>\n  Number(d.competition_id ?? -1) !== 40 &&\n  d.platform === \"INSTAGRAM\" &&\n  d.language === \"en\" &&\n  d.media_type === \"IMAGE\" &&\n  d.generation_status === \"COMPLETED\" &&\n  d.review_status !== \"REJECTED\"\n);\nconst queueRows = rows(\"Read Existing Queue\");\nconst pubRows = rows(\"Read Existing Publications\");\n\n// 2026-11-07: a slide counts as published only if it is really live — its own row is PUBLISHING/PUBLISHED,\n// or its container is a child of a published carousel. A container that was created but never published\n// (run ran out of time) is resumable, not \"published\".\nconst qObj = v => { try { return typeof v === \"string\" ? JSON.parse(v || \"{}\") : (v ?? {}); } catch { return {}; } };\nconst liveChildContainers = new Set();\nconst leadsWithoutChildren = [];\nfor (const q of queueRows) {\n  if (![\"PUBLISHING\", \"PUBLISHED\"].includes(q.queue_status)) continue;\n  const lp = qObj(q.details_json).live_publish || {};\n  const kids = String(lp.children || \"\").split(\",\").map(x => x.trim()).filter(Boolean);\n  if (kids.length) kids.forEach(k => liveChildContainers.add(k));\n  else if (lp.media_type === \"CAROUSEL_ALBUM\" || qObj(q.details_json).live_container?.is_carousel_item) leadsWithoutChildren.push(String(q.queue_id));\n}\n// Older carousels recorded no children list: fall back to the publication's fixture list for that queue suffix.\nconst legacyCarouselQueueIds = new Set();\nfor (const p of pubRows) {\n  if (p.publication_status !== \"PUBLISHED\" || !leadsWithoutChildren.includes(String(p.queue_id))) continue;\n  const m = String(p.queue_id).match(/^(QUEUE_.+_)(\\d+)(_[A-Z0-9]+)$/);\n  if (!m) continue;\n  for (const f of (qObj(p.raw_json).fixture_ids || [])) legacyCarouselQueueIds.add(m[1] + f + m[3]);\n}\nconst alreadyPublishedDraftKeys = new Set([\n  ...queueRows.filter(q => [\"PUBLISHING\", \"PUBLISHED\"].includes(q.queue_status)\n    || (String(q.provider_container_id ?? \"\").trim() !== \"\" && liveChildContainers.has(String(q.provider_container_id).trim()))\n    || legacyCarouselQueueIds.has(String(q.queue_id))).map(q => String(q.draft_key)),\n  ...pubRows.filter(p => p.publication_status === \"PUBLISHED\").map(p => String(p.draft_key))\n]);\n\nconst fixtureById = new Map(fixtures.map(f => [Number(f.fixture_id), f]));\n\n\nconst draftsByFixture = new Map();\nfor (const d of drafts) {\n  const fid = Number(d.fixture_id);\n  if (!draftsByFixture.has(fid)) draftsByFixture.set(fid, []);\n  draftsByFixture.get(fid).push(d);\n}\n// fixture-level \"already published\" per content type (covers REV_2 / re-generated drafts)\nconst publishedFixtureType = new Set();\nconst draftByKey = new Map(rows(\"Read AI Content Drafts\").map(d => [String(d.draft_key), d]));\nconst kickoffToken = d => {\n const key=String(d?.draft_key||\"\");\n const v=key.match(/CLASS_PRE_MATCH_\\d+_(\\d{8}T\\d{6}Z)/);\n const cap=String(d?.caption||\"\").match(/Kickoff:\\s*(\\d{4}-\\d{2}-\\d{2})\\s+(\\d{2}:\\d{2})/i);\n const t=cap?Date.parse(cap[1]+\"T\"+cap[2]+\":00+03:00\"):NaN;\n return v?v[1]:Number.isFinite(t)?new Date(t).toISOString().replace(/[-:]/g,\"\").replace(/\\.\\d{3}Z$/,\"Z\"):null;\n};\nconst keyToFixtureType = k => {\n const m=String(k||\"\").match(/CLASS_(PRE_MATCH|FULLTIME)_(\\d+)/);\n if(!m)return null;\n if(m[1]===\"FULLTIME\")return Number(m[2])+\"|FULLTIME_ANALYSIS\";\n const token=kickoffToken(draftByKey.get(String(k))||{draft_key:k});\n return Number(m[2])+\"|PRE_MATCH_ANALYSIS|\"+(token||\"UNKNOWN\");\n};\nfor(const k of alreadyPublishedDraftKeys){const ft=keyToFixtureType(k);if(ft)publishedFixtureType.add(ft);}\nconst isPublished=d=>alreadyPublishedDraftKeys.has(String(d.draft_key))||publishedFixtureType.has(keyToFixtureType(d.draft_key))||(d.content_type===\"PRE_MATCH_ANALYSIS\"&&publishedFixtureType.has(Number(d.fixture_id)+\"|PRE_MATCH_ANALYSIS|UNKNOWN\"));\n\n// Daily per-competition preview: target 4h before first kickoff; permit later readiness.\n// All scheduled fixtures on the same Saudi calendar date belong to one preview.\nconst ksaDay = ms => new Date(ms + 3 * 3600000).toISOString().slice(0,10);\nconst todayKsa = ksaDay(now);\nconst dayFixtures = fixtures.filter(f => {\n  const st = String(f.match_status ?? \"\").toUpperCase();\n  const k = Date.parse(f.kickoff_at);\n  return [\"\", \"NS\", \"TBD\", \"TIMED\"].includes(st) && Number.isFinite(k) && ksaDay(k) === todayKsa && k > now;\n});\nconst byCompetition = new Map();\nfor (const f of dayFixtures) {\n  const cid = Number(f.competition_id);\n  if (!byCompetition.has(cid)) byCompetition.set(cid, []);\n  byCompetition.get(cid).push(f);\n}\nconst upcomingCandidates = [];\nconst missingPrematchDrafts = [];\nfor (const [cid, group] of byCompetition) {\n  const firstKickoff = Math.min(...group.map(f => Date.parse(f.kickoff_at)));\n  const leadMinutes = (firstKickoff - now) / 60000;\n  // Never publish too early; if drafts become ready late, allow until first kickoff.\n  if (leadMinutes > 240 || leadMinutes <= 0) continue;\n  const chosen = [];\n  let incomplete = false;\n  let alreadyOut = 0;\n  for (const f of group) {\n    const fid = Number(f.fixture_id);\n    const pre = (draftsByFixture.get(fid) || []).filter(d => d.content_type === \"PRE_MATCH_ANALYSIS\" && kickoffToken(d) === new Date(Date.parse(f.kickoff_at)).toISOString().replace(/[-:]/g,\"\").replace(/\\.\\d{3}Z$/,\"Z\")).sort((a,b) => Number(b.id)-Number(a.id));\n    // 2026-11-07: skip only fixtures already live; the rest of the competition still gets its preview.\n    if (pre.some(isPublished)) { alreadyOut++; continue; }\n    if (!pre[0]) {\n      missingPrematchDrafts.push({fixture_id:fid,competition_id:cid,kickoff_at:f.kickoff_at,minutes_to_kickoff:Math.round((Date.parse(f.kickoff_at)-now)/60000)});\n      continue;\n    }\n    chosen.push({draft:pre[0],fixture:f,diffMinutes:(Date.parse(f.kickoff_at)-now)/60000,rank:compRank(cid)});\n  }\n  // Publish the competition preview with whatever PRE_MATCH drafts are ready.\n  // Missing fixtures are skipped and listed in missing_prematch_drafts; do not block the rest.\n  if (chosen.length > 0) upcomingCandidates.push(...chosen);\n}\nupcomingCandidates.sort((a,b) => (a.rank-b.rank) || (a.diffMinutes-b.diffMinutes) || (Number(a.fixture.fixture_id)-Number(b.fixture.fixture_id)));\n\n// Post 2: results — ONLY matches that FINISHED in the previous hour (+ small grace; per-match dedup prevents doubles)\nconst RESULTS_WINDOW_MIN = 60;\nconst RESULTS_GRACE_MIN = 20;        // overlap with previous run so nothing slips between runs\nconst RESULTS_EARLY_MIN = 20;        // estimate may be slightly after the real final whistle\nconst LATE_DRAFT_MAX_MIN = 180;      // a match whose FT draft only became ready after the last run\n// 2026-11-08: catch-up. A result that missed its window (run crashed or timed out on a busy evening)\n// is still posted up to 8h after full time; at most MAX_RESULTS_PER_RUN per run so runs never time out.\nconst RESULTS_CATCHUP_MAX_MIN = 480;\nconst MAX_RESULTS_PER_RUN = 10;\nconst resultsCandidates = [];\nconst missingFulltimeDrafts = [];\nfor (const f of fixtures) {\n  const st = String(f.match_status ?? \"\").toUpperCase();\n  if (![\"FT\", \"AET\", \"PEN\"].includes(st)) continue;\n  const fid = Number(f.fixture_id);\n  const raw = obj(f.raw_json);\n  const kMs = Date.parse(f.kickoff_at);\n  const secondHalfSec = Number(raw?.fixture?.periods?.second);\n  const extra = st === \"FT\" ? 0 : (st === \"AET\" ? 35 : 50);\n  let endMs = NaN, endSource = \"\";\n  if (Number.isFinite(secondHalfSec) && secondHalfSec > 0) { endMs = secondHalfSec * 1000 + (52 + extra) * 60000; endSource = \"second_half_start+52m\"; }\n  else if (Number.isFinite(kMs)) { endMs = kMs + (112 + extra) * 60000; endSource = \"kickoff+112m\"; }\n  else { endMs = Date.parse(f.last_synced_at || f.updated_at); endSource = \"last_synced\"; }\n  const finishedAgoMin = Number.isFinite(endMs) ? ((now - endMs) / 60000) : 9999;\n  const ft = (draftsByFixture.get(fid) || []).filter(d => d.content_type === \"FULLTIME_ANALYSIS\").sort((a, b) => Number(b.id) - Number(a.id));\n  const inWindow = finishedAgoMin >= -RESULTS_EARLY_MIN && finishedAgoMin <= (RESULTS_WINDOW_MIN + RESULTS_GRACE_MIN);\n  const draftReadyMs = ft[0] ? Date.parse(ft[0].created_at || ft[0].createdAt || \"\") : NaN;\n  const lateDraft = !inWindow && finishedAgoMin > 0 && finishedAgoMin <= LATE_DRAFT_MAX_MIN && Number.isFinite(draftReadyMs) && (now - draftReadyMs) <= 65 * 60000;\n  const catchUp = !inWindow && !lateDraft && finishedAgoMin > 0 && finishedAgoMin <= RESULTS_CATCHUP_MAX_MIN;\n  if (!inWindow && !lateDraft && !catchUp) continue;\n  if (ft.some(isPublished)) continue;\n  const chosen = ft[0];\n  if (!chosen) { missingFulltimeDrafts.push({ fixture_id: fid, competition_id: Number(f.competition_id), home_team: f.home_team_name, away_team: f.away_team_name, status: st, finished_ago_min: Math.round(finishedAgoMin) }); continue; }\n  resultsCandidates.push({ draft: chosen, fixture: f, rank: compRank(f.competition_id), kMs: Number.isFinite(kMs) ? kMs : 0, finishedAgoMin: Math.round(finishedAgoMin), endSource, lateDraft });\n}\nresultsCandidates.sort((a, b) => (a.rank - b.rank) || (b.kMs - a.kMs) || (Number(a.fixture.fixture_id) - Number(b.fixture.fixture_id)));\nconst resultsOverflow = resultsCandidates.splice(MAX_RESULTS_PER_RUN).map(c => Number(c.fixture.fixture_id));\n\n\n// ===== Per-competition grouping: one post per competition per content type =====\nconst COMP_TAGS = {\n  \"39\": \"#PremierLeague #EPL\", \"307\": \"#RoshnSaudiLeague #SaudiProLeague\", \"2\": \"#ChampionsLeague #UCL\",\n  \"140\": \"#LaLiga\", \"135\": \"#SerieA\", \"78\": \"#Bundesliga\", \"61\": \"#Ligue1\",\n  \"3\": \"#EuropaLeague #UEL\", \"848\": \"#ConferenceLeague #UECL\", \"531\": \"#UEFASuperCup\",\n  \"45\": \"#FACup\", \"143\": \"#CopaDelRey\", \"137\": \"#CoppaItalia\", \"81\": \"#DFBPokal\",\n  \"66\": \"#CoupeDeFrance\", \"48\": \"#CarabaoCup #EFLCup\", \"40\": \"#EFLChampionship\", \"1\": \"#WorldCup\"\n};\n// Instagram API carousel limit is 20 (Meta Content Publishing docs, checked 2026-11-07). Groups are split evenly.\n// SAFE_SLIDES: if Instagram rejects a >10-slide carousel, the precomputed fallback_parts (<=10 each) are published instead.\nconst MAX_SLIDES = 20;\nconst SAFE_SLIDES = 10;\nconst evenChunks = (arr, max) => { const n = Math.ceil(arr.length / max) || 1, size = Math.ceil(arr.length / n); const out = []; for (let k = 0; k < n; k++) out.push(arr.slice(k * size, (k + 1) * size)); return out.filter(c => c.length); };\n// 2026-11-08: Instagram refuses API posts at 50 in a rolling 24h on this account (it reports quota_total 100).\n// Uses Instagram's real count (\"Read IG Publishing Quota\"), so the cap is the real limit: post only while used < 50.\nconst IG_DAILY_CAP = 50;\nconst tagify = s => \"#\" + String(s || \"\").normalize(\"NFD\").replace(/[̀-ͯ]/g, \"\").replace(/[^A-Za-z0-9]/g, \"\");\nfunction groupByComp(cands) {\n  const days = new Map();\n  for (const c of cands) {\n    const ms = Date.parse(c.fixture.kickoff_at);\n    if (!Number.isFinite(ms)) throw new Error(\"Invalid kickoff for fixture \" + c.fixture.fixture_id);\n    const ksa = new Date(ms + 10800000).toISOString().slice(0,16).replace(/[^0-9]/g,\"\");\n    const cid = Number(c.fixture.competition_id);\n    const day = ksa.slice(0,8);\n    const key = cid + \"_\" + day;\n    if (!days.has(key)) days.set(key,{competition_id:cid,rank:c.rank,day,items:[]});\n    days.get(key).items.push({candidate:c,ksa});\n  }\n  const groups = [];\n  for (const d of days.values()) {\n    d.items.sort((a,b)=>a.ksa.localeCompare(b.ksa)||Number(a.candidate.fixture.fixture_id)-Number(b.candidate.fixture.fixture_id));\n    // Split order (2026-11-07): 1) group by kickoff time, 2) split any time group over MAX_SLIDES evenly,\n    // 3) merge neighbouring groups (in kickoff order) while they still fit in MAX_SLIDES.\n    const times = [];\n    for (const x of d.items) {\n      const last = times[times.length - 1];\n      if (last && last.ksa === x.ksa) last.items.push(x.candidate); else times.push({ ksa: x.ksa, items: [x.candidate] });\n    }\n    const pieces = times.flatMap(t => evenChunks(t.items, MAX_SLIDES));\n    const merged = [];\n    for (const piece of pieces) {\n      const last = merged[merged.length - 1];\n      if (last && last.length + piece.length <= MAX_SLIDES) last.push(...piece); else merged.push([...piece]);\n    }\n    merged.forEach((items, i) => groups.push({ competition_id: d.competition_id, rank: d.rank, kickoff_ksa_key: merged.length === 1 ? d.day : d.day + \"_\" + String(i + 1).padStart(2, \"0\"), items }));\n  }\n  return groups.sort((a,b)=>(a.rank-b.rank)||(a.competition_id-b.competition_id)||a.kickoff_ksa_key.localeCompare(b.kickoff_ksa_key));\n}\nconst upcomingGroups = groupByComp(upcomingCandidates);\n// 2026-11-08: top leagues keep one post per result; cups and other competitions are grouped into one\n// carousel per competition + kickoff time (KSA) to stay well under Instagram's daily limit.\nconst SINGLE_RESULT_COMPS = new Set([39, 140, 135, 78, 61, 307, 2]);\nconst resultsGroups = [];\n{\n  const byKey = new Map();\n  for (const c of resultsCandidates) {\n    const cid = Number(c.fixture.competition_id);\n    if (SINGLE_RESULT_COMPS.has(cid)) { resultsGroups.push({ competition_id: cid, rank: c.rank, items: [c] }); continue; }\n    const k = cid + \"_\" + new Date((c.kMs || 0) + 10800000).toISOString().slice(0, 16);\n    if (!byKey.has(k)) byKey.set(k, { competition_id: cid, rank: c.rank, items: [] });\n    byKey.get(k).items.push(c);\n  }\n  for (const g of byKey.values()) { g.items.sort((a, b) => Number(a.fixture.fixture_id) - Number(b.fixture.fixture_id)); resultsGroups.push(g); }\n  resultsGroups.sort((a, b) => (a.rank - b.rank) || (a.competition_id - b.competition_id));\n}\n\n// Instagram API publishing cap (rolling 24h) — estimate from our own publication log + standings story trackers\nconst dayAgo = now - 24 * 3600000;\nconst pubIds24h = new Set();\nfor (const p of pubRows) {\n  if (p.publication_status !== \"PUBLISHED\") continue;\n  const t = Date.parse(p.published_at || p.created_at);\n  if (Number.isFinite(t) && t >= dayAgo) pubIds24h.add(String(p.platform_post_id || p.publication_id || p.id));\n}\nlet stories24h = 0;\nfor (const q of queueRows) {\n  if (!(Number(q.id) >= 1 && Number(q.id) <= 8)) continue;\n  const t = Date.parse(q.published_at || \"\");\n  if (Number.isFinite(t) && t >= dayAgo) stories24h++;\n}\nconst used24hEstimate = pubIds24h.size + stories24h;\n// Prefer Instagram's own count (content_publishing_limit.quota_usage); fall back to our estimate.\nlet igQuotaUsage = null;\ntry { const qd = $(\"Read IG Publishing Quota\").first().json; const u = Number(qd && qd.data && qd.data[0] && qd.data[0].quota_usage); if (Number.isFinite(u)) igQuotaUsage = u; } catch (e) {}\nconst used24h = igQuotaUsage === null ? used24hEstimate : Math.max(igQuotaUsage, 0);\nlet capRemaining = Math.max(0, IG_DAILY_CAP - used24h);\n\nconst selectedSlots = [];\nconst posts = [];\nconst deferredUpcoming = [];\nconst deferredResults = [];\nconst deferredDueToCap = [];\nlet postOrder = 0;\n\n// Caption v3 (2026-10-29): no \"Slide N:\" labels, no placeholder venue/referee, normalized city names, English-only text.\nconst CAP_PLACEHOLDERS = new Set([\"\", \"official stadium\", \"host city\", \"official appointed\", \"official round\", \"tbd\", \"n/a\"]);\nconst CITY_FIX = { \"daman\": \"Dammam\", \"ad-dammam\": \"Dammam\", \"ad dammam\": \"Dammam\", \"er-riyadh\": \"Riyadh\", \"ar-riyadh\": \"Riyadh\", \"jiddah\": \"Jeddah\", \"jedda\": \"Jeddah\", \"makkah al mukarramah\": \"Makkah\", \"al-madinah\": \"Madinah\", \"buraydah\": \"Buraidah\" };\nconst capClean = v => { const t = String(v ?? \"\").replace(/[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]+/g, \"\").replace(/\\s{2,}/g, \" \").replace(/^[\\s,·\\-–—|()]+|[\\s,·\\-–—|(]+$/g, \"\").trim(); return CAP_PLACEHOLDERS.has(t.toLowerCase()) ? \"\" : t; };\nconst capCity = v => { const c = capClean(v); return CITY_FIX[c.toLowerCase()] || c; };\nconst capVenue = s => { const vn = capClean(s.venue_name); let vc = capCity(s.venue_city); if (vc && vn.toLowerCase().includes(vc.toLowerCase())) vc = \"\"; return [vn, vc].filter(Boolean).join(\", \"); };\nfunction buildCaption(type, compName, rounds, items) {\n  const isUp = type === \"UPCOMING_NEXT_HOUR\";\n  const n = items.length;\n  const rnd = rounds.map(capClean).filter(Boolean);\n  const head = `🏆 ${capClean(compName)}${rnd.length ? \" • \" + rnd.join(\" / \") : \"\"}`;\n  const sub = isUp\n    ? (n > 1 ? `⚽🔥 TODAY’S FIXTURES — ${n} matches (swipe 👉)` : `⚽🔥 TODAY’S FIXTURES`)\n    : (n > 1 ? `🏁🔥 FULL-TIME RESULTS — ${n} matches (swipe 👉)` : `🏁🔥 FULL-TIME RESULT`);\n  const lines = items.map(s => {\n    const home = capClean(s.home_team), away = capClean(s.away_team);\n    const venue = capVenue(s);\n    const ref = capClean(s.referee_name);\n    if (isUp) {\n      const l = [`⚽ ${home} vs ${away}`, `📅 ${s.match_date} | ⏰ ${s.kickoff_ksa} KSA (UTC+3) / ${s.kickoff_utc} UTC`];\n      const l3 = [venue ? `🏟️ ${venue}` : \"\", ref ? `👨‍⚖️ Referee: ${ref}` : \"\"].filter(Boolean).join(\" | \");\n      if (l3) l.push(l3);\n      return l.join(\"\\n\");\n    }\n    const extra = s.pens ? ` (${s.pens} on penalties)` : (s.match_status === \"AET\" ? \" (after extra time)\" : \"\");\n    const l = [`🏁 ${home} ${s.home_score ?? \"\"}-${s.away_score ?? \"\"} ${away}${extra}`];\n    if (venue) l.push(`🏟️ ${venue}`);\n    return l.join(\"\\n\");\n  });\n  const footer = isUp\n    ? `📊 ${n > 1 ? \"Swipe through the cards\" : \"On the card\"}: official crests, kickoff in KSA (UTC+3) & UTC, date and stadium.`\n    : `📊 ${n > 1 ? \"Swipe through the cards\" : \"On the card\"}: final score, half-time score, goalscorers and key match stats.`;\n  const teamTags = [];\n  for (const s of items) for (const t of [s.home_team, s.away_team]) { const tg = tagify(t); if (tg.length > 2 && !teamTags.includes(tg)) teamTags.push(tg); }\n  const typeTags = isUp ? \"#MatchPreview #UpcomingMatches\" : \"#FullTime #FootballResults\";\n  const tags = [(COMP_TAGS[String(items[0].competition_id)] || \"\").split(\" \")[0], ...(!isUp && items.length === 1 ? teamTags.slice(0, 2) : []), isUp ? \"#UpcomingMatches\" : \"#FullTime\", \"#LeaguesRoundup\"].filter(Boolean).join(\" \").split(/\\s+/).filter((t,i,a) => a.findIndex(x => x.toLowerCase() === t.toLowerCase()) === i).slice(0,5).join(\" \");\n  return `${head}\\n${sub}\\n\\n${lines.join(\"\\n\\n\")}\\n\\n${footer}\\n\\n${tags}`.replace(/[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]+/g, \"\");\n}\n\nfunction emitGroups(groups, type, deferredList) {\n  for (const g of groups) {\n    const parts = evenChunks(g.items, MAX_SLIDES);\n    for (let part = 0; part < parts.length; part++) {\n    const slice = parts[part];\n    if (capRemaining <= 0) { for (const c of slice) { deferredDueToCap.push(Number(c.fixture.fixture_id)); deferredList.push(Number(c.fixture.fixture_id)); } continue; }\n    capRemaining--;\n    postOrder++;\n    const isUp = type === \"UPCOMING_NEXT_HOUR\";\n    const group = isUp\n      ? \"CAROUSEL_UPCOMING_\" + g.competition_id + \"_EN_\" + g.kickoff_ksa_key + \"_PART_\" + (part + 1)\n      : \"CAROUSEL_RESULTS_\" + g.competition_id + \"_\" + slice[0].fixture.fixture_id + \"_EN\";\n    const groupSlots = slice.map((item, idx) => {\n      const meta = extractMatchMeta(item.fixture, item.draft);\n      const base = {\n        slot_type: type,\n        carousel_group: group,\n        post_order: postOrder,\n        slide_index: idx + 1,\n        total_slides: slice.length,\n        window_matches_count: slice.length,\n        language: \"en\",\n        draft_key: item.draft.draft_key,\n        fixture_id: Number(item.draft.fixture_id),\n        home_team_id: meta.home_team_id,\n        away_team_id: meta.away_team_id,\n        competition_id: meta.competition_id,\n        home_team: item.fixture.home_team_name,\n        away_team: item.fixture.away_team_name,\n        competition_name: meta.competition_name,\n        round_name: meta.round_name,\n        match_date: meta.match_date,\n        kickoff_ksa: meta.kickoff_ksa,\n        kickoff_utc: meta.kickoff_utc,\n        venue_name: meta.venue_name,\n        venue_city: meta.venue_city,\n        referee_name: meta.referee_name,\n        home_logo_url: meta.home_logo_url,\n        away_logo_url: meta.away_logo_url,\n        competition_logo_url: meta.competition_logo_url,\n        headline: item.draft.headline,\n        caption: item.draft.caption,\n        hashtags: item.draft.hashtags,\n        decision: \"APPROVED\",\n        content_version: Number(item.draft.content_version || 1),\n        expected_updated_at: item.draft.updated_at,\n        review_request_id: (isUp ? \"DAILY_UPCOMING_EN_\" : \"MATCH_RESULTS_EN_\") + item.draft.fixture_id + \"_\" + (isUp ? todayKsa.replace(/-/g,\"\") : \"FT\"),\n        reviewer_id: \"HOURLY_AUTO_SCHEDULER\",\n        reviewer_name: \"Hourly Auto Publisher\",\n        review_note: (isUp ? \"Hourly upcoming \" : \"Hourly full-time results (finished in last hour) \") + meta.competition_name + \" post (\" + (idx + 1) + \"/\" + slice.length + \")\"\n      };\n      if (isUp) base.kickoff_at = item.fixture.kickoff_at;\n      else {\n        base.home_score = item.fixture.home_goals;\n        base.away_score = item.fixture.away_goals;\n        base.pens = (() => { const p = obj(item.fixture.raw_json).score?.penalty; return p && p.home != null ? p.home + \"-\" + p.away : \"\"; })();\n        base.match_status = String(item.fixture.match_status || \"FT\").toUpperCase();\n      }\n      return base;\n    });\n    const rounds = [...new Set(groupSlots.map(s => s.round_name))];\n    const postCaption = buildCaption(type, groupSlots[0].competition_name, rounds, groupSlots);\n    for (const s of groupSlots) { s.group_caption = postCaption; selectedSlots.push(s); }\n    const fallbackParts = groupSlots.length > SAFE_SLIDES\n      ? evenChunks(groupSlots, SAFE_SLIDES).map(sub => ({ draft_keys: sub.map(x => String(x.draft_key)), slides: sub.length, caption: buildCaption(type, sub[0].competition_name, [...new Set(sub.map(x => x.round_name))], sub) }))\n      : [];\n    posts.push({ post_order: postOrder, slot_type: type, carousel_group: group, competition_id: g.competition_id, competition_name: groupSlots[0].competition_name, format: slice.length > 1 ? \"CAROUSEL\" : \"SINGLE_IMAGE\", slides: slice.length, fixture_ids: groupSlots.map(s => s.fixture_id), fallback_parts: fallbackParts });\n    }\n  }\n}\n// Upcoming posts first (time-sensitive), then results; each ordered by competition importance\nemitGroups(upcomingGroups, \"UPCOMING_NEXT_HOUR\", deferredUpcoming);\nemitGroups(resultsGroups, \"RESULTS_LAST_HOUR\", deferredResults);\nconst capWarning = (upcomingGroups.length + resultsGroups.length) > Math.max(0, IG_DAILY_CAP - used24h)\n  ? `IG_DAILY_CAP: run wanted ${upcomingGroups.length + resultsGroups.length} posts but only ${Math.max(0, IG_DAILY_CAP - used24h)} of ${IG_DAILY_CAP} remain (used ~${used24h} in last 24h); deferred fixtures: ${deferredDueToCap.join(\",\")}`\n  : \"\";\n\n// Standings Stories are rendered by WF-27 (on table change, snapshot hash) and parked on tracker rows 1-8 of\n// table 12 as details_json.pending_story. A story is due only while pending_story.standings_hash differs from\n// the last published standings_hash; WF-23 rewrites details_json on publish, which clears the pending state.\nconst STANDINGS_TRACKERS = { 1: \"Premier League\", 2: \"EFL Championship\", 3: \"La Liga\", 4: \"Serie A\", 5: \"Bundesliga\", 6: \"Ligue 1\", 7: \"Roshn Saudi League\", 8: \"UEFA Champions League\" };\nconst pendingStandingsStories = [];\nconst storiesDeferredByCap = [];\nlet storyCapLeft = Math.max(0, IG_DAILY_CAP - used24h - posts.length);\nfor (const [idStr, name] of Object.entries(STANDINGS_TRACKERS)) {\n  const id = Number(idStr);\n  const qRow = rows(\"Read Existing Queue\").find(q => Number(q.id) === id) || queueRows.find(q => Number(q.id) === id);\n  const qDet = obj(qRow?.details_json);\n  const ps = qDet.pending_story;\n  if (!ps || typeof ps !== \"object\") continue;\n  const h = String(ps.standings_hash ?? \"\");\n  if (!/^[a-f0-9]{16}$/.test(h) || h === String(qDet.standings_hash ?? \"\")) continue;\n  const cid = Number(qDet.competition_id);\n  if (cid === 40) continue;\n  if (String(ps.blob_key || \"\") !== `BLOB_STORY_STANDINGS_${cid}_${h}` || String(ps.media_id || \"\") !== `MEDIA_STORY_STANDINGS_${cid}_${h}`) continue;\n  if (!String(ps.image_url || \"\").endsWith(`asset=${ps.blob_key}`)) continue;\n  if (storyCapLeft <= 0) { storiesDeferredByCap.push(id); continue; }\n  storyCapLeft--;\n  pendingStandingsStories.push({ tracker_row_id: id, competition_id: cid, competition_name_en: name, standings_hash: h, media_id: ps.media_id, image_url: ps.image_url, tracker_status: String(qRow?.queue_status || \"PUBLISHED\") });\n}\n\nreturn [{\n  json: {\n    has_work: selectedSlots.length > 0,\n    has_standings_stories: pendingStandingsStories.length > 0,\n    language: \"en\",\n    hour_bucket: hourBucket,\n    executed_at: new Date(now).toISOString(),\n    upcoming_window_matches: selectedSlots.filter(s => s.slot_type === \"UPCOMING_NEXT_HOUR\").length,\n    results_window_matches: selectedSlots.filter(s => s.slot_type === \"RESULTS_LAST_HOUR\").length,\n    selected_posts_count: posts.length,\n    selected_count: selectedSlots.length,\n    planned_posts: posts,\n    selected_slots: selectedSlots,\n    pending_standings_stories: pendingStandingsStories,\n    standings_stories_deferred_by_cap: storiesDeferredByCap,\n    deferred_upcoming: deferredUpcoming,\n    deferred_results_next_run: [...deferredResults, ...resultsOverflow],\n    deferred_due_to_ig_cap: deferredDueToCap,\n    ig_cap: { daily_cap: IG_DAILY_CAP, used_last_24h_estimate: used24h, ig_quota_usage: igQuotaUsage, own_log_estimate: used24hEstimate, planned_this_run: posts.length + pendingStandingsStories.length, warning: capWarning || null },\n    missing_prematch_drafts: missingPrematchDrafts,\n    missing_fulltime_drafts: missingFulltimeDrafts\n  }\n}];\n"
+      }
+    },
+    {
+      "id": "5fe93619-5e02-4a0f-bba1-415da402e897",
+      "name": "Has Hourly Posts To Publish",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2220,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.has_work }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "65ddbe9a-1510-428c-9d74-f2d41547907c",
+      "name": "Emit Selected Drafts For Text Approval",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const slots = $('Guard Daily Preview Completeness').first().json.selected_slots || [];\nreturn slots.map(s => ({ json: s }));"
+      }
+    },
+    {
+      "id": "2f96c6e0-6808-4070-a7f1-1c4c3582f289",
+      "name": "Approve Selected Drafts Text (WF-14)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2660,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "each",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "v6iPNPB9VON8O5GL"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "b46091f5-9122-4b1f-ad48-d694c43acf15",
+      "name": "Stage and Render Media Cards (WF-16)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2880,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "m8fjlUyDYBvKx2Pi"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0bf9309c-3c6b-4b24-88fb-3c603016508b",
+      "name": "Read Approved Drafts After Render",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3100,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "approval_status",
+              "keyValue": "APPROVED"
+            },
+            {
+              "condition": "gte",
+              "keyName": "updated_at",
+              "keyValue": "={{ new Date(Date.now() - 14 * 86400000).toISOString() }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b73578d7-9b32-4c5d-89d0-6443e550cd0e",
+      "name": "Read Validated Media Assets",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3320,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "validation_status",
+              "keyValue": "VALIDATED"
+            },
+            {
+              "condition": "gte",
+              "keyName": "updated_at",
+              "keyValue": "={{ new Date(Date.now() - 14 * 86400000).toISOString() }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7e7d3e58-e52b-47d8-a715-cc55b5866564",
+      "name": "Prepare Final Media Approvals",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3540,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const rows = name => {\n  try { return $(name).all().map(i => i.json).filter(r => r && r.id != null); } catch { return []; }\n};\nconst slots = $('Guard Daily Preview Completeness').first().json.selected_slots || [];\nconst drafts = new Map(rows('Read Approved Drafts After Render').map(d => [String(d.draft_key), d]));\nconst medias = rows('Read Validated Media Assets');\n\n// 2026-11-07: slides already in the publishing queue were final-approved in an earlier run; skip them so a\n// resumed carousel does not spend the run re-approving. Keep one replay if nothing is new, so the chain\n// (WF-22 -> containers -> publish) still runs and can finish the resumed carousel.\nconst queuedIds = new Set(rows('Read Existing Queue').map(q => String(q.queue_id)));\nconst out = [];\nlet firstReplay = null;\nfor (const s of slots) {\n  const d = drafts.get(String(s.draft_key));\n  if (!d || d.approval_status !== 'APPROVED') continue;\n  const m = medias.find(x => String(x.draft_key) === String(s.draft_key) && Number(x.content_version) === Number(d.content_version) && x.validation_status === 'VALIDATED');\n  if (!m) continue;\n  const item = {\n    json: {\n      slot_type: s.slot_type,\n      draft_key: d.draft_key,\n      review_request_id: 'FINAL_' + s.review_request_id,\n      reviewer_id: 'HOURLY_AUTO_SCHEDULER',\n      reviewer_name: 'Hourly Auto Publisher',\n      media_id: m.media_id,\n      account_id: 'INSTAGRAM_leaguesroundup',\n      decision: 'APPROVED',\n      expected_asset_sha256: m.asset_sha256,\n      expected_draft_updated_at: d.updated_at,\n      review_note: s.review_note\n    }\n  };\n  if (queuedIds.has('QUEUE_FINAL_FINAL_' + String(s.review_request_id || ''))) { if (!firstReplay) firstReplay = item; continue; }\n  out.push(item);\n}\nif (!out.length && firstReplay) out.push(firstReplay);\nreturn out;"
+      }
+    },
+    {
+      "id": "e6143278-5bf7-4717-b61e-978dbbe2ae84",
+      "name": "Approve Final Media Cards (WF-21)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3760,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "each",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iUUllHmfL4DAnzRw"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "c993e11c-81aa-4e02-994e-547bc69c363f",
+      "name": "Build Publishing Queue (WF-22)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3980,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "03cqlJWwehdZojLJ"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "28aacfdf-ccee-4724-86c0-18039c7e68d6",
+      "name": "Read Queued Rows After WF-22",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4200,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "queue_status",
+              "condition": "eq",
+              "keyValue": "QUEUED"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "04afcdc3-6967-4ca8-92a0-fde8a7940d35",
+      "name": "Emit Queued Items For Container Creation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4420,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const rows = name => {\n  try { return $(name).all().map(i => i.json).filter(r => r && r.id != null); } catch { return []; }\n};\nconst slots = $('Guard Daily Preview Completeness').first().json.selected_slots || [];\nconst slotByDraft = new Map(slots.map(s => [String(s.draft_key), s]));\nconst queued = rows('Read Queued Rows After WF-22').filter(q =>\n  slotByDraft.has(String(q.draft_key)) &&\n  q.platform === 'INSTAGRAM' &&\n  q.queue_status === 'QUEUED' &&\n  String(q.provider_container_id ?? '') === ''\n);\nqueued.sort((a, b) => {\n  const sa = slotByDraft.get(String(a.draft_key));\n  const sb = slotByDraft.get(String(b.draft_key));\n  return ((sa.post_order || 0) - (sb.post_order || 0)) || (sa.slide_index - sb.slide_index);\n});\n// 2026-11-07: when every slide already has a container (resumed carousel), still pass one read-only\n// PREFLIGHT call through WF-23 Phase 1 so the chain reaches \"Prepare Container Publish Calls\".\nif (!queued.length) return [{ json: { action: 'PREFLIGHT' } }];\nreturn queued.map(q => {\n  const s = slotByDraft.get(String(q.draft_key));\n  const single = !(s.total_slides > 1);\n  return {\n    json: {\n      action: 'LIVE',\n      is_carousel_item: !single,\n      slot_type: s.slot_type,\n      carousel_group: s.carousel_group,\n      slide_index: s.slide_index,\n      queue_id: q.queue_id,\n      draft_key: q.draft_key,\n      ...(single ? { caption_override: s.group_caption || '' } : {})\n    }\n  };\n});\n"
+      }
+    },
+    {
+      "id": "fafac8f0-ad4b-4d03-a686-746a77b790a4",
+      "name": "Create Instagram Container (WF-23 Phase 1)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4640,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "each",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "JCxXytZxndbcb8zB"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "82c21356-2dbc-4bda-a462-e054345a71a9",
+      "name": "Prepare Container Publish Calls",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4860,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const slots = $(\"Guard Daily Preview Completeness\").first().json.selected_slots || [];\nconst slotByDraft = new Map(slots.map(s => [String(s.draft_key), s]));\n// Guard: on the \"no hourly posts\" branch (IF false -> here) WF-22 never ran, so this node reference is unavailable.\nlet queuedRows = [];\ntry { queuedRows = $(\"Read Queued Rows After WF-22\").all().map(i => i.json).filter(r => r && r.queue_id); } catch (e) { queuedRows = []; }\nconst created = $input.all().map(i => i.json).filter(r => r && r.queue_id && r.provider_container_id && !r.published);\n\n// 2026-11-07: never publish a partial carousel. A post goes out only when EVERY planned slide has a\n// container — created in this run or carried over from an earlier run that ran out of time.\n// Otherwise the post is deferred; its containers stay on the queue rows and the next run resumes it.\nconst containerByQueue = new Map();\nfor (const q of queuedRows) if (String(q.provider_container_id ?? '').trim()) containerByQueue.set(String(q.queue_id), String(q.provider_container_id).trim());\nfor (const c of created) containerByQueue.set(String(c.queue_id), String(c.provider_container_id));\nconst queueIdForSlot = s => {\n  const direct = 'QUEUE_FINAL_FINAL_' + String(s.review_request_id || '');\n  if (queuedRows.some(q => String(q.queue_id) === direct) || containerByQueue.has(direct)) return direct;\n  const q = queuedRows.find(r => String(r.draft_key) === String(s.draft_key));\n  return q ? String(q.queue_id) : direct;\n};\nconst SPACING_MS = 60000; // ~1 min between Instagram publishes to avoid rate limiting\nconst groups = new Map();\nconst deferred = []; // reported via Hourly Publishing Summary (posts with no publish call show NOT_REACHED_PUBLISH_STEP)\nconst bySlotGroup = new Map();\nfor (const s of slots) {\n  if (!bySlotGroup.has(s.carousel_group)) bySlotGroup.set(s.carousel_group, []);\n  bySlotGroup.get(s.carousel_group).push(s);\n}\nfor (const [gKey, gs] of bySlotGroup) {\n  const expected = Math.max(gs.length, Number(gs[0].total_slides || 0));\n  const items = [];\n  for (const slot of gs) {\n    const qid = queueIdForSlot(slot);\n    const cid = containerByQueue.get(qid);\n    if (cid) items.push({ queue_id: qid, container_id: cid, slot });\n  }\n  if (items.length !== expected || gs.length !== expected) {\n    deferred.push({ carousel_group: gKey, ready_slides: items.length, expected_slides: expected, reason: 'INCOMPLETE_CAROUSEL_DEFERRED' });\n    continue;\n  }\n  groups.set(gKey, { slot_type: gs[0].slot_type, carousel_group: gKey, post_order: gs[0].post_order || 0, items });\n}\nconst ordered = [...groups.values()].sort((a, b) => a.post_order - b.post_order);\nconst out = [];\nordered.forEach((g, gi) => {\n  g.items.sort((a, b) => a.slot.slide_index - b.slot.slide_index);\n  const delay = gi === 0 ? 0 : SPACING_MS;\n  const s0 = g.items[0].slot;\n  const meta = { slot_type: g.slot_type, carousel_group: g.carousel_group, competition_name: s0.competition_name, post_order: g.post_order, delay_before_ms: delay };\n  if (g.items.length === 1) {\n    // single-image post: caption was attached when the container was created (caption_override)\n    out.push({ json: { action: \"LIVE\", queue_id: g.items[0].queue_id, ...meta } });\n    return;\n  }\n  out.push({\n    json: {\n      action: \"LIVE\",\n      carousel_publish_all: true,\n      queue_id: g.items[0].queue_id,\n      children: g.items.map(x => x.container_id).join(\",\"),\n      carousel_caption: s0.group_caption || \"\",\n      ...meta\n    }\n  });\n});\nlet stories = [];\ntry { stories = $(\"Guard Daily Preview Completeness\").first().json.pending_standings_stories || []; } catch { stories = []; }\nfor (const s of stories) {\n  out.push({ json: { action: \"PUBLISH_STORY\", tracker_row_id: s.tracker_row_id, tracker_status: s.tracker_status, competition_id: s.competition_id, standings_hash: s.standings_hash, media_id: s.media_id, image_url: s.image_url } });\n}\nif (out.length === 0) return [{ json: { action: \"PREFLIGHT\" } }];\nout.push({ json: { action: \"ANALYTICS\" } });\nreturn out;\n"
+      }
+    },
+    {
+      "id": "dd345d2b-5a95-45a3-8e44-53ffde3fbd27",
+      "name": "Publish Instagram Container (WF-23 Phase 2)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        5080,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "each",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "JCxXytZxndbcb8zB"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "40a00840-3de2-45df-b08e-3e28e8204c12",
+      "name": "Hourly Publishing Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5300,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const sel = $('Guard Daily Preview Completeness').first().json;\nlet rawResults = [];\ntry { rawResults = $('Publish Instagram Container (WF-23 Phase 2)').all().map(i => i.json); } catch {}\nlet calls = [];\ntry { calls = $('Prepare Container Publish Calls').all().map(i => i.json); } catch {}\n// Carousel split fallback (>10 slides rejected by Instagram) — added 2026-11-07\nlet splitCalls = [];\ntry { splitCalls = $('Plan Carousel Split Fallback').all().map(i => i.json).filter(c => c && c.split_of); } catch {}\ntry { rawResults = rawResults.concat($('Publish Split Carousels (WF-23)').all().map(i => i.json)); } catch {}\nconst storyResults = rawResults.filter(r => r && r.mode === 'PUBLISH_STORY');\nconst analyticsItem = rawResults.find(r => r && r.mode === 'ANALYTICS' && r.media_response && Array.isArray(r.media_response.data));\nconst mediaById = new Map((analyticsItem?.media_response?.data || []).map(m => [String(m.id), m]));\nconst publishedResults = rawResults.filter(r => r && r.mode !== 'ANALYTICS' && r.mode !== 'PUBLISH_STORY' && r.mode !== 'PREFLIGHT').map(r => {\n  const pid = String(r.publication_record?.platform_post_id || '');\n  const m = mediaById.get(pid);\n  if (m && r.publication_record) {\n    r.publication_record.platform_post_url = m.permalink || r.publication_record.platform_post_url;\n    r.publication_record.media_type = m.media_type || r.publication_record.media_type;\n  }\n  return r;\n});\nconst byQueue = new Map(publishedResults.map(r => [String(r.queue_id), r]));\nconst posts = (sel.planned_posts || []).flatMap(p => {\n  const splits = splitCalls.filter(c => c.split_of === p.carousel_group);\n  const targets = splits.length ? splits : [calls.find(c => c.carousel_group === p.carousel_group && c.action === 'LIVE')];\n  return targets.map(call => {\n    const r = call ? byQueue.get(String(call.queue_id)) : null;\n    const isSplit = !!(call && call.split_of);\n    return { ...p, carousel_group: isSplit ? call.carousel_group : p.carousel_group, split_of: isSplit ? call.split_of : null, slides: isSplit ? call.slides : p.slides, fallback_parts: undefined, queue_id: call?.queue_id || null, published: r?.published === true, platform_post_id: r?.publication_record?.platform_post_id || null, permalink: r?.publication_record?.platform_post_url || null, issues: r ? (r.issues || []) : ['NOT_REACHED_PUBLISH_STEP'] };\n  });\n});\nreturn [{\n  json: {\n    status: (sel.has_work || storyResults.length > 0) ? 'COMPLETED_HOURLY_PUBLISH' : 'NO_MATCHES_IN_HOURLY_WINDOW',\n    schedule_cron: '0 * * * *',\n    timezone: 'Asia/Riyadh',\n    executed_at: sel.executed_at,\n    upcoming_window_matches: sel.upcoming_window_matches,\n    results_window_matches: sel.results_window_matches,\n    selected_posts_count: sel.selected_posts_count,\n    posts,\n    ig_cap: sel.ig_cap,\n    selected_slots: sel.selected_slots,\n    published_results: publishedResults,\n    published_standings_stories_count: storyResults.length,\n    published_standings_stories: storyResults,\n    deferred_upcoming: sel.deferred_upcoming || [],\n    deferred_results_next_run: sel.deferred_results_next_run || [],\n    deferred_due_to_ig_cap: sel.deferred_due_to_ig_cap || [],\n    missing_prematch_drafts: sel.missing_prematch_drafts || [],\n    missing_fulltime_drafts: sel.missing_fulltime_drafts || []\n  }\n}];\n"
+      }
+    },
+    {
+      "id": "44916f3d-beb3-408b-8dca-3b73aa9aef9d",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "14889ec3-2207-46a8-b3ce-8124d8c2d00c",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "content": "## WF-26 — Instagram Auto-Publisher\n**Schedule:** every 15 minutes (`*/15 * * * *`), workflow timezone Asia/Riyadh. Exec timeout 18 min.\n\n**Run lock:** 16_settings row `LOCK_WF26_PUBLISHER` (IDLE or `<token>|<expires>`), compare-and-swap, 20-min expiry. A second overlapping run exits at *Skip — Previous Run Active*. Released after the publishing branch, even when it stops early.\n\n**Posts:**\n- **Upcoming:** one daily preview per competition, from 4h before its first kickoff (KSA day).\n- **Results:** matches finished in the last 60 min (+20 grace), one post each.\n- **Standings stories:** when a league table hash changes (trackers = 12_publishing_queue rows 1–8).\n\n**Fail closed (Guard node):** blocks posts with invalid kickoff, non-final status or missing score; reports caption/kickoff mismatches.\n\n**Chain:** WF-14 text → WF-16 render → WF-21 final → WF-22 queue → WF-23 P1 container → WF-23 P2 publish.\n\n**Reads (bounded):** 04_fixtures (kickoff window), 20_ai_content_drafts, 12_publishing_queue, 13_publications, 11_media_assets (14 days).\n**Error workflow:** WF-C02. Updated 2026-11-06.",
+        "width": 520,
+        "height": 520
+      }
+    },
+    {
+      "id": "60e248f4-a488-490c-bb01-8bcc17fc5a6c",
+      "name": "Build Publication Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5550,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Build 13_publications rows for posts actually published in this run (added 2026-10-30)\nconst s = $('Hourly Publishing Summary').first().json || {};\nconst posts = Array.isArray(s.posts) ? s.posts : [];\nconst slots = Array.isArray(s.selected_slots) ? s.selected_slots : [];\nlet existing = new Set();\ntry { existing = new Set($('Read Existing Publications').all().map(i => String(i.json.publication_id || ''))); } catch (e) {}\nconst stamp = new Date().toISOString();\nconst out = [];\nfor (const p of posts) {\n  if (p.published !== true || !p.platform_post_id) continue;\n  const pubId = 'PUB_' + p.queue_id;\n  if (existing.has(pubId)) continue;\n  const s0 = slots.find(x => x.carousel_group === (p.split_of || p.carousel_group)) || {};\n  out.push({ json: {\n    publication_id: pubId,\n    queue_id: String(p.queue_id || ''),\n    content_id: s0.draft_key ? 'CONTENT_' + s0.draft_key + '_v' + (s0.content_version || 1) : '',\n    media_id: '',\n    platform: 'INSTAGRAM',\n    account_id: 'INSTAGRAM_leaguesroundup',\n    platform_post_id: String(p.platform_post_id),\n    platform_post_url: String(p.permalink || ''),\n    publication_status: 'PUBLISHED',\n    published_at: stamp,\n    verified_at: stamp,\n    error_message: '',\n    created_at: stamp,\n    raw_json: JSON.stringify({ slot_type: p.slot_type, carousel_group: p.carousel_group, split_of: p.split_of || null, competition_id: p.competition_id, competition_name: p.competition_name, format: p.format, slides: p.slides, fixture_ids: p.fixture_ids, execution_id: $execution.id }),\n    draft_key: String(s0.draft_key || ''),\n    idempotency_key: 'PUBLISH_' + p.queue_id + '_INSTAGRAM_leaguesroundup',\n    provider_request_id: String(p.platform_post_id)\n  }});\n}\nreturn out;\n"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0995da0e-2d2d-47f2-baea-3d36e5eb2f79",
+      "name": "Record Publications (13)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5800,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "publication_id": "={{ $json.publication_id }}",
+            "queue_id": "={{ $json.queue_id }}",
+            "content_id": "={{ $json.content_id }}",
+            "media_id": "={{ $json.media_id }}",
+            "platform": "={{ $json.platform }}",
+            "account_id": "={{ $json.account_id }}",
+            "platform_post_id": "={{ $json.platform_post_id }}",
+            "platform_post_url": "={{ $json.platform_post_url }}",
+            "publication_status": "={{ $json.publication_status }}",
+            "published_at": "={{ $json.published_at }}",
+            "verified_at": "={{ $json.verified_at }}",
+            "error_message": "={{ $json.error_message }}",
+            "created_at": "={{ $json.created_at }}",
+            "raw_json": "={{ $json.raw_json }}",
+            "draft_key": "={{ $json.draft_key }}",
+            "idempotency_key": "={{ $json.idempotency_key }}",
+            "provider_request_id": "={{ $json.provider_request_id }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "96e40a0d-6f1d-4be3-a400-0c8cd359aed1",
+      "name": "Guard Daily Preview Completeness",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1150,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const data = $('Select Hourly Upcoming and Results Slots').first().json;\nconst fixtures = $('Read Stored Fixtures').all().map(x => x.json);\nconst now = Date.now();\nconst day = ms => new Date(ms + 10800000).toISOString().slice(0, 10);\nconst ksaIso = ms => new Date(ms + 10800000).toISOString();\nconst today = day(now);\nconst startedCompetitions = new Set(fixtures.filter(f => {\n  const k = Date.parse(f.kickoff_at);\n  return Number.isFinite(k) && day(k) === today && k <= now;\n}).map(f => Number(f.competition_id)));\nconst blockedGroups = new Set((data.selected_slots || [])\n  .filter(s => s.slot_type === 'UPCOMING_NEXT_HOUR' && startedCompetitions.has(Number(s.competition_id)))\n  .map(s => s.carousel_group));\nconst allowedStatuses = new Set(['', 'NS', 'TBD', 'TIMED']);\nconst latestStatus = new Map(fixtures.map(f => [Number(f.fixture_id), String(f.match_status ?? '').toUpperCase()]));\nfor (const s of (data.selected_slots || [])) {\n  if (s.slot_type === 'UPCOMING_NEXT_HOUR' && !allowedStatuses.has(latestStatus.get(Number(s.fixture_id)) ?? 'UNKNOWN')) blockedGroups.add(s.carousel_group);\n}\n// Fail-closed checks (2026-11-06; draft-date block added 2026-11-07): never publish a guessed kickoff,\n// a missing/invalid result, or a preview whose draft was written for an old (rescheduled) date.\nconst fixtureById = new Map(fixtures.map(f => [Number(f.fixture_id), f]));\nconst failClosed = [];\nconst captionDateMismatch = [];\nfor (const s of (data.selected_slots || [])) {\n  const f = fixtureById.get(Number(s.fixture_id));\n  const k = f ? Date.parse(f.kickoff_at) : NaN;\n  let reason = '';\n  if (!f) reason = 'FIXTURE_NOT_LOADED';\n  else if (!Number.isFinite(k)) reason = 'INVALID_KICKOFF';\n  else if (s.slot_type === 'RESULTS_LAST_HOUR') {\n    const st = String(f.match_status ?? '').toUpperCase();\n    const hs = s.home_score, as = s.away_score;\n    const okScore = v => v !== null && v !== undefined && v !== '' && Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) < 50;\n    if (!['FT', 'AET', 'PEN'].includes(st)) reason = 'STATUS_NOT_FINAL';\n    else if (!okScore(hs) || !okScore(as)) reason = 'SCORE_MISSING_OR_INVALID';\n  } else if (s.match_date !== ksaIso(k).slice(0, 10) || s.kickoff_ksa !== ksaIso(k).slice(11, 16)) {\n    captionDateMismatch.push({ fixture_id: s.fixture_id, draft_key: s.draft_key, caption_date: s.match_date + ' ' + s.kickoff_ksa, fixture_kickoff_ksa: ksaIso(k).slice(0, 16).replace('T', ' ') });\n    reason = 'DRAFT_DATE_MISMATCH';\n  }\n  if (reason) { blockedGroups.add(s.carousel_group); failClosed.push({ fixture_id: s.fixture_id, slot_type: s.slot_type, carousel_group: s.carousel_group, reason }); }\n}\nconst slots = (data.selected_slots || []).filter(s => !blockedGroups.has(s.carousel_group));\nconst posts = (data.planned_posts || []).filter(p => !blockedGroups.has(p.carousel_group));\nreturn [{json:{...data,selected_slots:slots,planned_posts:posts,selected_count:slots.length,selected_posts_count:posts.length,has_work:slots.length>0,upcoming_window_matches:slots.filter(s=>s.slot_type==='UPCOMING_NEXT_HOUR').length,results_window_matches:slots.filter(s=>s.slot_type==='RESULTS_LAST_HOUR').length,late_daily_previews_skipped:[...blockedGroups].filter(g => !failClosed.some(x => x.carousel_group === g)),fail_closed_blocked:failClosed,caption_date_mismatch:captionDateMismatch}}];"
+      }
+    },
+    {
+      "id": "dc400f2f-bf7e-4996-8f4f-907f6d6aa215",
+      "name": "Read Run Lock",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bZDqTPsDkxpNfFzk"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "setting_key",
+              "keyValue": "LOCK_WF26_PUBLISHER"
+            }
+          ]
+        },
+        "limit": 2,
+        "matchType": "allConditions",
+        "operation": "get",
+        "resource": "row",
+        "returnAll": false
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "08bde36b-0567-4448-88ae-eff0d30d01d3",
+      "name": "Plan Run Lock",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Run lock (added 2026-11-06): prevents two WF-26 runs from selecting/publishing the same posts.\n// 16_settings row LOCK_WF26_PUBLISHER holds 'IDLE' or '<token>|<expiresISO>'. Expiry 20 min > 18 min execution timeout.\nconst rows = $input.all().map(i => i.json).filter(r => r && r.id != null);\nif (rows.length !== 1) throw new Error('WF-26 run lock row missing or duplicated (16_settings LOCK_WF26_PUBLISHER)');\nconst row = rows[0];\nconst cur = String(row.setting_value ?? 'IDLE');\nconst now = Date.now();\nlet free = cur === 'IDLE';\nif (!free) { const exp = Date.parse(cur.split('|')[1] || ''); free = !Number.isFinite(exp) || exp <= now; }\nconst token = 'RUN_' + $execution.id + '_' + now;\nconst expiresAt = new Date(now + 20 * 60000).toISOString();\nreturn [{ json: { lock_row_id: row.id, lock_old_value: cur, lock_free: free, lock_token: token, lock_value: token + '|' + expiresAt, lock_expires_at: expiresAt, held_by: free ? null : cur } }];"
+      }
+    },
+    {
+      "id": "2c38c2f1-6c9c-4e83-90d1-40e349e4ebbb",
+      "name": "Run Lock Free?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.lock_free }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          }
+        }
+      }
+    },
+    {
+      "id": "2de035e2-6203-430e-a821-dd069e2913c7",
+      "name": "Acquire Run Lock",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [],
+          "value": {
+            "setting_value": "={{ $json.lock_value }}",
+            "updated_at": "={{ new Date().toISOString() }}"
+          }
+        },
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bZDqTPsDkxpNfFzk"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "id",
+              "keyValue": "={{ $json.lock_row_id }}"
+            },
+            {
+              "condition": "eq",
+              "keyName": "setting_value",
+              "keyValue": "={{ $json.lock_old_value }}"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "operation": "update",
+        "options": {},
+        "resource": "row"
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "8abc2cd1-f17f-4805-9584-ad37f2e490d3",
+      "name": "Confirm Run Lock",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Single winner: only the run whose compare-and-swap actually changed the row continues.\nconst plan = $('Plan Run Lock').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.id != null);\nif (rows.length === 1 && String(rows[0].setting_value) === plan.lock_value) {\n  return [{ json: { lock_acquired: true, lock_token: plan.lock_token, lock_expires_at: plan.lock_expires_at } }];\n}\nreturn [];"
+      }
+    },
+    {
+      "id": "cc498cb3-55c9-439c-953c-02eaa63bd536",
+      "name": "Skip — Previous Run Active",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        880,
+        240
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "92f2cdcd-110a-4778-b478-7f7e11728cb1",
+      "name": "Release Run Lock",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1400,
+        700
+      ],
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [],
+          "value": {
+            "setting_value": "IDLE",
+            "updated_at": "={{ new Date().toISOString() }}"
+          }
+        },
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bZDqTPsDkxpNfFzk"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "setting_key",
+              "keyValue": "LOCK_WF26_PUBLISHER"
+            },
+            {
+              "condition": "eq",
+              "keyName": "setting_value",
+              "keyValue": "={{ $('Plan Run Lock').first().json.lock_value }}"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "operation": "update",
+        "options": {},
+        "resource": "row"
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "78661d46-5522-4814-98fb-b639c58a625d",
+      "name": "Plan Carousel Split Fallback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5190,
+        -260
+      ],
+      "parameters": {
+        "jsCode": "// Carousel split fallback (added 2026-11-07).\n// MAX_SLIDES is 20 per Meta's docs. If Instagram still rejects a >10-slide carousel AT CONTAINER CREATION\n// (nothing was posted), republish the same already-created child containers as the precomputed <=10-slide\n// fallback_parts, each with its own caption. Never fires after a media_publish attempt, so no duplicate post.\nconst sel = $('Guard Daily Preview Completeness').first().json;\nconst posts = sel.planned_posts || [];\nconst calls = $('Prepare Container Publish Calls').all().map(i => i.json);\nconst inputs = $input.all();\nlet queued = [];\ntry { queued = $('Read Queued Rows After WF-22').all().map(i => i.json).filter(r => r && r.queue_id); } catch { queued = []; }\nlet created = [];\ntry { created = $('Create Instagram Container (WF-23 Phase 1)').all().map(i => i.json).filter(r => r && r.queue_id && r.provider_container_id); } catch { created = []; }\nconst draftByQueue = new Map(queued.map(q => [String(q.queue_id), String(q.draft_key)]));\nconst containerByDraft = new Map();\nfor (const c of created) {\n  const dk = draftByQueue.get(String(c.queue_id));\n  if (dk) containerByDraft.set(dk, { queue_id: String(c.queue_id), container_id: String(c.provider_container_id) });\n}\n// 2026-11-07: also use containers carried over from earlier runs (resumed carousels).\nfor (const q of queued) {\n  const dk = String(q.draft_key), cid = String(q.provider_container_id ?? '').trim();\n  if (cid && !containerByDraft.has(dk)) containerByDraft.set(dk, { queue_id: String(q.queue_id), container_id: cid });\n}\nconst CREATE_FAILED = /CAROUSEL container creation failed/i;\nconst PUBLISH_STAGE = /media_publish/i;\nconst out = [];\nconst skipped = [];\ninputs.forEach((item, idx) => {\n  const r = item.json || {};\n  const pi = Array.isArray(item.pairedItem) ? item.pairedItem[0] : item.pairedItem;\n  const call = calls[Number(pi?.item ?? idx)];\n  if (!call || call.carousel_publish_all !== true) return;\n  const nChildren = String(call.children || '').split(',').filter(Boolean).length;\n  if (nChildren <= 10 || r.published === true) return;\n  const errText = JSON.stringify(r.error ?? r);\n  if (!CREATE_FAILED.test(errText) || PUBLISH_STAGE.test(errText)) { skipped.push({ carousel_group: call.carousel_group, reason: 'NOT_A_CREATION_REJECTION' }); return; }\n  const post = posts.find(p => p.carousel_group === call.carousel_group);\n  const parts = (post && Array.isArray(post.fallback_parts)) ? post.fallback_parts : [];\n  if (!parts.length) { skipped.push({ carousel_group: call.carousel_group, reason: 'NO_FALLBACK_PARTS' }); return; }\n  parts.forEach((part, k) => {\n    const items = part.draft_keys.map(dk => containerByDraft.get(String(dk)));\n    if (items.some(x => !x)) { skipped.push({ carousel_group: call.carousel_group, part: k + 1, reason: 'CHILD_CONTAINER_MISSING' }); return; }\n    // Claim a queue row that was not used (and possibly left PUBLISHING) by the rejected attempt.\n    const anchor = items.find(x => x.queue_id !== String(call.queue_id));\n    if (!anchor) { skipped.push({ carousel_group: call.carousel_group, part: k + 1, reason: 'NO_UNCLAIMED_QUEUE_ROW' }); return; }\n    out.push({ json: {\n      action: 'LIVE',\n      carousel_publish_all: true,\n      queue_id: anchor.queue_id,\n      children: items.map(x => x.container_id).join(','),\n      carousel_caption: part.caption || '',\n      slot_type: call.slot_type,\n      carousel_group: call.carousel_group + '_SPLIT_' + (k + 1),\n      split_of: call.carousel_group,\n      split_part: k + 1,\n      split_total: parts.length,\n      slides: items.length,\n      competition_name: call.competition_name,\n      post_order: call.post_order,\n      delay_before_ms: 60000\n    } });\n  });\n});\nif (!out.length) return [{ json: { no_fallback: true, skipped } }];\nreturn out;\n",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "ef77d4e0-87e0-4a63-9e6a-fbeb473999a6",
+      "name": "No Carousel Split Needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5300,
+        -260
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.no_fallback === true }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        }
+      }
+    },
+    {
+      "id": "2b326d4d-ccc9-42d7-93b5-03ba88a25d6e",
+      "name": "Publish Split Carousels (WF-23)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        5410,
+        -380
+      ],
+      "parameters": {
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "JCxXytZxndbcb8zB"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "d61fca4d-24df-4b82-afed-0decb4fb175e",
+      "name": "Read IG Publishing Quota",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1900,
+        300
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "method": "GET",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        },
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "quota_usage,config"
+            }
+          ]
+        },
+        "sendQuery": true,
+        "url": "https://graph.instagram.com/v26.0/17841423534836858/content_publishing_limit"
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Read Stored Fixtures": {
+      "main": [
+        [
+          {
+            "node": "Read AI Content Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read AI Content Drafts": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Queue": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Publications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Hourly Posts To Publish": {
+      "main": [
+        [
+          {
+            "node": "Emit Selected Drafts For Text Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Container Publish Calls",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Selected Drafts For Text Approval": {
+      "main": [
+        [
+          {
+            "node": "Approve Selected Drafts Text (WF-14)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approve Selected Drafts Text (WF-14)": {
+      "main": [
+        [
+          {
+            "node": "Stage and Render Media Cards (WF-16)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stage and Render Media Cards (WF-16)": {
+      "main": [
+        [
+          {
+            "node": "Read Approved Drafts After Render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Approved Drafts After Render": {
+      "main": [
+        [
+          {
+            "node": "Read Validated Media Assets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Validated Media Assets": {
+      "main": [
+        [
+          {
+            "node": "Prepare Final Media Approvals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Final Media Approvals": {
+      "main": [
+        [
+          {
+            "node": "Approve Final Media Cards (WF-21)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approve Final Media Cards (WF-21)": {
+      "main": [
+        [
+          {
+            "node": "Build Publishing Queue (WF-22)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Publishing Queue (WF-22)": {
+      "main": [
+        [
+          {
+            "node": "Read Queued Rows After WF-22",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queued Rows After WF-22": {
+      "main": [
+        [
+          {
+            "node": "Emit Queued Items For Container Creation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Queued Items For Container Creation": {
+      "main": [
+        [
+          {
+            "node": "Create Instagram Container (WF-23 Phase 1)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Instagram Container (WF-23 Phase 1)": {
+      "main": [
+        [
+          {
+            "node": "Prepare Container Publish Calls",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Container Publish Calls": {
+      "main": [
+        [
+          {
+            "node": "Publish Instagram Container (WF-23 Phase 2)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hourly Publishing Summary": {
+      "main": [
+        [
+          {
+            "node": "Build Publication Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Publication Records": {
+      "main": [
+        [
+          {
+            "node": "Record Publications (13)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Hourly Upcoming and Results Slots": {
+      "main": [
+        [
+          {
+            "node": "Guard Daily Preview Completeness",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guard Daily Preview Completeness": {
+      "main": [
+        [
+          {
+            "node": "Has Hourly Posts To Publish",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Release Run Lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hourly Cron Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Run Lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Run Lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Run Lock": {
+      "main": [
+        [
+          {
+            "node": "Plan Run Lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Run Lock": {
+      "main": [
+        [
+          {
+            "node": "Run Lock Free?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Lock Free?": {
+      "main": [
+        [
+          {
+            "node": "Acquire Run Lock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip — Previous Run Active",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acquire Run Lock": {
+      "main": [
+        [
+          {
+            "node": "Confirm Run Lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Run Lock": {
+      "main": [
+        [
+          {
+            "node": "Read Stored Fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Instagram Container (WF-23 Phase 2)": {
+      "main": [
+        [
+          {
+            "node": "Plan Carousel Split Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Carousel Split Fallback": {
+      "main": [
+        [
+          {
+            "node": "No Carousel Split Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No Carousel Split Needed?": {
+      "main": [
+        [
+          {
+            "node": "Hourly Publishing Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Publish Split Carousels (WF-23)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Split Carousels (WF-23)": {
+      "main": [
+        [
+          {
+            "node": "Hourly Publishing Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Publications": {
+      "main": [
+        [
+          {
+            "node": "Read IG Publishing Quota",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read IG Publishing Quota": {
+      "main": [
+        [
+          {
+            "node": "Select Hourly Upcoming and Results Slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
