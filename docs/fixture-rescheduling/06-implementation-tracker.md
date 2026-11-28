@@ -37,3 +37,11 @@ Not done yet:
   candidates at 12:15Z on 28 Nov. Proposed: 1h for PST (≤1 extra API call per run).
 - Carousel child queue rows stuck at QUEUED (RC3) and the pilot drafts 4744–4746: reconciliation (T14).
 - T03 single writer (WF-03/WF-04 drafts) — design still open, not safe to publish.
+
+## Production replay — 2026-11-28 20:45Z (execution 1071440, read-only workflow NsXU2YxE3cpKZWKw)
+
+Live reads of 04_fixtures, 20_ai_content_drafts, 12_publishing_queue, 13_publications; old (published) vs new (draft)
+WF-26 eligibility at 18 clock times (now, and every hour 2026-11-29 05:00Z–21:00Z).
+Result: **0 of 18 times differ.** Upcoming candidates tomorrow peak at 20 (11:00Z), identical in both; results identical.
+Meaning: on today's data the new code selects exactly what the old one does (no extra or duplicate posts). It only
+diverges once WF-13 regenerates a rescheduled draft, which is the intended fix (covered by local tests).
