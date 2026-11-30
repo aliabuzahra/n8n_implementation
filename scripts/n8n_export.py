@@ -56,6 +56,32 @@ def version(v):
     return {k: v.get(k) for k in ('versionId', 'name', 'description', 'createdAt', 'nodes', 'connections', 'nodeGroups')}
 
 
+def record(full):
+    """The repo form of one workflow (see module docstring)."""
+    rec = {k: full.get(k) for k in ('id', 'name', 'description', 'active', 'isArchived', 'versionId', 'activeVersionId',
+                                     'createdAt', 'updatedAt', 'tags', 'settings', 'meta', 'nodes', 'connections', 'nodeGroups')}
+    rec['tags'] = [t.get('name') for t in (full.get('tags') or [])]
+    rec['folder'] = (full.get('parentFolder') or {}).get('name')
+    av = full.get('activeVersion')
+    rec['published_same_as_draft'] = bool(av) and full.get('activeVersionId') == full.get('versionId')
+    if av and not rec['published_same_as_draft']:
+        rec['activeVersion'] = version(av)
+    redacted = redact(rec['nodes']) + (redact(rec['activeVersion']['nodes']) if rec.get('activeVersion') else 0)
+    if redacted:
+        rec['redacted_secrets'] = redacted
+    return rec
+
+
+def filename(full):
+    return f"{slug(full['name'])}__{full['id']}.json"
+
+
+def write(path, rec):
+    with open(path, 'w') as f:
+        json.dump(rec, f, indent=2, ensure_ascii=False)
+        f.write('\n')
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     wfs, cursor = [], None
@@ -72,24 +98,12 @@ def main():
     rows = []
     for w in sorted(wfs, key=lambda w: w['name']):
         full = get('/workflows/' + w['id'])
-        rec = {k: full.get(k) for k in ('id', 'name', 'description', 'active', 'isArchived', 'versionId', 'activeVersionId',
-                                         'createdAt', 'updatedAt', 'tags', 'settings', 'meta', 'nodes', 'connections', 'nodeGroups')}
-        rec['tags'] = [t.get('name') for t in (full.get('tags') or [])]
-        rec['folder'] = (full.get('parentFolder') or {}).get('name')
-        av = full.get('activeVersion')
-        rec['published_same_as_draft'] = bool(av) and full.get('activeVersionId') == full.get('versionId')
-        if av and not rec['published_same_as_draft']:
-            rec['activeVersion'] = version(av)
-        redacted = redact(rec['nodes']) + (redact(rec['activeVersion']['nodes']) if rec.get('activeVersion') else 0)
-        if redacted:
-            rec['redacted_secrets'] = redacted
-        fname = f"{slug(w['name'])}__{w['id']}.json"
+        rec = record(full)
+        fname = filename(full)
         keep.add(fname)
-        with open(os.path.join(OUT, fname), 'w') as f:
-            json.dump(rec, f, indent=2, ensure_ascii=False, sort_keys=False)
-            f.write('\n')
+        write(os.path.join(OUT, fname), rec)
         state = 'active' if full.get('active') else ('archived' if full.get('isArchived') else 'inactive')
-        draft = '' if rec['published_same_as_draft'] or not av else 'unpublished draft'
+        draft = '' if rec['published_same_as_draft'] or not full.get('activeVersion') else 'unpublished draft'
         rows.append(f"| {w['name'].replace('|', '/')} | `{w['id']}` | {state} | {rec['folder'] or ''} | {len(full.get('nodes') or [])} | {draft} | [{fname}]({fname}) |")
     for old in os.listdir(OUT):
         if old.endswith('.json') and old not in keep:
