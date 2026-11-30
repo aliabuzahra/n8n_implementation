@@ -1,0 +1,725 @@
+{
+  "id": "wAdL1rjYnIbQqwAc",
+  "name": "WF-39 — Snapchat Publishing Adapter (OAuth Gate / No Posting)",
+  "description": "Manual-only Snapchat Data Table reservation simulation with fail-closed duplicate detection. No claim writes, upload or publishing.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "ce825590-7bc2-4fd5-9291-23b0e48e4cc9",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T14:30:25.246Z",
+  "updatedAt": "2026-11-10T13:08:37.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "95b051c6-e92e-4b09-a15a-aed45dddaa1a",
+      "name": "Manual Safe Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "69ad9c88-9845-4272-81a3-4ba94afa670b",
+      "name": "Verify Exact Target and Enforce Publishing Lock",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const org='f85eca75-4ecb-4022-9feb-bcf6c1310c0b',id='7d208aab-a778-4bd4-960c-695defb93f37',username='leagues_roundup';const raw=$input.all().map(x=>x.json);const profiles=raw.flatMap(x=>x.public_profiles||[]).map(x=>x.public_profile||x);const ok=raw.some(x=>x.request_status==='SUCCESS')&&profiles.filter(p=>p.id===id&&p.organization_id===org&&p.snap_user_name===username&&p.profile_type==='PUBLIC_PROFILE').length===1;return [{json:{status:ok?'PROFILE_VERIFIED_PUBLISHING_LOCKED':'PROFILE_MISMATCH_BLOCKED',organization_id:org,target_profile_id:id,target_username:username,profile_verified:ok,publication_gate:'LOCKED',upload_enabled:false,publishing_enabled:false,uploads:0,writes:0,published:0,deduplication:'Batch-only WF-38; persistent atomic dedup not implemented',error_policy:{'401':'stop and reauthorize','403':'stop and review access','429':'respect retry-after','5xx':'bounded retry with jitter',ambiguous_publish:'reconcile before retry'},required:['validate actual rendered bytes','persistent atomic snap_key reservation','explicit approval']}}];"
+      }
+    },
+    {
+      "id": "55ba9bea-9c28-42f3-a3ee-84bc9d340281",
+      "name": "Read LeaguesRoundup Organization Profiles",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://businessapi.snapchat.com/v1/organizations/f85eca75-4ecb-4022-9feb-bcf6c1310c0b/public_profiles?limit=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "oAuth2Api",
+        "options": {}
+      },
+      "credentials": {
+        "oAuth2Api": {
+          "id": "F6LdaEwvxkHbQwvz",
+          "name": "Snapchat Public Profile OAuth2 - LeaguesRoundup"
+        }
+      },
+      "disabled": false
+    },
+    {
+      "id": "60cd4626-44cd-46a3-ae0c-69ee856d358b",
+      "name": "Read Existing Snapchat Publication Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        530,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "iCVxKW9xCmEa1E25",
+          "mode": "id"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "4af86c8a-9d6a-48cb-991d-ed052fe486a1",
+      "name": "Audit Existing Keys (Read Only)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        790,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const verified=$('Verify Exact Target and Enforce Publishing Lock').first().json;const rows=$input.all().map(x=>x.json).filter(x=>x.snap_key);const counts={};for(const r of rows){const k=String(r.snap_key);counts[k]=(counts[k]||0)+1;}const duplicates=Object.keys(counts).filter(k=>counts[k]>1);return [{json:{status:verified.profile_verified?'READ_ONLY_HISTORY_AUDIT_COMPLETE':'BLOCKED_PROFILE_UNVERIFIED',target_profile_id:verified.target_profile_id,profile_verified:verified.profile_verified,existing_publication_rows:rows.length,existing_unique_snap_keys:Object.keys(counts).length,duplicate_snap_keys:duplicates,history_has_duplicates:duplicates.length>0,persistent_history_checked:true,atomic_reservation_implemented:false,publication_gate:'LOCKED',uploads:0,writes:0,published:0}}];"
+      }
+    },
+    {
+      "id": "6a3746eb-85f8-48b9-bd72-67a4994cd0f1",
+      "name": "Call WF-38 Media Validation (Dry Run)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1060,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "UMrbe16QHTDL0KtH",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "b9f231d9-336e-4c78-a945-5e89ac31b9e5",
+      "name": "Dry Run Candidate History and Reservation Simulation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const validation=$input.all().map(i=>i.json);const history=$('Read Existing Snapchat Publication Rows').all().map(i=>i.json).filter(x=>x.snap_key);const testRows=$('Read Isolated Snapchat Reservation Tests').all().map(i=>i.json).filter(x=>x.snap_key);const verified=$('Verify Exact Target and Enforce Publishing Lock').first().json;const existing=new Set(history.map(r=>String(r.snap_key)));const testCounts={};for(const r of testRows){const k=String(r.profile_id)+'|'+String(r.snap_key);testCounts[k]=(testCounts[k]||0)+1;}const duplicates=Object.keys(testCounts).filter(k=>testCounts[k]>1);const batch=new Set();const decisions=validation.map(c=>{const key=String(c.snap_key||'');const errors=[...(c.errors||[])];if(!verified.profile_verified)errors.push('PROFILE_NOT_VERIFIED');if(!c.valid)errors.push('MEDIA_INVALID');if(!key)errors.push('MISSING_KEY');if(key&&existing.has(key))errors.push('ALREADY_IN_PUBLICATION_HISTORY');if(key&&batch.has(key))errors.push('DUPLICATE_IN_CURRENT_BATCH');if(key)batch.add(key);return {snap_key:key||null,decision:errors.length?'BLOCKED':'ELIGIBLE_FOR_FUTURE_RESERVATION_ONLY',errors};});return [{json:{status:'DRY_RUN_ONLY',profile_verified:verified.profile_verified,publication_gate:'LOCKED',history_rows:history.length,reservation_test_rows:testRows.length,reservation_duplicate_keys:duplicates,datatable_atomic_uniqueness_proven:false,concurrency_safety:'UNSAFE_WITHOUT_SERIALIZATION',candidates_checked:decisions.length,decisions,atomic_reservation_implemented:false,required_before_publishing:['single serialized Snapchat reservation worker','re-read exact key before insertion','verify single winner after insertion','fail closed on duplicate or uncertain state','manual production approval'],uploads:0,writes:0,published:0}}];"
+      }
+    },
+    {
+      "id": "799ca524-7b3a-4b56-9987-312fc19143d3",
+      "name": "Read Real Approved Media Metadata",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "IgytOGhcCMrzGabj",
+          "mode": "id"
+        },
+        "returnAll": false,
+        "limit": 10
+      }
+    },
+    {
+      "id": "38ee648e-c9d0-48d5-b463-02c48417fdb9",
+      "name": "Map Real Media Candidates (Read Only)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().map(x=>x.json).filter(x=>x.media_id);return rows.slice(0,10).map(x=>({json:{kind:'story',source_id:x.media_id,mime_type:x.mime_type||'',width:x.width_px,height:x.height_px,duration_seconds:x.duration_seconds||0,source_url:x.storage_url||'',rights_confirmed:x.media_rights_confirmed===true&&x.asset_review_status==='APPROVED'&&x.validation_status==='VALIDATED',source_media_id:x.media_id,source_content_id:x.content_id,source_review_status:x.asset_review_status,source_validation_status:x.validation_status,media_transform_required:true}}));"
+      }
+    },
+    {
+      "id": "8ef70ff8-e8a4-45b8-bddf-c14a7acb94ec",
+      "name": "Read Isolated Snapchat Reservation Tests",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        920,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "onWNLTemE3pTkoEn",
+          "mode": "id"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "60806514-e7da-423d-afe3-cd1cdc8d0366",
+      "name": "Simulate Serialized Claim Worker (No Writes)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const input=$('Call WF-38 Media Validation (Dry Run)').all().map(x=>x.json);const rows=$('Read Isolated Snapchat Reservation Tests').all().map(x=>x.json).filter(x=>x.snap_key);const profile=$('Verify Exact Target and Enforce Publishing Lock').first().json;const counts=new Map();for(const r of rows){const k=String(r.profile_id)+'|'+String(r.snap_key);counts.set(k,(counts.get(k)||0)+1);}const duplicates=[...counts].filter(([k,n])=>n>1).map(([key,count])=>({key,count}));const history=$('Read Existing Snapchat Publication Rows').all().map(x=>x.json).filter(x=>x.snap_key);const historicalKeys=new Set(history.map(x=>String(x.snap_key)));const seen=new Set();const decisions=[];for(const c of input){const k=String(c.snap_key||'');const reasons=[...(c.errors||[])];if(!profile.profile_verified)reasons.push('PROFILE_UNVERIFIED');if(c.valid!==true)reasons.push('MEDIA_NOT_VALID');if(!k)reasons.push('MISSING_SNAP_KEY');if(k&&historicalKeys.has(k))reasons.push('ALREADY_TRACKED');if(k&&seen.has(k))reasons.push('DUPLICATE_IN_BATCH');if(k)seen.add(k);if(k&&counts.has(profile.target_profile_id+'|'+k))reasons.push('EXISTING_RESERVATION');if(duplicates.length)reasons.push('TEST_TABLE_HAS_DUPLICATES');decisions.push({snap_key:k||null,status:reasons.length?'BLOCKED':'WOULD_RESERVE_ONLY',reasons});}return [{json:{status:'SERIAL_WORKER_SIMULATION',test_rows:rows.length,duplicate_test_keys:duplicates,decisions,serialization_guaranteed:false,concurrent_execution_tested:false,claim_insert_enabled:false,publication_gate:'LOCKED',uploads:0,writes:0,published:0}}];"
+      }
+    },
+    {
+      "id": "5bff2cd4-c79f-4d4a-84de-4233ba273245",
+      "name": "Read Stored Snapchat Render (Locked)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2800,
+        600
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "7X6FvZGMkEA4g8sr"
+        },
+        "returnAll": false,
+        "limit": 3,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "render_key",
+              "condition": "eq",
+              "keyValue": "snap-render:MEDIA_IMAGE_DRAFT_1527_V1:1080x1920:v1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "424330d8-6394-4b84-ac96-a71ecb24529b",
+      "name": "Decode Stored Snapchat Render (Read Only)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3000,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().map(x=>x.json).filter(x=>x.render_key);if(rows.length!==1)throw new Error('RENDER_STORAGE_MISSING_OR_DUPLICATE');const r=rows[0];if(r.publication_gate!=='LOCKED'||r.storage_status!=='STORED_SANDBOX'||r.mime_type!=='image/jpeg'||Number(r.output_width)!==1080||Number(r.output_height)!==1920)throw new Error('RENDER_STORAGE_INVALID');const buf=Buffer.from(String(r.data_base64||''),'base64');if(buf.length!==Number(r.output_bytes)||buf[0]!==255||buf[1]!==216||buf.at(-2)!==255||buf.at(-1)!==217)throw new Error('RENDER_STORAGE_BYTES_INVALID');const binary=await this.helpers.prepareBinaryData(buf,'stored-snapchat.jpg','image/jpeg');return [{json:{source_id:r.source_media_id,kind:'story',mime_type:r.mime_type,width:r.output_width,height:r.output_height,output_byte_size:r.output_bytes,expected_sha256:r.output_sha256,render_key:r.render_key,publication_gate:'LOCKED'},binary:{data:binary}}];"
+      }
+    },
+    {
+      "id": "f7f492fd-c795-49c8-8418-fdb2db5253ca",
+      "name": "Hash Stored Snapchat Render (Read Only)",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        3200,
+        600
+      ],
+      "parameters": {
+        "action": "hash",
+        "type": "SHA256",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "dataPropertyName": "actual_sha256",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "12dcec34-888f-46f4-8705-3dd50bb6f172",
+      "name": "Verify Stored Snapchat Render and Lock",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3400,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$input.first().json;if(d.expected_sha256!==d.actual_sha256||!/^[a-f0-9]{64}$/i.test(String(d.actual_sha256||'')))throw new Error('STORED_MEDIA_SHA256_MISMATCH');if(d.publication_gate!=='LOCKED'||!Number.isInteger(Number(d.output_byte_size))||Number(d.output_byte_size)<1000)throw new Error('PRIVATE_BINARY_GATE_MISMATCH');return [{json:{kind:'story',source_id:d.source_id,mime_type:'image/jpeg',width:1080,height:1920,rendered:true,output_bytes_verified:true,sha256_verified:true,actual_sha256:d.actual_sha256,output_byte_size:Number(d.output_byte_size),rights_confirmed:true,source_url:'',render_key:d.render_key,storage_type:'N8N_DATATABLE_PRIVATE',storage_roundtrip_verified:true,private_binary_verified:true,publication_gate:'LOCKED',upload_enabled:false,publishing_enabled:false}}];"
+      }
+    },
+    {
+      "id": "347d59d4-c3d4-4f17-8c2a-5c10de8cd6d4",
+      "name": "Call WF-38 Stored Render Validation (Locked)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3600,
+        600
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "UMrbe16QHTDL0KtH",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "873900aa-53a8-46c2-abd1-eb4fe81abd68",
+      "name": "Final Reservation and Approval Safety Gate (No Writes)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3800,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const v=$input.first().json;const profile=$('Verify Exact Target and Enforce Publishing Lock').first().json;const history=$('Read Existing Snapchat Publication Rows').all().map(x=>x.json).filter(x=>x.snap_key);const claims=$('Read Isolated Snapchat Reservation Tests').all().map(x=>x.json).filter(x=>x.snap_key);const key=String(v.snap_key||'');const reasons=[];if(v.valid!==true||v.delivery_mode!=='VERIFIED_PRIVATE_BINARY')reasons.push('MEDIA_INVALID');if(!profile.profile_verified)reasons.push('PROFILE_UNVERIFIED');if(!key)reasons.push('SNAP_KEY_MISSING');if(history.some(x=>x.snap_key===key))reasons.push('ALREADY_IN_PUBLICATION_HISTORY');if(claims.some(x=>x.snap_key===key&&x.profile_id===profile.target_profile_id))reasons.push('ALREADY_IN_RESERVATIONS');const duplicates=claims.filter(x=>x.profile_id===profile.target_profile_id&&x.snap_key===key).length>1;if(duplicates)reasons.push('DUPLICATE_CLAIMS');reasons.push('ATOMIC_CLAIM_NOT_IMPLEMENTED');reasons.push('EXPLICIT_PUBLISH_APPROVAL_MISSING');return [{json:{status:'PUBLISHING_LOCKED',snap_key:key,media_valid:v.valid===true,profile_verified:profile.profile_verified,private_binary_verified:v.delivery_mode==='VERIFIED_PRIVATE_BINARY',reservation_state:'NOT_CLAIMED',serialization_guaranteed:false,atomic_uniqueness_guaranteed:false,errors:reasons,publication_gate:'LOCKED',upload_enabled:false,publishing_enabled:false,uploads:0,published:0}}];"
+      }
+    },
+    {
+      "id": "2093850b-e91b-476a-aed4-797b5d5030ba",
+      "name": "Read Snapchat Upload Jobs Sandbox",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3980,
+        600
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "3xRnj5DzJk8FPSY5"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "45d8368b-197a-4ab9-8eb2-175b1308b6b8",
+      "name": "Encrypted Upload and Single Writer Safety Plan (Locked)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4200,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$('Final Reservation and Approval Safety Gate (No Writes)').first().json;const target='7d208aab-a778-4bd4-960c-695defb93f37';const key=String(d.snap_key||'');const rows=$input.all().map(x=>x.json).filter(x=>x.snap_key===key&&x.profile_id===target);const blocked=[...(d.errors||[])];if(!key)blocked.push('MISSING_SNAP_KEY');if(rows.length>1)blocked.push('DUPLICATE_UPLOAD_JOBS');if(rows.some(x=>['UPLOADING','UPLOADED','PUBLISHING','PUBLISHED','UNKNOWN','RESERVED'].includes(String(x.state))))blocked.push('EXISTING_OR_AMBIGUOUS_UPLOAD');if(d.publication_gate!=='LOCKED'||d.upload_enabled!==false||d.publishing_enabled!==false)blocked.push('UNSAFE_GATE');blocked.push('SERIALIZED_SINGLE_WRITER_NOT_VERIFIED');blocked.push('SNAPCHAT_ENCRYPTED_UPLOAD_NOT_CONFIGURED');blocked.push('LIVE_APPROVAL_REQUIRED');return [{json:{status:'UPLOAD_ADAPTER_PREPARED_LOCKED',profile_id:target,snap_key:key,media_verified:d.media_valid===true,existing_upload_jobs:rows.length,upload_state:'NOT_STARTED',encryption_spec:{cipher:'AES-256-CBC',key_bytes:32,iv_bytes:16,padding:'PKCS7',key_generation:'CRYPTOGRAPHICALLY_SECURE_PER_MEDIA',key_storage:'SECRET_ONLY_NEVER_DATATABLE',upload_protocol:'CREATE_MEDIA_CONTAINER_ENCRYPT_UPLOAD_FINALIZE_VERIFY'},retry_policy:{before_container:'BOUNDED_RETRY',ambiguous_container:'UNKNOWN_RECONCILE_NO_RECREATE',ambiguous_publish:'UNKNOWN_RECONCILE_NO_REPUBLISH',http_401:'STOP_REAUTHORIZE',http_403:'STOP_ACCESS_REVIEW',http_429:'RETRY_AFTER',http_5xx:'BOUNDED_BACKOFF'},blockers:[...new Set(blocked)],publication_gate:'LOCKED',upload_enabled:false,publishing_enabled:false,uploads:0,published:0}}];"
+      }
+    },
+    {
+      "id": "1bf4c406-ee05-4c8a-8e01-f4552c42d8fd",
+      "name": "Simulate Two Worker Reservation Race (No Writes)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4420,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const prior=$('Encrypted Upload and Single Writer Safety Plan (Locked)').first().json;const snap=String(prior.snap_key||'');if(!snap||prior.media_verified!==true)throw new Error('MEDIA_NOT_VERIFIED_FOR_CONCURRENCY_TEST');const table={};const read=()=>table[snap]||null;const aRead=read(),bRead=read();const unsafeBothEligible=aRead===null&&bRead===null;const proposals=[{worker:'A',key:snap},{worker:'B',key:snap}];const serialized=[];for(const p of proposals){if(read()!==null){serialized.push({worker:p.worker,result:'REJECTED_ALREADY_CLAIMED'});continue;}table[snap]=p.worker;serialized.push({worker:p.worker,result:'CLAIMED_IN_MEMORY_TEST'});}const winners=serialized.filter(x=>x.result==='CLAIMED_IN_MEMORY_TEST');if(!unsafeBothEligible||winners.length!==1)throw new Error('SERIAL_TEST_INVARIANT_FAILED');return [{json:{status:'ISOLATED_CONCURRENCY_SIMULATION_PASSED',snap_key:snap,unserialized_read_then_insert_race_demonstrated:unsafeBothEligible,serialized_test_winner:winners[0].worker,serialized_test_rejected:serialized.filter(x=>x.result==='REJECTED_ALREADY_CLAIMED').length,real_concurrency_boundary_implemented:false,real_atomic_reservation_proven:false,production_claims_written:0,uploads:0,published:0,publication_gate:'LOCKED'}}];"
+      }
+    },
+    {
+      "id": "7fc6d310-0408-4393-ac69-28c13ae9f988",
+      "name": "Probe n8n AES CBC Runtime (No Secrets)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4640,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "let cryptoModule;try{cryptoModule=require('crypto')}catch(e){cryptoModule=null}let status='UNAVAILABLE',reason='NODE_CRYPTO_MODULE_NOT_AVAILABLE';if(cryptoModule&&typeof cryptoModule.randomBytes==='function'&&typeof cryptoModule.createCipheriv==='function'&&typeof cryptoModule.createDecipheriv==='function'){try{const key=cryptoModule.randomBytes(32),iv=cryptoModule.randomBytes(16),plain=Buffer.from('snapchat-isolated-crypto-self-test');const cipher=cryptoModule.createCipheriv('aes-256-cbc',key,iv);const encrypted=Buffer.concat([cipher.update(plain),cipher.final()]);const decipher=cryptoModule.createDecipheriv('aes-256-cbc',key,iv);const decrypted=Buffer.concat([decipher.update(encrypted),decipher.final()]);if(!decrypted.equals(plain))throw new Error('ROUNDTRIP_MISMATCH');status='ISOLATED_ROUNDTRIP_PASSED';reason='RUNTIME_CRYPTO_SUPPORTED';key.fill(0);iv.fill(0)}catch(e){status='FAILED';reason='ISOLATED_CRYPTO_TEST_FAILED'}}return [{json:{status,reason,algorithm:'aes-256-cbc',key_bytes:32,iv_bytes:16,secret_material_logged:false,secret_material_persisted:false,real_jpeg_encrypted:false,production_ready:false,publication_gate:'LOCKED',uploads:0,published:0}}];"
+      }
+    },
+    {
+      "id": "cdaac283-6063-4577-b301-453071bb712d",
+      "name": "Snapchat Upload Preflight (Fail Closed)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4870,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const crypto=$input.first().json;const ok=crypto.status==='ISOLATED_ROUNDTRIP_PASSED';return [{json:{stage:'SNAPCHAT_UPLOAD_PREFLIGHT',profile_id:'7d208aab-a778-4bd4-960c-695defb93f37',render_key:'snap-render:MEDIA_IMAGE_DRAFT_1527_V1:1080x1920:v1',crypto_runtime_ready:ok,atomic_reservation_verified:false,upload_api_connected:false,story_api_connected:false,ready_for_upload:false,ready_for_publish:false,blockers:[...(ok?[]:['AES_256_CBC_RUNTIME_UNAVAILABLE']),'ATOMIC_RESERVATION_NOT_VERIFIED','UPLOAD_ENCRYPTION_PIPELINE_NOT_IMPLEMENTED','SNAPCHAT_API_WRITE_STEPS_DISABLED'],publication_gate:'LOCKED',upload_enabled:false,publishing_enabled:false}}];"
+      }
+    },
+    {
+      "id": "55aefde5-4f4e-45a1-acce-7eeca8a376a5",
+      "name": "Snapchat Create Media Container (DISABLED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        5080,
+        800
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://businessapi.snapchat.com/v1/public_profiles/7d208aab-a778-4bd4-960c-695defb93f37/media",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "oAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ {type:'IMAGE',name:'leaguesroundup-first-snap',key:$json.encryption_key_base64,iv:$json.encryption_iv_base64} }}",
+        "options": {}
+      },
+      "credentials": {
+        "oAuth2Api": {
+          "id": "F6LdaEwvxkHbQwvz",
+          "name": "Snapchat Public Profile OAuth2 - LeaguesRoundup"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "d28ac78e-acf3-42d9-9599-481285a08f3f",
+      "name": "Snapchat Create Public Story (DISABLED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        5320,
+        800
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://businessapi.snapchat.com/v1/public_profiles/7d208aab-a778-4bd4-960c-695defb93f37/stories",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "oAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ {media_id:$json.snap_media_id} }}",
+        "options": {}
+      },
+      "credentials": {
+        "oAuth2Api": {
+          "id": "F6LdaEwvxkHbQwvz",
+          "name": "Snapchat Public Profile OAuth2 - LeaguesRoundup"
+        }
+      },
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Manual Safe Test": {
+      "main": [
+        [
+          {
+            "node": "Read LeaguesRoundup Organization Profiles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read LeaguesRoundup Organization Profiles": {
+      "main": [
+        [
+          {
+            "node": "Verify Exact Target and Enforce Publishing Lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Exact Target and Enforce Publishing Lock": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Snapchat Publication Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Snapchat Publication Rows": {
+      "main": [
+        [
+          {
+            "node": "Audit Existing Keys (Read Only)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call WF-38 Media Validation (Dry Run)": {
+      "main": [
+        [
+          {
+            "node": "Dry Run Candidate History and Reservation Simulation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Real Approved Media Metadata": {
+      "main": [
+        [
+          {
+            "node": "Map Real Media Candidates (Read Only)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Real Media Candidates (Read Only)": {
+      "main": [
+        [
+          {
+            "node": "Call WF-38 Media Validation (Dry Run)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Existing Keys (Read Only)": {
+      "main": [
+        [
+          {
+            "node": "Read Isolated Snapchat Reservation Tests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Isolated Snapchat Reservation Tests": {
+      "main": [
+        [
+          {
+            "node": "Read Real Approved Media Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dry Run Candidate History and Reservation Simulation": {
+      "main": [
+        [
+          {
+            "node": "Simulate Serialized Claim Worker (No Writes)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simulate Serialized Claim Worker (No Writes)": {
+      "main": [
+        [
+          {
+            "node": "Read Stored Snapchat Render (Locked)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Stored Snapchat Render (Locked)": {
+      "main": [
+        [
+          {
+            "node": "Decode Stored Snapchat Render (Read Only)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decode Stored Snapchat Render (Read Only)": {
+      "main": [
+        [
+          {
+            "node": "Hash Stored Snapchat Render (Read Only)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hash Stored Snapchat Render (Read Only)": {
+      "main": [
+        [
+          {
+            "node": "Verify Stored Snapchat Render and Lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Stored Snapchat Render and Lock": {
+      "main": [
+        [
+          {
+            "node": "Call WF-38 Stored Render Validation (Locked)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call WF-38 Stored Render Validation (Locked)": {
+      "main": [
+        [
+          {
+            "node": "Final Reservation and Approval Safety Gate (No Writes)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Reservation and Approval Safety Gate (No Writes)": {
+      "main": [
+        [
+          {
+            "node": "Read Snapchat Upload Jobs Sandbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Snapchat Upload Jobs Sandbox": {
+      "main": [
+        [
+          {
+            "node": "Encrypted Upload and Single Writer Safety Plan (Locked)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Encrypted Upload and Single Writer Safety Plan (Locked)": {
+      "main": [
+        [
+          {
+            "node": "Simulate Two Worker Reservation Race (No Writes)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simulate Two Worker Reservation Race (No Writes)": {
+      "main": [
+        [
+          {
+            "node": "Probe n8n AES CBC Runtime (No Secrets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Probe n8n AES CBC Runtime (No Secrets)": {
+      "main": [
+        [
+          {
+            "node": "Snapchat Upload Preflight (Fail Closed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "0c7aaacd-3ec8-4da2-b36c-f207b2c3b727",
+      "name": "Profile Verification",
+      "nodeIds": [
+        "55ba9bea-9c28-42f3-a3ee-84bc9d340281",
+        "69ad9c88-9845-4272-81a3-4ba94afa670b"
+      ]
+    },
+    {
+      "id": "728f5f94-981c-40b4-81d8-93048012f8fe",
+      "name": "Reservation and Media Inputs",
+      "nodeIds": [
+        "60cd4626-44cd-46a3-ae0c-69ee856d358b",
+        "4af86c8a-9d6a-48cb-991d-ed052fe486a1",
+        "8ef70ff8-e8a4-45b8-bddf-c14a7acb94ec",
+        "799ca524-7b3a-4b56-9987-312fc19143d3",
+        "38ee648e-c9d0-48d5-b463-02c48417fdb9"
+      ]
+    },
+    {
+      "id": "35f7b202-829c-4b88-8057-9460370aef8f",
+      "name": "Dry-run Processing",
+      "nodeIds": [
+        "6a3746eb-85f8-48b9-bd72-67a4994cd0f1",
+        "b9f231d9-336e-4c78-a945-5e89ac31b9e5",
+        "60806514-e7da-423d-afe3-cd1cdc8d0366"
+      ]
+    }
+  ],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

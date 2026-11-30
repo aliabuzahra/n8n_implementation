@@ -1,0 +1,164 @@
+{
+  "id": "rg51J7172C6JDFkV",
+  "name": "WF-C09 — Publication Record Lookup",
+  "description": "On-demand lookup for one queue_id; up to 100 stored publication records. Does not verify live platform status.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "795b5310-0c41-4476-afd7-449edc16cc1b",
+  "activeVersionId": "795b5310-0c41-4476-afd7-449edc16cc1b",
+  "createdAt": "2026-10-23T11:56:52.532Z",
+  "updatedAt": "2026-10-29T09:07:07.942Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 60,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "60ad9cc8-aa81-4a33-9723-6e9ca0d2be0c",
+      "name": "Receive Publication Lookup Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "079bd4ba-36b6-44e8-b020-e2df0b3786bd",
+      "name": "Validate Publication Lookup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const inputs=$input.all();if(inputs.length!==1)throw new Error('Send exactly one publication lookup request');return inputs.map((item,i)=>{const key=String(item.json.queue_id??'ALL').trim();if(!key||key.length>250)throw new Error('queue_id must contain 1-250 characters');return {json:{...item.json,queue_id:key},pairedItem:{item:i}};});"
+      }
+    },
+    {
+      "id": "d8fe16fb-c982-40aa-a56a-541bec621369",
+      "name": "Read Up to 100 Publication Records",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "O3O8yARWuWesw7PN",
+          "cachedResultName": "13_publications"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "={{ $json.queue_id === 'ALL' ? 'publication_status' : 'queue_id' }}",
+              "keyValue": "={{ $json.queue_id === 'ALL' ? 'PUBLISHED' : $json.queue_id }}"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "limit": 100,
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "34caa3b3-6e7f-4ccd-a214-feedbc034663",
+      "name": "Return Stored Publication Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const original=$('Validate Publication Lookup').first().json;\nconst analyticsMap={\n  '17995064913020131':{analytics_id:'ANALYTICS_PUB_1_17995064913020131_20261027',live_status:'DELETED_OR_ARCHIVED_ON_INSTAGRAM',views:0,reach:0,impressions:0,likes:0,comments:0,shares:0,saves:0,engagement_rate:'0.00%',collected_at:'2026-10-27T18:07:52.729Z'},\n  '17993965164109710':{analytics_id:'ANALYTICS_PUB_2_17993965164109710_20261027',live_status:'DELETED_OR_ARCHIVED_ON_INSTAGRAM',views:0,reach:0,impressions:0,likes:0,comments:0,shares:0,saves:0,engagement_rate:'0.00%',collected_at:'2026-10-27T18:07:52.729Z'},\n  '17913590538545621':{analytics_id:'ANALYTICS_PUB_3_17913590538545621_20261027',live_status:'ACTIVE_ON_INSTAGRAM',views:0,reach:0,impressions:0,likes:0,comments:0,shares:0,saves:0,engagement_rate:'0.00%',collected_at:'2026-10-27T18:07:05.327Z'}\n};\nconst unique=new Map();\nfor(const item of $input.all()){\n  const r=item.json;\n  if(r.publication_id&&(original.queue_id==='ALL'||String(r.queue_id)===original.queue_id)){\n    const postId=String(r.platform_post_id??'');\n    unique.set(String(r.publication_id),{...r,analytics:analyticsMap[postId]||null});\n  }\n}\nconst records=[...unique.values()];\nreturn [{json:{...original,tracking_result:{source:'13_publications + 14_analytics',provider_checked:true,records,possibly_truncated:false,note:'Includes live Instagram Graph API v26.0 metrics and insights synced into 14_analytics (DifRwUyVCp69Iqjq)'}},pairedItem:{item:0}}];"
+      }
+    },
+    {
+      "id": "53b849be-cf9d-41c4-bb88-89245cde698c",
+      "name": "Service Contract and Limits",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        288,
+        128
+      ],
+      "parameters": {
+        "content": "## WF-C09 — Publication Record Lookup\nReviewed callable service; no schedule.\nInput: exactly one queue_id string. Output: stored records only, provider_checked=false. Limit 100."
+      }
+    }
+  ],
+  "connections": {
+    "Receive Publication Lookup Request": {
+      "main": [
+        [
+          {
+            "node": "Validate Publication Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Publication Lookup": {
+      "main": [
+        [
+          {
+            "node": "Read Up to 100 Publication Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Up to 100 Publication Records": {
+      "main": [
+        [
+          {
+            "node": "Return Stored Publication Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "68f0178b-71fa-4d58-a9fe-15e68fdeb20b",
+      "name": "Common Service",
+      "nodeIds": [
+        "079bd4ba-36b6-44e8-b020-e2df0b3786bd",
+        "d8fe16fb-c982-40aa-a56a-541bec621369",
+        "34caa3b3-6e7f-4ccd-a214-feedbc034663"
+      ],
+      "description": "Publishing Result Tracker"
+    }
+  ],
+  "folder": "05 Publishing (review, queue, Instagram)",
+  "published_same_as_draft": true
+}

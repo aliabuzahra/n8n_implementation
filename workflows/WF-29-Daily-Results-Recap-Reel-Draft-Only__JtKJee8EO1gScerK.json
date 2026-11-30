@@ -1,0 +1,153 @@
+{
+  "id": "JtKJee8EO1gScerK",
+  "name": "WF-29 — Daily Results Recap Reel (Draft Only)",
+  "description": "Read-only reel storyboard generator. No video renderer or publishing. Manual trigger only.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "3bd6f803-f357-494b-80a2-3b1e500c9fe5",
+  "activeVersionId": null,
+  "createdAt": "2026-11-01T19:52:37.348Z",
+  "updatedAt": "2026-11-10T13:08:54.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "9299673e-bc95-4250-9780-544e5d040173",
+      "name": "Manual Test Only",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "40455598-9a82-4e76-ac67-1b05ccf598d7",
+      "name": "Read Existing Data",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": false,
+        "limit": 1000
+      }
+    },
+    {
+      "id": "7aa4996e-6880-4fcd-80e7-99c8229cce42",
+      "name": "Build Safe Reel Storyboard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Riyadh'});const completed=$input.all().map(i=>i.json).filter(r=>r.fixture_id&&r.match_status==='FT'&&Number.isFinite(Number(r.home_goals))&&Number.isFinite(Number(r.away_goals)));const latest=completed.map(r=>new Date(r.kickoff_at).toLocaleDateString('en-CA',{timeZone:'Asia/Riyadh'})).sort().at(-1);const rows=completed.filter(r=>new Date(r.kickoff_at).toLocaleDateString('en-CA',{timeZone:'Asia/Riyadh'})===latest);if(!rows.length)return [];rows.sort((a,b)=>Math.abs(Number(b.home_goals)-Number(b.away_goals))-Math.abs(Number(a.home_goals)-Number(a.away_goals)));const scenes=rows.slice(0,5).map(r=>{let raw={};try{raw=JSON.parse(r.raw_json||'{}')}catch(e){}return {fixture_id:r.fixture_id,home:r.home_team_name,away:r.away_team_name,home_goals:r.home_goals,away_goals:r.away_goals,home_logo:raw.teams?.home?.logo||'',away_logo:raw.teams?.away?.logo||'',league:raw.league?.name||''}});return [{json:{reel_type:'RESULTS_RECAP',date:latest,publish:false,scenes}}];"
+      }
+    },
+    {
+      "id": "96041c7c-7adf-4488-aa0b-0b71035f70f9",
+      "name": "Build Shotstack Edit JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        280
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b=$input.first().json;const scenes=(b.scenes||[]).slice(0,5);if(!scenes.length)return [];const safe=(v,n)=>{let s=String(v??'').replace(/\\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s};const clips=[{asset:{type:'title',text:'FINAL WHISTLE',style:'minimal',color:'#c9ff3f',size:'medium',position:'center'},start:0,length:2}];scenes.forEach((s,i)=>{const home=safe(s.home,16),away=safe(s.away,16);const score=String(s.home_goals)+' - '+String(s.away_goals);const lines=home+'\\n'+score+'\\n'+away;clips.push({asset:{type:'title',text:lines,style:'minimal',color:'#ffffff',size:'small',position:'center'},start:2+i*4,length:4})});clips.push({asset:{type:'title',text:'@LEAGUESROUNDUP',style:'minimal',color:'#c9ff3f',size:'small',position:'center'},start:2+scenes.length*4,length:2});return [{json:{...b,shotstack_edit:{timeline:{background:'#071b16',tracks:[{clips}]},output:{format:'mp4',size:{width:1080,height:1920},fps:25}},publish:false,status:'NON_OVERLAPPING_TEST_LAYOUT'}}];"
+      }
+    },
+    {
+      "id": "5cb79712-f16f-4267-b026-819b6be11c26",
+      "name": "Shotstack Render (Enable After API Setup)",
+      "type": "@shotstack/n8n-nodes-shotstack.shotstack",
+      "typeVersion": 1,
+      "position": [
+        940,
+        280
+      ],
+      "parameters": {
+        "resource": "render",
+        "operation": "postRender",
+        "edit": "={{ JSON.stringify($json.shotstack_edit) }}"
+      },
+      "disabled": false,
+      "credentials": {
+        "shotstackApi": {
+          "id": "V6zDCer63ZY4juiX",
+          "name": "Shotstack API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Test Only": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Data": {
+      "main": [
+        [
+          {
+            "node": "Build Safe Reel Storyboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Safe Reel Storyboard": {
+      "main": [
+        [
+          {
+            "node": "Build Shotstack Edit JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Shotstack Edit JSON": {
+      "main": [
+        [
+          {
+            "node": "Shotstack Render (Enable After API Setup)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

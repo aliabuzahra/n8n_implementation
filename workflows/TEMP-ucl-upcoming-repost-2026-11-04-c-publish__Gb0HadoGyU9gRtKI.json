@@ -1,0 +1,280 @@
+{
+  "id": "Gb0HadoGyU9gRtKI",
+  "name": "TEMP-ucl-upcoming-repost-2026-11-04-c-publish",
+  "description": "TEMP manual one-shot: publish already-FINISHED UCL carousel container 18136081483784495 and record 13_publications. GM approval 2026-11-04 22:05 KSA.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "33ab53fb-9fcf-48f5-b96f-7e2f01143985",
+  "activeVersionId": null,
+  "createdAt": "2026-11-04T19:16:54.728Z",
+  "updatedAt": "2026-11-10T13:09:11.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "58ac3b64-5836-4061-8184-95d4579031d2",
+      "name": "Manual Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "17ef4e11-17f3-4a8b-b777-7a68b94d3851",
+      "name": "Build Slides",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const s=[{\"fixture_id\": 1635606, \"slide_index\": 1, \"draft_key\": \"DRAFT_INSIGHT_CLASS_PRE_MATCH_1635606_INSTAGRAM_en\", \"content_version\": 1, \"draft_updated_at\": \"2026-11-04T13:45:18.431Z\", \"media_id\": \"MEDIA_IMAGE_DRAFT_1526_V1\", \"sha\": \"c6b9446aa968c088c9344b7c1a7acaec6cd56abe77a223aa57a6ce76a9469ed7\", \"image_url\": \"https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset=BLOB_MEDIA_IMAGE_DRAFT_1526_V1_c6b9446aa968c088c9344b7c1a7acaec6cd56abe77a223aa57a6ce76a9469ed7\", \"line\": \"AEK Athens FC vs Real Madrid | Kickoff: 2026-11-04 20:45 (UTC+3)\", \"needs_review\": false}, {\"fixture_id\": 1635658, \"slide_index\": 2, \"draft_key\": \"DRAFT_INSIGHT_CLASS_PRE_MATCH_1635658_INSTAGRAM_en\", \"content_version\": 1, \"draft_updated_at\": \"2026-11-04T13:45:23.260Z\", \"media_id\": \"MEDIA_IMAGE_DRAFT_1527_V1\", \"sha\": \"333177257190cd8e732b4d670f9a710173b2e98564143a3d2f57b35de67ac7c2\", \"image_url\": \"https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset=BLOB_MEDIA_IMAGE_DRAFT_1527_V1_333177257190cd8e732b4d670f9a710173b2e98564143a3d2f57b35de67ac7c2\", \"line\": \"Fenerbah\\u00e7e vs Liverpool | Kickoff: 2026-11-04 20:45 (UTC+3)\", \"needs_review\": false}, {\"fixture_id\": 1635651, \"slide_index\": 3, \"draft_key\": \"DRAFT_INSIGHT_CLASS_PRE_MATCH_1635651_INSTAGRAM_en\", \"content_version\": 1, \"draft_updated_at\": \"2026-11-04T13:45:29.000Z\", \"media_id\": \"MEDIA_IMAGE_DRAFT_1541_V1\", \"sha\": \"ce540756a9daa69701491cb5b3f8001502fe9206e06fa02fb4b3b1301a626e06\", \"image_url\": \"https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset=BLOB_MEDIA_IMAGE_DRAFT_1541_V1_ce540756a9daa69701491cb5b3f8001502fe9206e06fa02fb4b3b1301a626e06\", \"line\": \"Borussia Dortmund vs Real Betis | Kickoff: 2026-11-04 23:00 (UTC+3)\", \"needs_review\": false}, {\"fixture_id\": 1635656, \"slide_index\": 4, \"draft_key\": \"DRAFT_INSIGHT_CLASS_PRE_MATCH_1635656_INSTAGRAM_en\", \"content_version\": 1, \"draft_updated_at\": \"2026-11-04T13:45:30.628Z\", \"media_id\": \"MEDIA_IMAGE_DRAFT_1542_V1\", \"sha\": \"0b00dff93ed0b12f75774a707ea6495001cfb116726ff2d3c75cc872ce894fd3\", \"image_url\": \"https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset=BLOB_MEDIA_IMAGE_DRAFT_1542_V1_0b00dff93ed0b12f75774a707ea6495001cfb116726ff2d3c75cc872ce894fd3\", \"line\": \"FC Porto vs Napoli | Kickoff: 2026-11-04 23:00 (UTC+3)\", \"needs_review\": false}, {\"fixture_id\": 1635681, \"slide_index\": 5, \"draft_key\": \"DRAFT_INSIGHT_CLASS_PRE_MATCH_1635681_INSTAGRAM_en\", \"content_version\": 1, \"draft_updated_at\": \"2026-11-04T13:45:31.749Z\", \"media_id\": \"MEDIA_IMAGE_DRAFT_1543_V1\", \"sha\": \"9eab9e7218c0c0365fe4866df8be4e8c262cb4c10fa5cdb19a5fe2c30d11735f\", \"image_url\": \"https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset=BLOB_MEDIA_IMAGE_DRAFT_1543_V1_9eab9e7218c0c0365fe4866df8be4e8c262cb4c10fa5cdb19a5fe2c30d11735f\", \"line\": \"Lens vs Como | Kickoff: 2026-11-04 23:00 (UTC+3)\", \"needs_review\": true}, {\"fixture_id\": 1635707, \"slide_index\": 6, \"draft_key\": \"DRAFT_INSIGHT_CLASS_PRE_MATCH_1635707_INSTAGRAM_en\", \"content_version\": 1, \"draft_updated_at\": \"2026-11-04T13:45:35.429Z\", \"media_id\": \"MEDIA_IMAGE_DRAFT_1544_V1\", \"sha\": \"84c847618af775df52427912990e7096c9616f2a24fea2bf39bdd360b4776d1b\", \"image_url\": \"https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset=BLOB_MEDIA_IMAGE_DRAFT_1544_V1_84c847618af775df52427912990e7096c9616f2a24fea2bf39bdd360b4776d1b\", \"line\": \"PSV Eindhoven vs Club Brugge KV | Kickoff: 2026-11-04 23:00 (UTC+3)\", \"needs_review\": true}, {\"fixture_id\": 1635710, \"slide_index\": 7, \"draft_key\": \"DRAFT_INSIGHT_CLASS_PRE_MATCH_1635710_INSTAGRAM_en\", \"content_version\": 1, \"draft_updated_at\": \"2026-11-04T13:45:38.474Z\", \"media_id\": \"MEDIA_IMAGE_DRAFT_1545_V1\", \"sha\": \"9db121f987023ddf4b31fd0fa44d1dd5de38da9bdc943965fbc33746383f5a38\", \"image_url\": \"https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset=BLOB_MEDIA_IMAGE_DRAFT_1545_V1_9db121f987023ddf4b31fd0fa44d1dd5de38da9bdc943965fbc33746383f5a38\", \"line\": \"RB Leipzig vs Manchester City | Kickoff: 2026-11-04 23:00 (UTC+3)\", \"needs_review\": true}, {\"fixture_id\": 1635726, \"slide_index\": 8, \"draft_key\": \"DRAFT_INSIGHT_CLASS_PRE_MATCH_1635726_INSTAGRAM_en\", \"content_version\": 1, \"draft_updated_at\": \"2026-11-04T13:45:39.566Z\", \"media_id\": \"MEDIA_IMAGE_DRAFT_1546_V1\", \"sha\": \"8d24c5bd93474e5e931b91640603b7885165cf9d4abcc94272a29d2dc09303bc\", \"image_url\": \"https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset=BLOB_MEDIA_IMAGE_DRAFT_1546_V1_8d24c5bd93474e5e931b91640603b7885165cf9d4abcc94272a29d2dc09303bc\", \"line\": \"Slavia Praha vs Arsenal | Kickoff: 2026-11-04 23:00 (UTC+3)\", \"needs_review\": true}, {\"fixture_id\": 1635745, \"slide_index\": 9, \"draft_key\": \"DRAFT_INSIGHT_CLASS_PRE_MATCH_1635745_INSTAGRAM_en\", \"content_version\": 1, \"draft_updated_at\": \"2026-11-04T13:45:40.560Z\", \"media_id\": \"MEDIA_IMAGE_DRAFT_1547_V1\", \"sha\": \"318cd1c197124de88bcddda8a2360d236a6c0535f328cc8da7710f3ca3d5189d\", \"image_url\": \"https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset=BLOB_MEDIA_IMAGE_DRAFT_1547_V1_318cd1c197124de88bcddda8a2360d236a6c0535f328cc8da7710f3ca3d5189d\", \"line\": \"Viking vs Sabah FA | Kickoff: 2026-11-04 23:00 (UTC+3)\", \"needs_review\": true}];return s.map(x=>({json:x}));"
+      }
+    },
+    {
+      "id": "e44c532d-3b59-494b-ab50-9ba0f3e8ddd9",
+      "name": "Existing Carousel Container",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{creation_id:'18136081483784495'}}];"
+      }
+    },
+    {
+      "id": "5d0c0451-d118-41c4-950f-4c75d662065c",
+      "name": "Publish Carousel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.instagram.com/v26.0/17841423534836858/media_publish",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "creation_id",
+              "value": "={{ $json.creation_id }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "d8ed13de-f176-442e-b186-416b9fb029fe",
+      "name": "Check Publish Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const x=$input.first().json;if(x.error||!x.id)throw new Error('media_publish failed: '+JSON.stringify(x));return [{json:{post_id:String(x.id)}}];"
+      }
+    },
+    {
+      "id": "7b0280d7-b93d-478f-9eef-24d146a32db8",
+      "name": "Get Permalink",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.instagram.com/v26.0/{{ $json.post_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,permalink,timestamp,media_type"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "d473e255-3c38-4701-a546-5df0ad2046d2",
+      "name": "Build Publication Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const p=$input.first().json;const post=$('Check Publish Result').first().json.post_id;const s=$('Build Slides').all().map(i=>i.json);const stamp=new Date().toISOString();const q='QUEUE_REPOST_DAILY_UPCOMING_EN_2_20261104';return [{json:{publication_id:'PUB_'+q,queue_id:q,content_id:'CONTENT_'+s[0].draft_key+'_v1',media_id:'',platform:'INSTAGRAM',account_id:'INSTAGRAM_leaguesroundup',platform_post_id:post,platform_post_url:String(p.permalink||''),publication_status:'PUBLISHED',published_at:stamp,verified_at:stamp,error_message:'',created_at:stamp,raw_json:JSON.stringify({slot_type:'UPCOMING_NEXT_HOUR',carousel_group:'CAROUSEL_UPCOMING_2_EN_20261104_REPOST',competition_id:2,competition_name:'UEFA Champions League',format:'CAROUSEL',slides:s.length,fixture_ids:s.map(x=>x.fixture_id),execution_id:$execution.id,source:'TEMP-ucl-upcoming-repost-2026-11-04',approved_by:'GM 2026-11-04 22:05 KSA'}),draft_key:s[0].draft_key,idempotency_key:'PUBLISH_'+q+'_INSTAGRAM_leaguesroundup',provider_request_id:post}}];"
+      }
+    },
+    {
+      "id": "9bfd8855-08a7-40b0-a598-7eb10574ce37",
+      "name": "Insert 13_publications",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": []
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Manual Start": {
+      "main": [
+        [
+          {
+            "node": "Build Slides",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Slides": {
+      "main": [
+        [
+          {
+            "node": "Existing Carousel Container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existing Carousel Container": {
+      "main": [
+        [
+          {
+            "node": "Publish Carousel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Carousel": {
+      "main": [
+        [
+          {
+            "node": "Check Publish Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Publish Result": {
+      "main": [
+        [
+          {
+            "node": "Get Permalink",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Permalink": {
+      "main": [
+        [
+          {
+            "node": "Build Publication Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Publication Record": {
+      "main": [
+        [
+          {
+            "node": "Insert 13_publications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

@@ -1,0 +1,2140 @@
+{
+  "id": "sqnauer7qMPaZ7Xt",
+  "name": "WF-03 — Selected Fixtures and Teams Sync",
+  "description": "Phase 1 selected fixtures metadata and authoritative team master/venue sync. Provider-valid seasons only. Never overwrites score/status/raw snapshots owned by WF-05. Six-hourly Riyadh.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "d74351d7-7edb-4c06-b802-43285822ad08",
+  "activeVersionId": "b219fed1-e1e4-49fb-a6d5-6fbd66f3663d",
+  "createdAt": "2026-10-13T07:18:07.918Z",
+  "updatedAt": "2026-11-28T21:04:10.044Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true,
+    "timeSavedPerExecution": 10,
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 600
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "37d7fa6e-ce03-4bce-9830-83d6286ed245",
+      "name": "Run Scheduled Sync",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 */3 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d3a61d1e-38f6-4460-83b5-52b33a76d09e",
+      "name": "Build Start Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        230,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:'START',message:\"Selected Fixtures and Teams Sync started\",records_processed:0}}];"
+      }
+    },
+    {
+      "id": "24a92e5e-dfc5-4497-8b5c-af842f71c66e",
+      "name": "Write Start Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "3ec686c3-d22a-411e-962e-9dff9ef4b1c0",
+      "name": "Load Selected Competition Seasons",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        690,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "K6RfF2ojRTj1kPWT"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "bdd7c6b8-aa70-478e-aa0f-e832c48e3891",
+      "name": "Build API Workload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const selected=$('Load Selected Competition Seasons').all().map(i=>i.json).filter(r=>r.competition_id&&Number.isInteger(r.season_year));\nconst now=Date.now();\nconst from=new Date(now-2*86400000).toISOString().slice(0,10);\nconst to=new Date(now+7*86400000).toISOString().slice(0,10);\n// Fixtures only inside the rolling date window. Do not request the full-season /teams list\n// (that caused an OOM upsert for Friendlies 10_2026). Team rows are derived from these fixtures.\nreturn [{json:{\n  jobs:selected.map(r=>({\n    endpoint:'fixtures',\n    query:{league:r.competition_id,season:r.season_year,from,to,timezone:'Asia/Riyadh'},\n    competition_id:r.competition_id,\n    season_year:r.season_year\n  })),\n  selected_count:selected.length,\n  eligible_count:selected.length,\n  batch_limit:selected.length,\n  window_from:from,\n  window_to:to\n}}];\n"
+      }
+    },
+    {
+      "id": "885a5a2c-fbb4-4623-b501-5c63c31cf5bd",
+      "name": "Has API Jobs",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1150,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.jobs.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "89cafa54-85cb-483a-941a-00868bc1d43e",
+      "name": "Emit API Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1380,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.first().json.jobs.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "eacb2234-ab53-4adf-ac50-34b6e16e1b88",
+      "name": "Loop API Requests",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1610,
+        0
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "91f785b7-6071-4559-83f2-acc384fdd311",
+      "name": "Request API-Football through WF-C03",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1840,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "sjSreZSBW1fwje7d"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "65426685-c28e-4b5e-893e-d27520894892",
+      "name": "Throttle API Requests",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2070,
+        0
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 1,
+        "unit": "seconds"
+      },
+      "webhookId": "2cb9bab8-2d78-43f1-addf-63b5b97fb12a"
+    },
+    {
+      "id": "f11351c1-ed56-4d66-bcef-fce22ab4efe8",
+      "name": "Normalize API Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2300,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const workload=$('Build API Workload').first().json;\nconst requests=$input.all().map(i=>i.json).filter(r=>r.api_ok===true);\nif(workload.jobs.length&&requests.length!==workload.jobs.length)throw new Error('API batch did not complete all jobs');\nfor(const r of requests){\n  if(r.has_more_pages)throw new Error('Pagination required; refusing partial synchronization');\n  if(!Array.isArray(r.api_response?.response))throw new Error('Invalid API response array');\n}\nconst selected=$('Load Selected Competition Seasons').all().map(i=>i.json).filter(r=>r.competition_id);\nconst selectedKeys=new Set(selected.map(r=>String(r.competition_id)+'_'+Number(r.season_year)));\nconst records=new Map(),teams=new Map();\nfunction fixtureRow(r){\n  if(!r.fixture?.id||!r.league?.id||!r.teams?.home?.id||!r.teams?.away?.id||!Number.isInteger(Number(r.league.season))||!Number.isFinite(Date.parse(r.fixture.date)))throw new Error('Invalid fixture identity/date');\n  const num=v=>v===null||v===undefined?null:Number(v);\n  return {fixture_id:String(r.fixture.id),competition_id:String(r.league.id),season_year:Number(r.league.season),home_team_id:String(r.teams.home.id),home_team_name:String(r.teams.home.name??''),away_team_id:String(r.teams.away.id),away_team_name:String(r.teams.away.name??''),kickoff_at:r.fixture.date,timezone:String(r.fixture.timezone??'UTC'),match_status:String(r.fixture.status?.short??''),elapsed_minutes:num(r.fixture.status?.elapsed),home_goals:num(r.goals?.home),away_goals:num(r.goals?.away),venue_id:r.fixture.venue?.id==null?null:String(r.fixture.venue.id),venue_name:String(r.fixture.venue?.name??''),last_synced_at:new Date().toISOString(),raw_json:JSON.stringify(r)};\n}\nfunction teamFromFixture(t){\n  if(!t?.id||!t.name)throw new Error('Invalid fixture team identity');\n  return {team_id:String(t.id),team_name:String(t.name),logo_url:String(t.logo??''),source:'API-Football',last_synced_at:new Date().toISOString(),raw_json:JSON.stringify(t)};\n}\nfor(const request of requests){\n  if(request.endpoint==='teams')continue;\n  for(const r of request.api_response.response){\n    const key=String(r.league?.id)+'_'+Number(r.league?.season);\n    if(!selectedKeys.has(key))throw new Error('Provider returned an unselected competition season');\n    const row=fixtureRow(r);\n    records.set(row.fixture_id,row);\n    for(const side of [r.teams.home,r.teams.away]){\n      const team=teamFromFixture(side);\n      if(!teams.has(team.team_id))teams.set(team.team_id,team);\n    }\n  }\n}\n// T03 (2026-11-28): WF-05 is the only writer of existing 04_fixtures rows. WF-03 inserts NEW fixtures only (it is the\n// only inserter, and its runs cannot overlap), and files a refresh request when a known fixture's provider kickoff,\n// status or venue differs from the stored authoritative snapshot (raw_json). WF-05 processes requests first.\n// T03 discovery planner (WF-03 / WF-04). Pure function: provider rows + stored rows -> what to insert / request.\n// Never produces a write to an existing 04_fixtures row; WF-05 is the only writer of existing rows.\nfunction planDiscovery(providerRows, storedRows, source, nowIso) {\n  const stored = new Map();\n  for (const s of storedRows) if (s && s.fixture_id != null) stored.set(String(s.fixture_id), s);\n  const norm = v => String(v ?? '').normalize('NFKC').replace(/\\s+/g, ' ').trim().toLowerCase();\n  const inserts = [], requests = [];\n  const seen = new Set();\n  for (const p of providerRows) {\n    const id = String(p.fixture_id);\n    if (seen.has(id)) continue;\n    seen.add(id);\n    const s = stored.get(id);\n    if (!s) { inserts.push(p); continue; }\n    let raw = {};\n    try { raw = JSON.parse(s.raw_json || '{}'); } catch {}\n    const storedKick = Date.parse(raw.fixture?.date || s.kickoff_at);\n    const provKick = Date.parse(p.kickoff_at);\n    const reasons = [];\n    if (Number.isFinite(provKick) && provKick !== storedKick) reasons.push('KICKOFF');\n    const ps = String(p.match_status || '').toUpperCase(), ss = String(raw.fixture?.status?.short ?? s.match_status ?? '').toUpperCase();\n    if (ps && ps !== ss) reasons.push('STATUS');\n    const pv = norm(p.venue_name), sv = norm(raw.fixture?.venue?.name ?? s.venue_name);\n    if (pv && pv !== sv) reasons.push('VENUE');\n    if (!reasons.length) continue;\n    requests.push({\n      fixture_id: id, competition_id: String(p.competition_id), season_year: Number(p.season_year),\n      reason: reasons.join(','), provider_kickoff_at: String(p.kickoff_at ?? ''), stored_kickoff_at: Number.isFinite(storedKick) ? new Date(storedKick).toISOString() : '',\n      requested_by: source, requested_at: nowIso, request_status: 'PENDING',\n    });\n  }\n  return { inserts, requests, discovered_count: seen.size };\n}\nconst plan=planDiscovery([...records.values()],$('Read Existing Fixture IDs').all().map(i=>i.json),'WF-03',new Date().toISOString());\nreturn [{json:{discovered_count:plan.discovered_count,records:plan.inserts,refresh_requests:plan.requests,teams:[...teams.values()],request_count:requests.length,record_count:plan.inserts.length,refresh_request_count:plan.requests.length,team_count:teams.size,selected_count:workload.selected_count,eligible_count:workload.eligible_count,batch_limit:workload.batch_limit,window_from:workload.window_from,window_to:workload.window_to,teams_source:'windowed_fixtures'}}];\n"
+      }
+    },
+    {
+      "id": "b5a6b369-6fb1-47bf-b870-5a6034a99a91",
+      "name": "Has Teams",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2530,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize API Batch').first().json.teams.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9c9b24b4-cadc-48ff-9ca7-aeaf56dbf21c",
+      "name": "Emit Teams",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2760,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Normalize API Batch').first().json.teams.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "3ef28eb5-d36b-45ac-993a-7488812fce1f",
+      "name": "Upsert 03_teams",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2990,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "SLKM8RXLiJfCkM7D"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "team_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.team_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "last_synced_at": "={{ $json.last_synced_at }}",
+            "logo_url": "={{ $json.logo_url }}",
+            "raw_json": "={{ $json.raw_json }}",
+            "source": "={{ $json.source }}",
+            "team_id": "={{ $json.team_id }}",
+            "team_name": "={{ $json.team_name }}"
+          },
+          "schema": [
+            {
+              "id": "last_synced_at",
+              "displayName": "last_synced_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "logo_url",
+              "displayName": "logo_url",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "raw_json",
+              "displayName": "raw_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "team_id",
+              "displayName": "team_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "team_name",
+              "displayName": "team_name",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "30a2a46c-cb43-452e-9ee4-d8c370e108e2",
+      "name": "Confirm Teams Saved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const expected=$('Normalize API Batch').first().json.teams.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;if(actual!==expected)throw new Error('Persistence count mismatch: '+actual+' / '+expected);return [{json:{saved_teams:actual}}];"
+      }
+    },
+    {
+      "id": "b816231d-09c6-4cda-abf7-9fd9b8fdbac3",
+      "name": "Has Records",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3450,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize API Batch').first().json.records.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c3d9e000-8f55-4262-9a62-8024ad60084f",
+      "name": "Emit Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3680,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Normalize API Batch').first().json.records.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "bc919d97-4cc4-4773-a318-65cbcba295b8",
+      "name": "Upsert 04_fixtures",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3910,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.fixture_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "away_team_id": "={{ $json.away_team_id }}",
+            "away_team_name": "={{ $json.away_team_name }}",
+            "competition_id": "={{ $json.competition_id }}",
+            "fixture_id": "={{ $json.fixture_id }}",
+            "home_team_id": "={{ $json.home_team_id }}",
+            "home_team_name": "={{ $json.home_team_name }}",
+            "kickoff_at": "={{ $json.kickoff_at }}",
+            "season_year": "={{ $json.season_year }}",
+            "timezone": "={{ $json.timezone }}",
+            "venue_id": "={{ $json.venue_id }}",
+            "venue_name": "={{ $json.venue_name }}"
+          },
+          "schema": [
+            {
+              "id": "away_team_id",
+              "displayName": "away_team_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "away_team_name",
+              "displayName": "away_team_name",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "competition_id",
+              "displayName": "competition_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "fixture_id",
+              "displayName": "fixture_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "home_team_id",
+              "displayName": "home_team_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "home_team_name",
+              "displayName": "home_team_name",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "kickoff_at",
+              "displayName": "kickoff_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "season_year",
+              "displayName": "season_year",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "timezone",
+              "displayName": "timezone",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "venue_id",
+              "displayName": "venue_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "venue_name",
+              "displayName": "venue_name",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "35766db6-5bf8-41eb-850e-cc85ab67347b",
+      "name": "Confirm Records Saved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4140,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const expected=$('Normalize API Batch').first().json.records.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;if(actual!==expected)throw new Error('Persistence count mismatch: '+actual+' / '+expected);return [{json:{saved_records:actual}}];"
+      }
+    },
+    {
+      "id": "53bee66a-6176-4467-9e2f-5413a6b39d99",
+      "name": "Build Completion Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4370,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const x=$('Normalize API Batch').first().json;\nreturn [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:'SUCCESS',message:\"Selected Fixtures and Teams Sync completed\",records_processed:x.record_count,details:{table:\"04_fixtures\",request_count:x.request_count,team_count:x.team_count,selected_count:x.selected_count,eligible_count:x.eligible_count,batch_limit:x.batch_limit,window_from:x.window_from,window_to:x.window_to,teams_source:x.teams_source||'windowed_fixtures'}}}];\n"
+      }
+    },
+    {
+      "id": "8084df41-2a27-4a06-a3df-2bff7ac1c245",
+      "name": "Write Completion Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        4600,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "644d1ece-37b0-4cd1-b91e-98d550d584b1",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 320,
+        "content": "## WF-03 — Selected Fixtures and Teams Sync\n**Purpose:** Fixtures metadata + team master/venue sync for selected seasons. Never overwrites score/status (owned by WF-05).\n\n**Trigger:** cron 0 */3 * * * (every 3 h, Asia/Riyadh)\n\n**Calls:** WF-C01, WF-02, WF-C03\n\n**Data tables:** 03_teams (upsert); 04_fixtures (upsert)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    },
+    {
+      "id": "a98f01a7-479d-4312-bcf3-cdb6f13d07dd",
+      "name": "Loop Team Upserts",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2875,
+        0
+      ],
+      "parameters": {
+        "batchSize": 25,
+        "options": {}
+      },
+      "notes": "Batch 03_teams upserts to avoid a single large write (OOM on full-season friendlies)."
+    },
+    {
+      "id": "824adc64-8fcf-4633-85b1-30eafca099a9",
+      "name": "Read Existing Fixture IDs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        805,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "a2b88450-eb65-41c6-a429-0059b66e21dc",
+      "name": "Has Refresh Requests",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4255,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize API Batch').first().json.refresh_requests.length }}",
+              "operator": {
+                "operation": "gt",
+                "type": "number"
+              },
+              "rightValue": 0
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a63047fc-0f10-4d5b-813c-14728a79b647",
+      "name": "Emit Refresh Requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4370,
+        120
+      ],
+      "parameters": {
+        "jsCode": "return $('Normalize API Batch').first().json.refresh_requests.map(json=>({json}));",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "716a90b3-91dd-4c95-b778-a0eae63ed75e",
+      "name": "Upsert Refresh Requests",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4480,
+        120
+      ],
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [],
+          "value": {
+            "competition_id": "={{ $json.competition_id }}",
+            "completed_at": "",
+            "completed_by_execution": "",
+            "fixture_id": "={{ $json.fixture_id }}",
+            "provider_kickoff_at": "={{ $json.provider_kickoff_at }}",
+            "reason": "={{ $json.reason }}",
+            "request_status": "PENDING",
+            "requested_at": "={{ $json.requested_at }}",
+            "requested_by": "={{ $json.requested_by }}",
+            "season_year": "={{ $json.season_year }}",
+            "stored_kickoff_at": "={{ $json.stored_kickoff_at }}"
+          }
+        },
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gBNLoYPWV2Eq9Vys"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "fixture_id",
+              "keyValue": "={{ $json.fixture_id }}"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "operation": "upsert",
+        "options": {},
+        "resource": "row"
+      }
+    },
+    {
+      "id": "dc5e17c8-1821-4d71-83e8-aa92b442c046",
+      "name": "Confirm Refresh Requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4590,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const expected=$('Normalize API Batch').first().json.refresh_requests.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;if(actual<expected)throw new Error('Refresh request persistence mismatch: '+actual+' / '+expected);return [{json:{saved_refresh_requests:actual}}];",
+        "mode": "runOnceForAllItems"
+      }
+    }
+  ],
+  "connections": {
+    "Run Scheduled Sync": {
+      "main": [
+        [
+          {
+            "node": "Build Start Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Start Log": {
+      "main": [
+        [
+          {
+            "node": "Write Start Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Start Log": {
+      "main": [
+        [
+          {
+            "node": "Load Selected Competition Seasons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build API Workload": {
+      "main": [
+        [
+          {
+            "node": "Has API Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has API Jobs": {
+      "main": [
+        [
+          {
+            "node": "Emit API Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalize API Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit API Jobs": {
+      "main": [
+        [
+          {
+            "node": "Loop API Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop API Requests": {
+      "main": [
+        [
+          {
+            "node": "Normalize API Batch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Request API-Football through WF-C03",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request API-Football through WF-C03": {
+      "main": [
+        [
+          {
+            "node": "Throttle API Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Throttle API Requests": {
+      "main": [
+        [
+          {
+            "node": "Loop API Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize API Batch": {
+      "main": [
+        [
+          {
+            "node": "Has Teams",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Teams": {
+      "main": [
+        [
+          {
+            "node": "Emit Teams",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Teams Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Teams Saved": {
+      "main": [
+        [
+          {
+            "node": "Has Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Records": {
+      "main": [
+        [
+          {
+            "node": "Emit Records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Records Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Records": {
+      "main": [
+        [
+          {
+            "node": "Upsert 04_fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert 04_fixtures": {
+      "main": [
+        [
+          {
+            "node": "Confirm Records Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Completion Log": {
+      "main": [
+        [
+          {
+            "node": "Write Completion Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Teams": {
+      "main": [
+        [
+          {
+            "node": "Loop Team Upserts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Team Upserts": {
+      "main": [
+        [
+          {
+            "node": "Confirm Teams Saved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert 03_teams",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert 03_teams": {
+      "main": [
+        [
+          {
+            "node": "Loop Team Upserts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Selected Competition Seasons": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Fixture IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Fixture IDs": {
+      "main": [
+        [
+          {
+            "node": "Build API Workload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Records Saved": {
+      "main": [
+        [
+          {
+            "node": "Has Refresh Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Refresh Requests": {
+      "main": [
+        [
+          {
+            "node": "Emit Refresh Requests",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Refresh Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Refresh Requests": {
+      "main": [
+        [
+          {
+            "node": "Upsert Refresh Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Refresh Requests": {
+      "main": [
+        [
+          {
+            "node": "Confirm Refresh Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Refresh Requests": {
+      "main": [
+        [
+          {
+            "node": "Build Completion Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "0842530e-bbc5-4f2c-b18e-6a4708f66ad3",
+      "name": "Start and Selection",
+      "nodeIds": [
+        "d3a61d1e-38f6-4460-83b5-52b33a76d09e",
+        "24a92e5e-dfc5-4497-8b5c-af842f71c66e",
+        "3ec686c3-d22a-411e-962e-9dff9ef4b1c0"
+      ]
+    },
+    {
+      "id": "1280fd36-e8e9-46fb-a2be-b4bee9b08534",
+      "name": "Validated API Batch",
+      "nodeIds": [
+        "bdd7c6b8-aa70-478e-aa0f-e832c48e3891",
+        "885a5a2c-fbb4-4623-b501-5c63c31cf5bd",
+        "89cafa54-85cb-483a-941a-00868bc1d43e",
+        "eacb2234-ab53-4adf-ac50-34b6e16e1b88",
+        "91f785b7-6071-4559-83f2-acc384fdd311",
+        "65426685-c28e-4b5e-893e-d27520894892",
+        "f11351c1-ed56-4d66-bcef-fce22ab4efe8"
+      ]
+    },
+    {
+      "id": "b31fa439-417f-4427-b7e1-ad0bb8fa77e5",
+      "name": "Save Records",
+      "nodeIds": [
+        "b816231d-09c6-4cda-abf7-9fd9b8fdbac3",
+        "c3d9e000-8f55-4262-9a62-8024ad60084f",
+        "bc919d97-4cc4-4773-a318-65cbcba295b8",
+        "35766db6-5bf8-41eb-850e-cc85ab67347b"
+      ]
+    },
+    {
+      "id": "10f0f4b9-0d90-4473-ac5e-02dc7d1cf317",
+      "name": "Completion Logging",
+      "nodeIds": [
+        "53bee66a-6176-4467-9e2f-5413a6b39d99",
+        "8084df41-2a27-4a06-a3df-2bff7ac1c245"
+      ]
+    }
+  ],
+  "folder": "01 Ingestion (API-Football sync)",
+  "published_same_as_draft": false,
+  "activeVersion": {
+    "versionId": "b219fed1-e1e4-49fb-a6d5-6fbd66f3663d",
+    "name": "Do not blank team country/venue on windowed upsert",
+    "description": "Upsert 03_teams maps only fields present on fixture-derived team rows so existing country/venue/code are preserved.",
+    "createdAt": "2026-11-10T11:17:38.158Z",
+    "nodes": [
+      {
+        "id": "37d7fa6e-ce03-4bce-9830-83d6286ed245",
+        "name": "Run Scheduled Sync",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.4,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "cronExpression",
+                "expression": "0 */3 * * *"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "d3a61d1e-38f6-4460-83b5-52b33a76d09e",
+        "name": "Build Start Log",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          230,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:'START',message:\"Selected Fixtures and Teams Sync started\",records_processed:0}}];"
+        }
+      },
+      {
+        "id": "24a92e5e-dfc5-4497-8b5c-af842f71c66e",
+        "name": "Write Start Log",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          460,
+          0
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "iTt8AdpqZ0Whv1Bn"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "disabled": true
+      },
+      {
+        "id": "3ec686c3-d22a-411e-962e-9dff9ef4b1c0",
+        "name": "Load Selected Competition Seasons",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          690,
+          0
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "K6RfF2ojRTj1kPWT"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "alwaysOutputData": true
+      },
+      {
+        "id": "bdd7c6b8-aa70-478e-aa0f-e832c48e3891",
+        "name": "Build API Workload",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          920,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const selected=$('Load Selected Competition Seasons').all().map(i=>i.json).filter(r=>r.competition_id&&Number.isInteger(r.season_year));\nconst now=Date.now();\nconst from=new Date(now-2*86400000).toISOString().slice(0,10);\nconst to=new Date(now+7*86400000).toISOString().slice(0,10);\n// Fixtures only inside the rolling date window. Do not request the full-season /teams list\n// (that caused an OOM upsert for Friendlies 10_2026). Team rows are derived from these fixtures.\nreturn [{json:{\n  jobs:selected.map(r=>({\n    endpoint:'fixtures',\n    query:{league:r.competition_id,season:r.season_year,from,to,timezone:'Asia/Riyadh'},\n    competition_id:r.competition_id,\n    season_year:r.season_year\n  })),\n  selected_count:selected.length,\n  eligible_count:selected.length,\n  batch_limit:selected.length,\n  window_from:from,\n  window_to:to\n}}];\n"
+        }
+      },
+      {
+        "id": "885a5a2c-fbb4-4623-b501-5c63c31cf5bd",
+        "name": "Has API Jobs",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1150,
+          0
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $json.jobs.length }}",
+                "rightValue": 0,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "89cafa54-85cb-483a-941a-00868bc1d43e",
+        "name": "Emit API Jobs",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1380,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return $input.first().json.jobs.map(json=>({json}));"
+        }
+      },
+      {
+        "id": "eacb2234-ab53-4adf-ac50-34b6e16e1b88",
+        "name": "Loop API Requests",
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [
+          1610,
+          0
+        ],
+        "parameters": {
+          "batchSize": 1,
+          "options": {}
+        }
+      },
+      {
+        "id": "91f785b7-6071-4559-83f2-acc384fdd311",
+        "name": "Request API-Football through WF-C03",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          1840,
+          0
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "sjSreZSBW1fwje7d"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        }
+      },
+      {
+        "id": "65426685-c28e-4b5e-893e-d27520894892",
+        "name": "Throttle API Requests",
+        "type": "n8n-nodes-base.wait",
+        "typeVersion": 1.1,
+        "position": [
+          2070,
+          0
+        ],
+        "parameters": {
+          "resume": "timeInterval",
+          "amount": 1,
+          "unit": "seconds"
+        },
+        "webhookId": "2cb9bab8-2d78-43f1-addf-63b5b97fb12a"
+      },
+      {
+        "id": "f11351c1-ed56-4d66-bcef-fce22ab4efe8",
+        "name": "Normalize API Batch",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2300,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const workload=$('Build API Workload').first().json;\nconst requests=$input.all().map(i=>i.json).filter(r=>r.api_ok===true);\nif(workload.jobs.length&&requests.length!==workload.jobs.length)throw new Error('API batch did not complete all jobs');\nfor(const r of requests){\n  if(r.has_more_pages)throw new Error('Pagination required; refusing partial synchronization');\n  if(!Array.isArray(r.api_response?.response))throw new Error('Invalid API response array');\n}\nconst selected=$('Load Selected Competition Seasons').all().map(i=>i.json).filter(r=>r.competition_id);\nconst selectedKeys=new Set(selected.map(r=>String(r.competition_id)+'_'+Number(r.season_year)));\nconst records=new Map(),teams=new Map();\nfunction fixtureRow(r){\n  if(!r.fixture?.id||!r.league?.id||!r.teams?.home?.id||!r.teams?.away?.id||!Number.isInteger(Number(r.league.season))||!Number.isFinite(Date.parse(r.fixture.date)))throw new Error('Invalid fixture identity/date');\n  const num=v=>v===null||v===undefined?null:Number(v);\n  return {fixture_id:String(r.fixture.id),competition_id:String(r.league.id),season_year:Number(r.league.season),home_team_id:String(r.teams.home.id),home_team_name:String(r.teams.home.name??''),away_team_id:String(r.teams.away.id),away_team_name:String(r.teams.away.name??''),kickoff_at:r.fixture.date,timezone:String(r.fixture.timezone??'UTC'),match_status:String(r.fixture.status?.short??''),elapsed_minutes:num(r.fixture.status?.elapsed),home_goals:num(r.goals?.home),away_goals:num(r.goals?.away),venue_id:r.fixture.venue?.id==null?null:String(r.fixture.venue.id),venue_name:String(r.fixture.venue?.name??''),last_synced_at:new Date().toISOString(),raw_json:JSON.stringify(r)};\n}\nfunction teamFromFixture(t){\n  if(!t?.id||!t.name)throw new Error('Invalid fixture team identity');\n  return {team_id:String(t.id),team_name:String(t.name),logo_url:String(t.logo??''),source:'API-Football',last_synced_at:new Date().toISOString(),raw_json:JSON.stringify(t)};\n}\nfor(const request of requests){\n  if(request.endpoint==='teams')continue;\n  for(const r of request.api_response.response){\n    const key=String(r.league?.id)+'_'+Number(r.league?.season);\n    if(!selectedKeys.has(key))throw new Error('Provider returned an unselected competition season');\n    const row=fixtureRow(r);\n    records.set(row.fixture_id,row);\n    for(const side of [r.teams.home,r.teams.away]){\n      const team=teamFromFixture(side);\n      if(!teams.has(team.team_id))teams.set(team.team_id,team);\n    }\n  }\n}\nreturn [{json:{records:[...records.values()],teams:[...teams.values()],request_count:requests.length,record_count:records.size,team_count:teams.size,selected_count:workload.selected_count,eligible_count:workload.eligible_count,batch_limit:workload.batch_limit,window_from:workload.window_from,window_to:workload.window_to,teams_source:'windowed_fixtures'}}];\n"
+        }
+      },
+      {
+        "id": "b5a6b369-6fb1-47bf-b870-5a6034a99a91",
+        "name": "Has Teams",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          2530,
+          0
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $('Normalize API Batch').first().json.teams.length }}",
+                "rightValue": 0,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "9c9b24b4-cadc-48ff-9ca7-aeaf56dbf21c",
+        "name": "Emit Teams",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2760,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return $('Normalize API Batch').first().json.teams.map(json=>({json}));"
+        }
+      },
+      {
+        "id": "3ef28eb5-d36b-45ac-993a-7488812fce1f",
+        "name": "Upsert 03_teams",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          2990,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "upsert",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "SLKM8RXLiJfCkM7D"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "team_id",
+                "condition": "eq",
+                "keyValue": "={{ $json.team_id }}"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "last_synced_at": "={{ $json.last_synced_at }}",
+              "logo_url": "={{ $json.logo_url }}",
+              "raw_json": "={{ $json.raw_json }}",
+              "source": "={{ $json.source }}",
+              "team_id": "={{ $json.team_id }}",
+              "team_name": "={{ $json.team_name }}"
+            },
+            "schema": [
+              {
+                "id": "last_synced_at",
+                "displayName": "last_synced_at",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "logo_url",
+                "displayName": "logo_url",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "raw_json",
+                "displayName": "raw_json",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "source",
+                "displayName": "source",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "team_id",
+                "displayName": "team_id",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "team_name",
+                "displayName": "team_name",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              }
+            ],
+            "matchingColumns": [],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "30a2a46c-cb43-452e-9ee4-d8c370e108e2",
+        "name": "Confirm Teams Saved",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3220,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const expected=$('Normalize API Batch').first().json.teams.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;if(actual!==expected)throw new Error('Persistence count mismatch: '+actual+' / '+expected);return [{json:{saved_teams:actual}}];"
+        }
+      },
+      {
+        "id": "b816231d-09c6-4cda-abf7-9fd9b8fdbac3",
+        "name": "Has Records",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          3450,
+          0
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $('Normalize API Batch').first().json.records.length }}",
+                "rightValue": 0,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "c3d9e000-8f55-4262-9a62-8024ad60084f",
+        "name": "Emit Records",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3680,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return $('Normalize API Batch').first().json.records.map(json=>({json}));"
+        }
+      },
+      {
+        "id": "bc919d97-4cc4-4773-a318-65cbcba295b8",
+        "name": "Upsert 04_fixtures",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          3910,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "upsert",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "Aj3qo0erZYZh5cEF"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "fixture_id",
+                "condition": "eq",
+                "keyValue": "={{ $json.fixture_id }}"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "away_team_id": "={{ $json.away_team_id }}",
+              "away_team_name": "={{ $json.away_team_name }}",
+              "competition_id": "={{ $json.competition_id }}",
+              "fixture_id": "={{ $json.fixture_id }}",
+              "home_team_id": "={{ $json.home_team_id }}",
+              "home_team_name": "={{ $json.home_team_name }}",
+              "kickoff_at": "={{ $json.kickoff_at }}",
+              "season_year": "={{ $json.season_year }}",
+              "timezone": "={{ $json.timezone }}",
+              "venue_id": "={{ $json.venue_id }}",
+              "venue_name": "={{ $json.venue_name }}"
+            },
+            "schema": [
+              {
+                "id": "away_team_id",
+                "displayName": "away_team_id",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "away_team_name",
+                "displayName": "away_team_name",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "competition_id",
+                "displayName": "competition_id",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "fixture_id",
+                "displayName": "fixture_id",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "home_team_id",
+                "displayName": "home_team_id",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "home_team_name",
+                "displayName": "home_team_name",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "kickoff_at",
+                "displayName": "kickoff_at",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "season_year",
+                "displayName": "season_year",
+                "type": "number",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "timezone",
+                "displayName": "timezone",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "venue_id",
+                "displayName": "venue_id",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "venue_name",
+                "displayName": "venue_name",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              }
+            ],
+            "matchingColumns": [],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "35766db6-5bf8-41eb-850e-cc85ab67347b",
+        "name": "Confirm Records Saved",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4140,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const expected=$('Normalize API Batch').first().json.records.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;if(actual!==expected)throw new Error('Persistence count mismatch: '+actual+' / '+expected);return [{json:{saved_records:actual}}];"
+        }
+      },
+      {
+        "id": "53bee66a-6176-4467-9e2f-5413a6b39d99",
+        "name": "Build Completion Log",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4370,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const x=$('Normalize API Batch').first().json;\nreturn [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:'SUCCESS',message:\"Selected Fixtures and Teams Sync completed\",records_processed:x.record_count,details:{table:\"04_fixtures\",request_count:x.request_count,team_count:x.team_count,selected_count:x.selected_count,eligible_count:x.eligible_count,batch_limit:x.batch_limit,window_from:x.window_from,window_to:x.window_to,teams_source:x.teams_source||'windowed_fixtures'}}}];\n"
+        }
+      },
+      {
+        "id": "8084df41-2a27-4a06-a3df-2bff7ac1c245",
+        "name": "Write Completion Log",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          4600,
+          0
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "iTt8AdpqZ0Whv1Bn"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "disabled": true
+      },
+      {
+        "id": "644d1ece-37b0-4cd1-b91e-98d550d584b1",
+        "name": "Workflow Description",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -700,
+          -500
+        ],
+        "parameters": {
+          "width": 480,
+          "height": 320,
+          "content": "## WF-03 — Selected Fixtures and Teams Sync\n**Purpose:** Fixtures metadata + team master/venue sync for selected seasons. Never overwrites score/status (owned by WF-05).\n\n**Trigger:** cron 0 */3 * * * (every 3 h, Asia/Riyadh)\n\n**Calls:** WF-C01, WF-02, WF-C03\n\n**Data tables:** 03_teams (upsert); 04_fixtures (upsert)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+        }
+      },
+      {
+        "id": "a98f01a7-479d-4312-bcf3-cdb6f13d07dd",
+        "name": "Loop Team Upserts",
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [
+          2875,
+          0
+        ],
+        "parameters": {
+          "batchSize": 25,
+          "options": {}
+        },
+        "notes": "Batch 03_teams upserts to avoid a single large write (OOM on full-season friendlies)."
+      }
+    ],
+    "connections": {
+      "Run Scheduled Sync": {
+        "main": [
+          [
+            {
+              "node": "Build Start Log",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Start Log": {
+        "main": [
+          [
+            {
+              "node": "Write Start Log",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Write Start Log": {
+        "main": [
+          [
+            {
+              "node": "Load Selected Competition Seasons",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Load Selected Competition Seasons": {
+        "main": [
+          [
+            {
+              "node": "Build API Workload",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build API Workload": {
+        "main": [
+          [
+            {
+              "node": "Has API Jobs",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has API Jobs": {
+        "main": [
+          [
+            {
+              "node": "Emit API Jobs",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Normalize API Batch",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit API Jobs": {
+        "main": [
+          [
+            {
+              "node": "Loop API Requests",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Loop API Requests": {
+        "main": [
+          [
+            {
+              "node": "Normalize API Batch",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Request API-Football through WF-C03",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Request API-Football through WF-C03": {
+        "main": [
+          [
+            {
+              "node": "Throttle API Requests",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Throttle API Requests": {
+        "main": [
+          [
+            {
+              "node": "Loop API Requests",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Normalize API Batch": {
+        "main": [
+          [
+            {
+              "node": "Has Teams",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Teams": {
+        "main": [
+          [
+            {
+              "node": "Emit Teams",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Confirm Teams Saved",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Confirm Teams Saved": {
+        "main": [
+          [
+            {
+              "node": "Has Records",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Records": {
+        "main": [
+          [
+            {
+              "node": "Emit Records",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Confirm Records Saved",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit Records": {
+        "main": [
+          [
+            {
+              "node": "Upsert 04_fixtures",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Upsert 04_fixtures": {
+        "main": [
+          [
+            {
+              "node": "Confirm Records Saved",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Confirm Records Saved": {
+        "main": [
+          [
+            {
+              "node": "Build Completion Log",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Completion Log": {
+        "main": [
+          [
+            {
+              "node": "Write Completion Log",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit Teams": {
+        "main": [
+          [
+            {
+              "node": "Loop Team Upserts",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Loop Team Upserts": {
+        "main": [
+          [
+            {
+              "node": "Confirm Teams Saved",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Upsert 03_teams",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Upsert 03_teams": {
+        "main": [
+          [
+            {
+              "node": "Loop Team Upserts",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [
+      {
+        "id": "0842530e-bbc5-4f2c-b18e-6a4708f66ad3",
+        "name": "Start and Selection",
+        "nodeIds": [
+          "d3a61d1e-38f6-4460-83b5-52b33a76d09e",
+          "24a92e5e-dfc5-4497-8b5c-af842f71c66e",
+          "3ec686c3-d22a-411e-962e-9dff9ef4b1c0"
+        ]
+      },
+      {
+        "id": "1280fd36-e8e9-46fb-a2be-b4bee9b08534",
+        "name": "Validated API Batch",
+        "nodeIds": [
+          "bdd7c6b8-aa70-478e-aa0f-e832c48e3891",
+          "885a5a2c-fbb4-4623-b501-5c63c31cf5bd",
+          "89cafa54-85cb-483a-941a-00868bc1d43e",
+          "eacb2234-ab53-4adf-ac50-34b6e16e1b88",
+          "91f785b7-6071-4559-83f2-acc384fdd311",
+          "65426685-c28e-4b5e-893e-d27520894892",
+          "f11351c1-ed56-4d66-bcef-fce22ab4efe8"
+        ]
+      },
+      {
+        "id": "b31fa439-417f-4427-b7e1-ad0bb8fa77e5",
+        "name": "Save Records",
+        "nodeIds": [
+          "b816231d-09c6-4cda-abf7-9fd9b8fdbac3",
+          "c3d9e000-8f55-4262-9a62-8024ad60084f",
+          "bc919d97-4cc4-4773-a318-65cbcba295b8",
+          "35766db6-5bf8-41eb-850e-cc85ab67347b"
+        ]
+      },
+      {
+        "id": "10f0f4b9-0d90-4473-ac5e-02dc7d1cf317",
+        "name": "Completion Logging",
+        "nodeIds": [
+          "53bee66a-6176-4467-9e2f-5413a6b39d99",
+          "8084df41-2a27-4a06-a3df-2bff7ac1c245"
+        ]
+      }
+    ]
+  }
+}

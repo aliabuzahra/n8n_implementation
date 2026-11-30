@@ -1,0 +1,126 @@
+{
+  "id": "o0Uy6YxGuTcWcAYk",
+  "name": "WF-35 — Postponement Announcements (Manual Dry Run)",
+  "description": "Isolated read-only preview of grouped postponements; no live publishing or external writes.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "d0d1703d-9f09-4bff-a77a-77718cab61f2",
+  "activeVersionId": null,
+  "createdAt": "2026-11-03T21:29:06.042Z",
+  "updatedAt": "2026-11-03T22:08:41.213Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "Asia/Riyadh"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "99dcf85c-bd86-42fd-9225-bc65c90a6a19",
+      "name": "Manual Dry Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "1964bce7-0da0-4841-bfec-5c0529b7aa43",
+      "name": "Read Fixture Snapshots",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6028aee6-d23d-44e8-8145-8f855c3f8078",
+      "name": "Build Postponement Preview (NO PUBLISH)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const fixtures=$input.all().map(i=>i.json).filter(f=>f.fixture_id&&['PST','CANC','ABD'].includes(String(f.match_status||'').toUpperCase()));const now=Date.now();const cutoff=now-14*86400000;const groups=new Map();for(const f of fixtures){const kickoff=Date.parse(f.kickoff_at);if(!Number.isFinite(kickoff)||kickoff<cutoff)continue;const day=new Date(kickoff+10800000).toISOString().slice(0,10);const key=String(f.competition_id)+'|'+day;const group=groups.get(key)||[];group.push({fixture_id:String(f.fixture_id),home:f.home_team_name,away:f.away_team_name,status:f.match_status,original_kickoff:f.kickoff_at,reason:'Reason not officially announced',reason_verified:false,rescheduled_at:null});groups.set(key,group);}return [...groups].map(([key,matches])=>({json:{mode:'DRY_RUN',publish_enabled:false,group_key:key,idempotency_key:'POSTPONED_'+key+'_'+matches.map(m=>m.fixture_id).sort().join('_'),competition_id:key.split('|')[0],title:'Matches postponed',matches,verified_reason_required:true,verified_reschedule_required:true,caption:'MATCHES POSTPONED\\n'+matches.map(m=>m.home+' vs '+m.away).join('\\n')+'\\nReason: Not officially announced. New dates: TBA.',next_step:'Verify official source, deduplicate against publication history, render through WF-16/WF-21/WF-22, then use WF-23 dry run before enabling live publishing'}}));"
+      }
+    },
+    {
+      "id": "8e59a07e-c1a4-45c4-8f2e-6c443e7c6425",
+      "name": "Scheduled Postponement Preview",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        450
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Dry Run": {
+      "main": [
+        [
+          {
+            "node": "Read Fixture Snapshots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Fixture Snapshots": {
+      "main": [
+        [
+          {
+            "node": "Build Postponement Preview (NO PUBLISH)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scheduled Postponement Preview": {
+      "main": [
+        [
+          {
+            "node": "Read Fixture Snapshots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

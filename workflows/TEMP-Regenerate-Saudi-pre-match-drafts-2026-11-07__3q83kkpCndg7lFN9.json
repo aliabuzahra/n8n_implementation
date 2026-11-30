@@ -1,0 +1,253 @@
+{
+  "id": "3q83kkpCndg7lFN9",
+  "name": "TEMP — Regenerate Saudi pre-match drafts 2026-11-07",
+  "description": "One-off, manual only (requested by Ali 2026-11-07 10:38 KSA): retire the 3 stale Saudi Pro League pre-match drafts (rename + SUPERSEDED) and reopen their insights so WF-13 rebuilds them. Archive after use.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "6ebfacb8-43e3-4c64-99d4-d661fc5a9d15",
+  "activeVersionId": null,
+  "createdAt": "2026-11-07T07:40:28.581Z",
+  "updatedAt": "2026-11-07T07:41:25.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "9f4a3158-f9cf-477d-b847-a86294c170a0",
+      "name": "Run Once Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "06d0a164-bdf1-43bd-a1b9-43aa1eba3120",
+      "name": "List Stale Saudi Drafts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One-off 2026-11-07 (approved by Ali): the 3 Saudi Pro League pre-match drafts were written on 2026-11-04\n// for the old kickoff (2026-11-05 20:00). Retire them (rename + SUPERSEDED, nothing deleted) and reopen their\n// insights so WF-13 rebuilds them from today's fixture times, venues and standings.\nconst items = [\n  { draft_row_id: 1592, insight_row_id: 1052, fixture_id: 1603081 },\n  { draft_row_id: 1593, insight_row_id: 1055, fixture_id: 1603082 },\n  { draft_row_id: 1594, insight_row_id: 1053, fixture_id: 1603083 }\n];\nreturn items.map(x => ({ json: { ...x, old_key: `DRAFT_INSIGHT_CLASS_PRE_MATCH_${x.fixture_id}_INSTAGRAM_en`, new_key: `DRAFT_INSIGHT_CLASS_PRE_MATCH_${x.fixture_id}_INSTAGRAM_en_STALE_20261104`, insight_key: `INSIGHT_CLASS_PRE_MATCH_${x.fixture_id}`, stamp: new Date().toISOString() } }));"
+      }
+    },
+    {
+      "id": "b40c8fe1-36c6-4f59-a1db-b14013349d6a",
+      "name": "Retire Stale Drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.draft_row_id }}"
+            },
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.old_key }}"
+            },
+            {
+              "keyName": "generation_status",
+              "condition": "eq",
+              "keyValue": "COMPLETED"
+            },
+            {
+              "keyName": "approval_status",
+              "condition": "eq",
+              "keyValue": "PENDING"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "draft_key": "={{ $json.new_key }}",
+            "generation_status": "SUPERSEDED",
+            "updated_at": "={{ $json.stamp }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a0c0a27b-8851-4412-9644-9b55514cbdfc",
+      "name": "Confirm Drafts Retired",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const done = $input.all().map(i => i.json).filter(r => r && r.id != null && r.generation_status === 'SUPERSEDED');\nif (done.length !== 3) throw new Error('Expected 3 retired drafts, got ' + done.length + '. Insights left unchanged.');\nreturn $('List Stale Saudi Drafts').all().map(i => ({ json: i.json }));"
+      }
+    },
+    {
+      "id": "7a363598-193f-45b8-af25-fac8622fdd9a",
+      "name": "Reopen Insights For WF-13",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        944,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "2lYRaLSXfIzZzAfE"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.insight_row_id }}"
+            },
+            {
+              "keyName": "insight_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.insight_key }}"
+            },
+            {
+              "keyName": "insight_status",
+              "condition": "eq",
+              "keyValue": "COMPLETED"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "insight_status": "PENDING"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "504d6d28-30c6-4b7f-b929-8d7d2831a035",
+      "name": "Confirm Insights Reopened",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1168,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const done = $input.all().map(i => i.json).filter(r => r && r.id != null && r.insight_status === 'PENDING');\nif (done.length !== 3) throw new Error('Expected 3 reopened insights, got ' + done.length);\nreturn [{ json: { retired_drafts: 3, reopened_insights: done.map(r => r.insight_key) } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Run Once Manually": {
+      "main": [
+        [
+          {
+            "node": "List Stale Saudi Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Stale Saudi Drafts": {
+      "main": [
+        [
+          {
+            "node": "Retire Stale Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retire Stale Drafts": {
+      "main": [
+        [
+          {
+            "node": "Confirm Drafts Retired",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Drafts Retired": {
+      "main": [
+        [
+          {
+            "node": "Reopen Insights For WF-13",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reopen Insights For WF-13": {
+      "main": [
+        [
+          {
+            "node": "Confirm Insights Reopened",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "a10d9745-15fc-4221-b6c6-05a14875d4ad",
+      "name": "Retire stale drafts and reopen insights",
+      "nodeIds": [
+        "06d0a164-bdf1-43bd-a1b9-43aa1eba3120",
+        "b40c8fe1-36c6-4f59-a1db-b14013349d6a",
+        "a0c0a27b-8851-4412-9644-9b55514cbdfc",
+        "7a363598-193f-45b8-af25-fac8622fdd9a",
+        "504d6d28-30c6-4b7f-b929-8d7d2831a035"
+      ],
+      "description": "Renames the 3 old Saudi drafts to SUPERSEDED and sets their insights back to PENDING so WF-13 rebuilds them"
+    }
+  ],
+  "folder": null,
+  "published_same_as_draft": false
+}

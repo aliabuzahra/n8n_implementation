@@ -1,0 +1,500 @@
+{
+  "id": "YgFzdFVz5CEV0EzF",
+  "name": "[ARCHIVED] Maintenance — Phase 0 Service Smoke Test",
+  "description": "Manual test harness only. Two API-Football reads and one small AI request; writes one labelled test log. No publishing or deletion.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "a2bd2f4b-0324-436b-a586-7d692adbc501",
+  "activeVersionId": null,
+  "createdAt": "2026-10-23T12:31:16.914Z",
+  "updatedAt": "2026-11-10T13:09:34.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "a04e0b6d-ac91-4c0a-acf2-a6e65616af23",
+      "name": "Run Phase 0 Smoke Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5bdeb4e4-c583-4028-b181-57d359c858ed",
+      "name": "Prepare Logging Probe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{phase0_probe:true,execution_id:String($execution.id),workflow_name:'Phase 0 Smoke Test',event_type:'INFO',message:'Phase 0 reviewed services smoke test',records_processed:1,details:{test_marker:'phase0_review',api_key:'synthetic_redaction_probe'}}}];"
+      }
+    },
+    {
+      "id": "afb31ca3-9a38-4af8-83aa-8cf4af863a8c",
+      "name": "Test WF-C01",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn",
+          "cachedResultName": "WF-C01 — Centralized Logging"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "5f1334df-f34d-4dd1-9c3e-e2777c992ebc",
+      "name": "Assert Caller Data Preserved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "if($input.all().length!==1||$input.first().json.phase0_probe!==true)throw new Error('C01 did not preserve caller data');return [{json:{required_fields:['fixture_id','home_goals'],payload:{fixture_id:'probe',home_goals:0},phase0_probe:true}}];"
+      }
+    },
+    {
+      "id": "9fe8a546-e7ed-4c17-8f26-d5da700d0fca",
+      "name": "Test WF-C07",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        944,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "bGkJFFs1XCU9odMW",
+          "cachedResultName": "WF-C07 — Data Quality Validator"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "ed06d9e9-d660-4a60-8586-6a3e24a07998",
+      "name": "Assert Validation and Prepare API Probes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1168,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "if($input.first().json.validation?.valid!==true)throw new Error('C07 validation failed');return [{json:{endpoint:'status',query:{},test_case:'status_object'}},{json:{endpoint:'leagues',query:{id:39},test_case:'league_array'}}];"
+      }
+    },
+    {
+      "id": "f38ae839-8e99-41c5-8aa5-48cf9e487821",
+      "name": "Test WF-C03",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1392,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "sjSreZSBW1fwje7d",
+          "cachedResultName": "WF-C03 — API-Football Gateway"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "42076f54-7b4d-44e0-a265-c664d4a00422",
+      "name": "Assert API Probes and Prepare AI Probe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all();if(rows.length!==2||rows.some(i=>i.json.api_ok!==true))throw new Error('C03 API probes failed');if(rows.find(i=>i.json.test_case==='status_object')?.json.endpoint!=='status'||!Array.isArray(rows.find(i=>i.json.test_case==='league_array')?.json.api_response?.response))throw new Error('C03 response shape or pairing failed');return [{json:{prompt:'Return only this JSON object: {\"test_marker\":\"phase0_review\",\"ok\":true}',phase0_probe:true}}];"
+      }
+    },
+    {
+      "id": "6a176840-1c97-43d2-b629-9ade5db8bbed",
+      "name": "Test WF-C04",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1840,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "5JXsQRyLC21oV0Aa",
+          "cachedResultName": "WF-C04 — AI Model Gateway"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "609b1ea2-034e-45fa-8b2f-8eed9340e473",
+      "name": "Record AI Billing Blocker and Prepare Health Probe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2064,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{expected_workflows:['Phase 0 Smoke Test'],max_age_minutes:60,ai_test_status:'BLOCKED_CREDIT_BALANCE_EXHAUSTED'}}];"
+      }
+    },
+    {
+      "id": "866d18da-fe02-49f9-93ee-97a51498fa42",
+      "name": "Test WF-C06",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2288,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Jym4y0oXRcEaCU87",
+          "cachedResultName": "WF-C06 — Log Activity Monitor"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "81aed614-d209-4d94-867c-2a9eae0e6169",
+      "name": "Assert Health Probe and Prepare Lookup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2512,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$input.first().json;if(d.health_report?.scope!=='RECENT_LOG_ACTIVITY_ONLY'||!d.health_report?.workflows?.length)throw new Error('C06 probe failed');return [{json:{queue_id:'PHASE0_TEST_NO_PUBLICATION'}}];"
+      }
+    },
+    {
+      "id": "704e3447-b571-4765-941a-70c6373a9e66",
+      "name": "Test WF-C09",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2736,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "rg51J7172C6JDFkV",
+          "cachedResultName": "WF-C09 — Publication Record Lookup"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "5db61f72-83e6-4ea6-af97-d9a544c8a0f2",
+      "name": "Assert Lookup and Prepare Retention Probe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2960,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$input.first().json;if(d.tracking_result?.provider_checked!==false||d.tracking_result?.records?.length!==0)throw new Error('C09 empty lookup failed');return [{json:{retention_days:45}}];"
+      }
+    },
+    {
+      "id": "e2d23bf2-796d-4e27-9a96-4a4a511e9183",
+      "name": "Test WF-C10",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3184,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "oc15TUb42KKOC8Bb",
+          "cachedResultName": "WF-C10 — Log Retention Preview"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "4aa4e683-4c93-43a9-82f5-f5ba6a8e6143",
+      "name": "Assert Preview and Return Test Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3408,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$input.first().json;if(!['PREVIEW','PROBLEM_ONLY_RETENTION'].includes(d.maintenance_result?.mode)||d.maintenance_result?.deleted!==0)throw new Error('C10 must not delete rows');return [{json:{test_suite:'phase0_review',status:'PASSED_AVAILABLE_SERVICES',services_tested:['C01','C03','C06','C07','C09','C10'],api_requests:2,ai_requests:0,ai_blocker:'CREDIT_BALANCE_EXHAUSTED',deleted_rows:0,c10_mode:d.maintenance_result?.mode}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Run Phase 0 Smoke Test": {
+      "main": [
+        [
+          {
+            "node": "Prepare Logging Probe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Logging Probe": {
+      "main": [
+        [
+          {
+            "node": "Test WF-C01",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test WF-C01": {
+      "main": [
+        [
+          {
+            "node": "Assert Caller Data Preserved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert Caller Data Preserved": {
+      "main": [
+        [
+          {
+            "node": "Test WF-C07",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test WF-C07": {
+      "main": [
+        [
+          {
+            "node": "Assert Validation and Prepare API Probes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert Validation and Prepare API Probes": {
+      "main": [
+        [
+          {
+            "node": "Test WF-C03",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test WF-C03": {
+      "main": [
+        [
+          {
+            "node": "Assert API Probes and Prepare AI Probe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert API Probes and Prepare AI Probe": {
+      "main": [
+        [
+          {
+            "node": "Test WF-C04",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test WF-C04": {
+      "main": [
+        [
+          {
+            "node": "Record AI Billing Blocker and Prepare Health Probe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test WF-C06": {
+      "main": [
+        [
+          {
+            "node": "Assert Health Probe and Prepare Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert Health Probe and Prepare Lookup": {
+      "main": [
+        [
+          {
+            "node": "Test WF-C09",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test WF-C09": {
+      "main": [
+        [
+          {
+            "node": "Assert Lookup and Prepare Retention Probe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert Lookup and Prepare Retention Probe": {
+      "main": [
+        [
+          {
+            "node": "Test WF-C10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test WF-C10": {
+      "main": [
+        [
+          {
+            "node": "Assert Preview and Return Test Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record AI Billing Blocker and Prepare Health Probe": {
+      "main": [
+        [
+          {
+            "node": "Test WF-C06",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "3616da85-1977-4189-86a6-9f5dccdf18f0",
+      "name": "Review Service Contracts",
+      "nodeIds": [
+        "5bdeb4e4-c583-4028-b181-57d359c858ed",
+        "afb31ca3-9a38-4af8-83aa-8cf4af863a8c",
+        "5f1334df-f34d-4dd1-9c3e-e2777c992ebc",
+        "9fe8a546-e7ed-4c17-8f26-d5da700d0fca",
+        "ed06d9e9-d660-4a60-8586-6a3e24a07998",
+        "f38ae839-8e99-41c5-8aa5-48cf9e487821",
+        "42076f54-7b4d-44e0-a265-c664d4a00422",
+        "6a176840-1c97-43d2-b629-9ade5db8bbed",
+        "609b1ea2-034e-45fa-8b2f-8eed9340e473",
+        "866d18da-fe02-49f9-93ee-97a51498fa42",
+        "81aed614-d209-4d94-867c-2a9eae0e6169",
+        "704e3447-b571-4765-941a-70c6373a9e66",
+        "5db61f72-83e6-4ea6-af97-d9a544c8a0f2",
+        "e2d23bf2-796d-4e27-9a96-4a4a511e9183",
+        "4aa4e683-4c93-43a9-82f5-f5ba6a8e6143"
+      ],
+      "description": "Manual smoke test: one log, two football API requests, one bounded AI request, read-only health, publication and retention probes."
+    }
+  ],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

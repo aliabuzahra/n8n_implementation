@@ -1,0 +1,113 @@
+{
+  "id": "U5lQ2lBTjzlGr3yR",
+  "name": "[ARCHIVED] Maintenance — Media Render Capability Probe",
+  "description": "Manual-only local JPEG capability check. No external calls, table writes or publishing.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "fda83b9f-2099-4347-8b7c-f195c8c97f9d",
+  "activeVersionId": null,
+  "createdAt": "2026-10-23T18:33:56.372Z",
+  "updatedAt": "2026-11-10T13:09:37.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "6314b8ef-8c8d-45ca-aa41-33685b516c9b",
+      "name": "Check Local Media Rendering",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "8a1839c1-82f2-4649-9c3d-4118a359f813",
+      "name": "Create Local JPEG Probe",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "operation": "multiStep",
+        "dataPropertyName": "data",
+        "operations": {
+          "operations": [
+            {
+              "operation": "create",
+              "width": 1080,
+              "height": 1350,
+              "backgroundColor": "#101c2c"
+            },
+            {
+              "operation": "text",
+              "text": "LEAGUES ROUNDUP\nHome 3 - 1 Away",
+              "fontSize": 54,
+              "fontColor": "#ffffff",
+              "positionX": 540,
+              "positionY": 500,
+              "horizontalAlignment": "center",
+              "verticalAlignment": "middle",
+              "font": "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf"
+            }
+          ]
+        },
+        "options": {
+          "format": "jpeg",
+          "quality": 80,
+          "fileName": "render-probe.jpg"
+        }
+      }
+    },
+    {
+      "id": "f84a5db0-a9a3-4ca4-8161-7858871b7073",
+      "name": "Report Render Capability",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const b=$input.first().binary?.data;if(!b)throw new Error('No rendered image');return [{json:{image_renderer_available:true,mime_type:b.mimeType,file_name:b.fileName,file_size:b.fileSize}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Check Local Media Rendering": {
+      "main": [
+        [
+          {
+            "node": "Create Local JPEG Probe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Local JPEG Probe": {
+      "main": [
+        [
+          {
+            "node": "Report Render Capability",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

@@ -1,0 +1,96 @@
+{
+  "id": "u2S6kiKr7R5uaeiz",
+  "name": "WF-44 — Snapchat 9x16 Media Production Manifest (Manual / No Rendering)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "c3a91627-4137-42cc-8e4d-846b85409bdc",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T15:25:31.680Z",
+  "updatedAt": "2026-11-10T13:08:27.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "296a7fd5-0857-4518-b115-46181ec9cad2",
+      "name": "Manual Snapchat Media Production Plan",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "f4384bbf-3139-452f-9488-f22a25e24944",
+      "name": "Read Source Media For Snapchat",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "IgytOGhcCMrzGabj",
+          "mode": "id"
+        },
+        "returnAll": false,
+        "limit": 100
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "12042731-80e2-43fe-a7fc-f7add30de2d5",
+      "name": "Build Safe 9x16 Media Production Manifest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().map(i=>i.json).filter(r=>r.media_id);const output=rows.map(r=>{const width=Number(r.width_px),height=Number(r.height_px);const sourceUrl=String(r.storage_url||'');const rights=r.media_rights_confirmed===true&&r.asset_review_status==='APPROVED'&&r.validation_status==='VALIDATED';const sourceOk=sourceUrl.startsWith('https://')&&width>0&&height>0;const isVertical=sourceOk&&Math.abs(width/height-9/16)<0.02;const errors=[];if(!sourceOk)errors.push('SOURCE_MEDIA_INVALID');if(!rights)errors.push('RIGHTS_OR_APPROVAL_MISSING');if(!isVertical)errors.push('RENDER_1080x1920_REQUIRED');return {json:{media_id:r.media_id,content_id:r.content_id||null,source_width:width,source_height:height,target_width:1080,target_height:1920,transform_strategy:'BACKGROUND_BLUR_WITH_CENTERED_UNCROPPED_SOURCE',preserve_all_text:true,render_required:!isVertical,source_approved:rights,source_url:sourceUrl,metadata_ready:errors.length===0,errors,render_status:'NOT_RENDERED',byte_validation:'NOT_PERFORMED',publish_enabled:false}};});return output.length?output:[{json:{status:'NO_SOURCE_MEDIA',publish_enabled:false}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Snapchat Media Production Plan": {
+      "main": [
+        [
+          {
+            "node": "Read Source Media For Snapchat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Source Media For Snapchat": {
+      "main": [
+        [
+          {
+            "node": "Build Safe 9x16 Media Production Manifest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

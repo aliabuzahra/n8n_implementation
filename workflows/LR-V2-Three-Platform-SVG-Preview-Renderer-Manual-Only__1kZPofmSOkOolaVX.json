@@ -1,0 +1,298 @@
+{
+  "id": "1kZPofmSOkOolaVX",
+  "name": "LR-V2 — Three Platform SVG Preview Renderer (Manual Only)",
+  "description": "Generate SVG preview image binaries for IG, TikTok and Snapchat. No external I/O, JPEG conversion or publishing.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "f8ba07e4-d3b0-49e4-8d7e-99a9fe1b5030",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T17:41:39.808Z",
+  "updatedAt": "2026-11-10T13:08:45.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "5bc1cbc6-d494-4e6a-9570-8f4c27463634",
+      "name": "Manual Preview",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e7009398-0a78-4907-bf5b-3b68fa380917",
+      "name": "Render SVG Preview Variants",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        550,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const specs=[{platform:'INSTAGRAM',variant:'instagram_feed',w:1080,h:1350,top:125,bottom:130},{platform:'TIKTOK',variant:'tiktok_vertical',w:1080,h:1920,top:290,bottom:440},{platform:'SNAPCHAT',variant:'snapchat_story',w:1080,h:1920,top:260,bottom:330}];const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&apos;');const inputs=$input.all().map(i=>i.json).filter(x=>x.content_id);const records=inputs.length?inputs:[{content_id:'V2_SAMPLE',content_version:'1',content_type:'RESULTS',headline:'FULL TIME',home_team:'HOME',away_team:'AWAY',home_goals:2,away_goals:1}];const out=[];for(const c of records){for(const s of specs){const id=String(c.content_id),v=String(c.content_version||'1'),key=id+'_'+v+'_'+s.variant;const center=s.top+(s.h-s.top-s.bottom)/2;const names=String(c.title||'').split(':').pop().trim().split(/\\s+vs\\s+/i);const home=esc(String(c.home_team||names[0]||'HOME').slice(0,22)),away=esc(String(c.away_team||names[1]||'AWAY').slice(0,22));const isResult=/RESULT|FULL.TIME|FINISHED/i.test(String(c.content_type||''));const hasScore=c.home_goals!==undefined&&c.home_goals!==null&&c.away_goals!==undefined&&c.away_goals!==null;const score=esc(isResult&&hasScore?String(c.home_goals)+' : '+String(c.away_goals):'VS');const headline=esc(String(c.headline||c.title||'MATCH UPDATE').slice(0,44));const svg='<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"'+s.w+'\" height=\"'+s.h+'\" viewBox=\"0 0 '+s.w+' '+s.h+'\"><rect width=\"100%\" height=\"100%\" fill=\"#0b1729\"/><rect x=\"48\" y=\"'+s.top+'\" width=\"984\" height=\"'+(s.h-s.top-s.bottom)+'\" rx=\"42\" fill=\"#162b46\" stroke=\"#315273\" stroke-width=\"3\"/><text x=\"540\" y=\"'+(center-190)+'\" fill=\"#7ee4d4\" font-family=\"Arial,sans-serif\" font-size=\"48\" text-anchor=\"middle\">LEAGUESROUNDUP</text><text x=\"540\" y=\"'+(center-95)+'\" fill=\"#ffffff\" font-family=\"Arial,sans-serif\" font-size=\"50\" text-anchor=\"middle\">'+headline+'</text><text x=\"540\" y=\"'+(center+5)+'\" fill=\"#ffffff\" font-family=\"Arial,sans-serif\" font-size=\"52\" text-anchor=\"middle\">'+home+'</text><text x=\"540\" y=\"'+(center+125)+'\" fill=\"#ffffff\" font-family=\"Arial,sans-serif\" font-size=\"104\" font-weight=\"bold\" text-anchor=\"middle\">'+score+'</text><text x=\"540\" y=\"'+(center+225)+'\" fill=\"#ffffff\" font-family=\"Arial,sans-serif\" font-size=\"52\" text-anchor=\"middle\">'+away+'</text><text x=\"540\" y=\"'+(s.h-55)+'\" fill=\"#a9b9cb\" font-family=\"Arial,sans-serif\" font-size=\"25\" text-anchor=\"middle\">V2 PREVIEW ONLY - NOT FOR PUBLICATION</text></svg>';out.push({json:{content_id:id,content_version:v,fixture_id:String(c.fixture_id||''),platform:s.platform,variant:s.variant,render_key:key,width:s.w,height:s.h,mime_type:'image/svg+xml',render_status:'SVG_PREVIEW',publication_gate:'LOCKED',requires_rasterization:true,svg_bytes:Buffer.byteLength(svg)},binary:{image:{data:Buffer.from(svg).toString('base64'),mimeType:'image/svg+xml',fileName:key+'.svg',fileExtension:'svg'}}});}}return out;"
+      }
+    },
+    {
+      "id": "c1c236a2-b001-41d2-b222-9ced6aaf40c5",
+      "name": "Validate SVG Variants (No Publishing)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        850,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const expected={INSTAGRAM:[1080,1350],TIKTOK:[1080,1920],SNAPCHAT:[1080,1920]};const items=$input.all();const seen=new Set();return items.map(item=>{const j=item.json||{};const errors=[];const e=expected[j.platform];if(!e)errors.push('UNKNOWN_PLATFORM');else if(j.width!==e[0]||j.height!==e[1])errors.push('WRONG_DIMENSIONS');if(seen.has(j.render_key))errors.push('DUPLICATE_RENDER_KEY');seen.add(j.render_key);if(j.publication_gate!=='LOCKED')errors.push('PUBLISHING_GATE_NOT_LOCKED');const b=item.binary?.image;if(!b||b.mimeType!=='image/svg+xml'||!b.data)errors.push('SVG_BINARY_MISSING');else{const svg=Buffer.from(b.data,'base64').toString('utf8');if(!svg.startsWith('<svg ')||!svg.includes('width=\"'+j.width+'\"')||!svg.includes('height=\"'+j.height+'\"')||!svg.endsWith('</svg>'))errors.push('INVALID_SVG_OR_DIMENSIONS');if(svg.includes('<script')||svg.includes('<foreignObject'))errors.push('UNSAFE_SVG');}return {...item,json:{...j,qa_status:errors.length?'FAILED':'PASSED',qa_errors:errors,publication_gate:'LOCKED',ready_for_publication:false}};});"
+      }
+    },
+    {
+      "id": "11352076-2a33-471a-9b86-7f0fcf1eef33",
+      "name": "Rasterize SVG to PNG (Preview)",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 2,
+      "position": [
+        1140,
+        300
+      ],
+      "parameters": {
+        "operation": "resize",
+        "dataPropertyName": "image",
+        "resizeOption": "ignoreAspectRatio",
+        "width": "={{ $json.width }}",
+        "height": "={{ $json.height }}",
+        "options": {
+          "destinationKey": "png",
+          "format": "png",
+          "fileName": "={{ $json.render_key + '.png' }}"
+        }
+      }
+    },
+    {
+      "id": "3b34398c-28e3-4212-95a4-df105c36a971",
+      "name": "Inspect Actual PNG Dimensions",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 2,
+      "position": [
+        1430,
+        300
+      ],
+      "parameters": {
+        "operation": "information",
+        "dataPropertyName": "png"
+      }
+    },
+    {
+      "id": "b1b2d9f4-1d37-4546-9b48-85aa2b2b9432",
+      "name": "Require Approved Migrated Content",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items=$input.all();const valid=[];for(const item of items){const c=item.json||{};if(!c.content_id||!c.title)continue;if(c.validation_status!=='APPROVED')continue;if(c.generation_status&&c.generation_status!=='COMPLETED')continue;valid.push(item);}if(valid.length>10)throw new Error('V2_PREVIEW_BATCH_LIMIT_10');if(!valid.length)throw new Error('NO_APPROVED_CONTENT_FOR_V2_PREVIEW');return valid;"
+      }
+    },
+    {
+      "id": "83f6299a-b8de-47c8-b12e-41d10a027051",
+      "name": "V2 Content Subworkflow Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        160,
+        520
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "b5085c5f-4a23-41a1-abfc-9d525c21d04a",
+      "name": "Prepare Verified V2 Registry Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1740,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const inspected=$input.all();const originals=$('Rasterize SVG to PNG (Preview)').all();if(inspected.length!==originals.length)throw new Error('PNG_METADATA_MISMATCH');return inspected.map((it,i)=>{const j=originals[i].json||{},s=it.json?.size||{};if(!j.render_key||j.publication_gate!=='LOCKED'||j.qa_status!=='PASSED')throw new Error('INVALID_RENDER_METADATA');if(it.json?.format!=='png'||s.width!==j.width||s.height!==j.height||!originals[i].binary?.png)throw new Error('PNG_VALIDATION_FAILED');return {json:{render_key:j.render_key,content_id:j.content_id||'',content_version:String(j.content_version||'1'),fixture_id:String(j.fixture_id||''),platform:j.platform,variant:j.variant,width:s.width,height:s.height,mime_type:'image/png',asset_status:'RENDERED_NOT_STORED',storage_url:'',publication_gate:'LOCKED',verified_at:new Date().toISOString()}};});"
+      }
+    },
+    {
+      "id": "be2386d4-6060-427e-a945-dea746329688",
+      "name": "V2 Registry Upsert (Metadata Only)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2050,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "8oil7yJBl14kDdTz"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "render_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.render_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "render_key"
+          ],
+          "value": {
+            "render_key": "={{ $json.render_key }}",
+            "content_id": "={{ $json.content_id }}",
+            "content_version": "={{ $json.content_version }}",
+            "fixture_id": "={{ $json.fixture_id }}",
+            "platform": "={{ $json.platform }}",
+            "variant": "={{ $json.variant }}",
+            "width": "={{ $json.width }}",
+            "height": "={{ $json.height }}",
+            "mime_type": "={{ $json.mime_type }}",
+            "asset_status": "={{ $json.asset_status }}",
+            "storage_url": "={{ $json.storage_url }}",
+            "publication_gate": "LOCKED",
+            "verified_at": "={{ $json.verified_at }}"
+          }
+        },
+        "options": {
+          "dryRun": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Render SVG Preview Variants": {
+      "main": [
+        [
+          {
+            "node": "Validate SVG Variants (No Publishing)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate SVG Variants (No Publishing)": {
+      "main": [
+        [
+          {
+            "node": "Rasterize SVG to PNG (Preview)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rasterize SVG to PNG (Preview)": {
+      "main": [
+        [
+          {
+            "node": "Inspect Actual PNG Dimensions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Preview": {
+      "main": [
+        [
+          {
+            "node": "Require Approved Migrated Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Require Approved Migrated Content": {
+      "main": [
+        [
+          {
+            "node": "Render SVG Preview Variants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "V2 Content Subworkflow Input": {
+      "main": [
+        [
+          {
+            "node": "Require Approved Migrated Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inspect Actual PNG Dimensions": {
+      "main": [
+        [
+          {
+            "node": "Prepare Verified V2 Registry Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Verified V2 Registry Records": {
+      "main": [
+        [
+          {
+            "node": "V2 Registry Upsert (Metadata Only)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "6b041cc6-94eb-408a-aa44-6030e3a15ca1",
+      "name": "V2 Media QA and Registry",
+      "nodeIds": [
+        "e7009398-0a78-4907-bf5b-3b68fa380917",
+        "c1c236a2-b001-41d2-b222-9ced6aaf40c5",
+        "11352076-2a33-471a-9b86-7f0fcf1eef33",
+        "3b34398c-28e3-4212-95a4-df105c36a971",
+        "b5085c5f-4a23-41a1-abfc-9d525c21d04a",
+        "be2386d4-6060-427e-a945-dea746329688"
+      ],
+      "description": "Render, validate and dry-run registry upsert; no publishing."
+    }
+  ],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

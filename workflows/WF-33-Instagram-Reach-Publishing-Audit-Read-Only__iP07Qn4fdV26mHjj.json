@@ -1,0 +1,287 @@
+{
+  "id": "iP07Qn4fdV26mHjj",
+  "name": "WF-33 — Instagram Reach & Publishing Audit (Read Only)",
+  "description": "Manual read-only reconciliation of Instagram media against publication and queue records; insights collection pending.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "34d537c8-3bca-4d10-810e-e7586a9c858b",
+  "activeVersionId": null,
+  "createdAt": "2026-11-03T10:27:04.122Z",
+  "updatedAt": "2026-11-10T13:08:42.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "954bdeec-fd7d-4452-b3c4-45ad5b82bf35",
+      "name": "Manual Read Only Audit",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "140b65b2-65e6-41c4-a7f3-1b72b9f145e3",
+      "name": "Read Publications",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "d1a90bcb-853f-4e7c-bbbd-fb22cb988674",
+      "name": "Read Publishing Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "3be100c6-2216-4790-8372-a2d0b12b81f9",
+      "name": "GET Instagram Media Only",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://graph.instagram.com/v26.0/17841423534836858/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,media_type,media_product_type,permalink,timestamp,like_count,comments_count"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "responseContainsNextURL",
+              "nextURL": "={{ $response.body.paging.next }}",
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.paging?.next }}",
+              "limitPagesFetched": true,
+              "maxRequests": 10
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "0587d1f8-108f-460f-a8f5-be3eb34e5aa1",
+      "name": "Reconcile Media and Queue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const pubs=$('Read Publications').all().map(x=>x.json).filter(x=>x.id!=null);const queue=$('Read Publishing Queue').all().map(x=>x.json).filter(x=>x.id!=null);const r=$('GET Instagram Media Only').first().json;if(r.error)return [{json:{status:'API_ERROR',error:r.error,publications:pubs.length,queue:queue.length}}];const media=r.data||[];const ids=new Set(media.map(m=>String(m.id)));const registered=new Set(pubs.map(p=>String(p.platform_post_id||p.provider_request_id||'')));return [{json:{status:'MEDIA_RECONCILIATION',checked_at:new Date().toISOString(),api_media_count:media.length,api_has_next_page:!!r.paging?.next,publications_count:pubs.length,queue_count:queue.length,missing_from_api_first_page:pubs.filter(p=>p.platform_post_id&&!ids.has(String(p.platform_post_id))).map(p=>({post_id:p.platform_post_id,warning:'NOT_IN_FIRST_PAGE_NOT_PROOF_OF_MISSING'})),unregistered_media:media.filter(m=>!registered.has(String(m.id))).map(m=>({id:m.id,permalink:m.permalink,type:m.media_type})),media:media.map(m=>({id:m.id,permalink:m.permalink,type:m.media_type,timestamp:m.timestamp,like_count:m.like_count,comments_count:m.comments_count,reach:null,views:null,insights_status:'NOT_FETCHED'})),diagnosis:'INSIGHTS_NOT_YET_COLLECTED; ZERO_VIEWS_UNCONFIRMED'}}];"
+      }
+    },
+    {
+      "id": "d0535022-23cb-42de-a5bf-5e30b6954139",
+      "name": "Prepare Insight Requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        220
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const pages=$input.all().map(x=>x.json);const media=pages.flatMap(p=>Array.isArray(p.data)?p.data:[]);const seen=new Set();const unique=media.filter(m=>m.id&&!seen.has(String(m.id))&&seen.add(String(m.id)));return unique.map(m=>({json:{media_id:String(m.id),media_type:m.media_type||'',permalink:m.permalink||'',timestamp:m.timestamp||'',likes:m.like_count??null,comments:m.comments_count??null}}));"
+      }
+    },
+    {
+      "id": "604d7f84-c144-40b4-b7a6-f5ff3a4c211e",
+      "name": "GET Media Insights",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1300,
+        220
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://graph.instagram.com/v26.0/' + $json.media_id + '/insights' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "metric",
+              "value": "reach,views,saved,shares"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    },
+    {
+      "id": "4fbb3907-caa5-403a-9171-4efbc6c5e113",
+      "name": "Build Reach Diagnostic Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        220
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const sources=$('Prepare Insight Requests').all().map(x=>x.json);\nconst results=$input.all().map(x=>x.json);\nconst pubs=$('Read Publications').all().map(x=>x.json).filter(x=>x.id!=null);\nconst queue=$('Read Publishing Queue').all().map(x=>x.json).filter(x=>x.id!=null);\nconst items=sources.map((m,i)=>{\n const response=results[i]||{};\n const values={};\n for(const metric of (response.data||[])) values[metric.name]=metric.values?.[0]?.value??metric.total_value?.value??null;\n const reach=values.reach??null,views=values.views??null;\n const status=response.error?'INSIGHTS_API_ERROR':reach===null?'REACH_UNAVAILABLE':reach===0?'ZERO_REACH_CONFIRMED':views===0?'METRIC_MISMATCH':'REACH_RECORDED';\n return {...m,reach,views,saves:values.saved??null,shares:values.shares??null,diagnosis:status,error:response.error?.message||null,publication_record_found:pubs.some(p=>String(p.platform_post_id||'')===m.media_id)};\n});\nreturn [{json:{checked_at:new Date().toISOString(),mode:'READ_ONLY',total_media:items.length,publication_records:pubs.length,queue_records:queue.length,summary:items.reduce((o,m)=>(o[m.diagnosis]=(o[m.diagnosis]||0)+1,o),{}),items,notes:'API error and missing metric are never counted as zero. No Instagram posts were created.'}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Read Only Audit": {
+      "main": [
+        [
+          {
+            "node": "Read Publications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Publications": {
+      "main": [
+        [
+          {
+            "node": "Read Publishing Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Publishing Queue": {
+      "main": [
+        [
+          {
+            "node": "GET Instagram Media Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Instagram Media Only": {
+      "main": [
+        [
+          {
+            "node": "Reconcile Media and Queue",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Insight Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Insight Requests": {
+      "main": [
+        [
+          {
+            "node": "GET Media Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Media Insights": {
+      "main": [
+        [
+          {
+            "node": "Build Reach Diagnostic Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

@@ -1,0 +1,124 @@
+{
+  "id": "50thiP6gsj2EuOnB",
+  "name": "LR V2 — Settings upsert (manual, inactive)",
+  "description": "Manual, inactive. Upserts rows into V2_settings by setting_key. No other effect.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "7c5f7882-a86c-4025-ab3e-3b89b9df78a6",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T12:49:20.348Z",
+  "updatedAt": "2026-11-10T13:13:11.147Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "74975029-0cab-4aed-87b3-e289e3ddc042",
+      "name": "Manual Apply",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "25fdfba1-6a49-4794-a046-cdbf46122f77",
+      "name": "Settings Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const updatedAt = new Date().toISOString();\nconst updatedBy = \"majed-backend\";\nreturn [\n  { json: { setting_key: \"results_split_rule\", setting_value: \"EVEN_CEIL_N_OVER_MAX_SLIDES\", value_type: \"string\", description: \"FINAL (Ali). <=results_group_threshold fixtures/competition/day: one post per match. More: even split into ceil(n/max_slides) posts, each <= max_slides (20).\", updated_by: updatedBy, updated_at: updatedAt } },\n  { json: { setting_key: \"league_priority\", setting_value: \"{\\\"39\\\":1,\\\"307\\\":2,\\\"2\\\":3,\\\"140\\\":4,\\\"135\\\":5,\\\"78\\\":6,\\\"61\\\":7,\\\"3\\\":8,\\\"848\\\":9,\\\"531\\\":10,\\\"45\\\":11,\\\"143\\\":12,\\\"137\\\":13,\\\"81\\\":14,\\\"1\\\":0,\\\"66\\\":15,\\\"48\\\":16,\\\"40\\\":17,\\\"5\\\":18,\\\"36\\\":19,\\\"536\\\":20,\\\"10\\\":21}\", value_type: \"json\", description: \"PROVISIONAL (editable). WF-26 PRIORITY values; 48\\u219216; added 5:18, 36:19, 536:20, 10:21. Unlisted league = 99. Lower = first. (Upcoming spec 1.3; \\u0639\\u0627\\u062f\\u0644 2026-11-10)\", updated_by: updatedBy, updated_at: updatedAt } }\n];\n"
+      }
+    },
+    {
+      "id": "be5d9f3e-74e0-433c-a07d-5fb4d32b0f91",
+      "name": "Upsert V2_settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bl0jvgb6SXRemPcx",
+          "cachedResultName": "V2_settings"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "setting_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.setting_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      }
+    },
+    {
+      "id": "280cf209-7b0f-41b3-9db4-d7f2bf5482f2",
+      "name": "Sticky Note 04c57f97",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        -96
+      ],
+      "parameters": {
+        "content": "## V2_settings upsert (manual, inactive)\nEdit the rows in Settings Rows, then run manually. Upserts by setting_key into V2_settings only. No other effect.",
+        "color": 4,
+        "width": 384,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Manual Apply": {
+      "main": [
+        [
+          {
+            "node": "Settings Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings Rows": {
+      "main": [
+        [
+          {
+            "node": "Upsert V2_settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "LR V2 (shadow)",
+  "published_same_as_draft": false
+}

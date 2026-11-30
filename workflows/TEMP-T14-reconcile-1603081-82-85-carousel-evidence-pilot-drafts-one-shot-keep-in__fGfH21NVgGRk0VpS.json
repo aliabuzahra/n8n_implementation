@@ -1,0 +1,405 @@
+{
+  "id": "fGfH21NVgGRk0VpS",
+  "name": "TEMP — T14 reconcile 1603081/82/85 carousel evidence + pilot drafts (one-shot, keep, inactive)",
+  "description": "One-shot, manual, inactive. Approved 2026-11-28. Marks queue rows 293/347/348 PUBLISHED with parent carousel evidence (pubs 151/167) and pilot drafts 4744-4746 SUPERSEDED. CAS updates, no deletes, no ID changes. Do not run again.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "574c53ba-4aed-4295-8521-2e7bd0b63c79",
+  "activeVersionId": null,
+  "createdAt": "2026-11-28T20:52:15.245Z",
+  "updatedAt": "2026-11-28T20:52:15.245Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "9a066beb-ded8-4402-81fb-046144ac924b",
+      "name": "Start Repair",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b92effba-4de2-40ea-b067-42c9669d95d1",
+      "name": "Read Carousel Child Queue Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "293"
+            },
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "347"
+            },
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "348"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "0f0f84d2-a6ca-4878-96db-b91156c10910",
+      "name": "Read Parent Carousel Publications",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "151"
+            },
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "167"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "e01c75a7-ccd6-4459-b006-84a14e3b59f1",
+      "name": "Read Pilot Drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "4744"
+            },
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "4745"
+            },
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "4746"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "29032449-964d-498f-86aa-6c81d7c32560",
+      "name": "Plan Queue Repairs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};\nconst q=$('Read Carousel Child Queue Rows').all().map(i=>i.json).filter(r=>r.id!=null);\nconst p=$('Read Parent Carousel Publications').all().map(i=>i.json).filter(r=>r.id!=null);\nconst parentFor={293:151,347:167,348:167},fixtureFor={293:1603085,347:1603082,348:1603081};\nif(q.length!==3||p.length!==2)throw new Error('Expected 3 queue rows and 2 parent publications, got '+q.length+'/'+p.length);\nconst stamp=new Date().toISOString(),out=[];\nfor(const r of q){\n  const fid=fixtureFor[Number(r.id)];\n  if(!fid||!String(r.queue_id).includes('_'+fid+'_'))throw new Error('Unexpected queue row '+r.id+' '+r.queue_id);\n  if(r.queue_status!=='QUEUED')throw new Error('Row '+r.id+' is '+r.queue_status+', not QUEUED; refusing to change it');\n  const pub=p.find(x=>Number(x.id)===parentFor[Number(r.id)]);\n  if(!pub||pub.publication_status!=='PUBLISHED'||!pub.platform_post_id)throw new Error('Parent publication missing or not PUBLISHED for row '+r.id);\n  const fids=(obj(pub.raw_json).fixture_ids||[]).map(Number);\n  if(!fids.includes(fid))throw new Error('Parent carousel does not list fixture '+fid);\n  const d=obj(r.details_json);\n  d.reconciliation={task:'T14',reconciled_at:stamp,reason:'Carousel child published inside the parent carousel; this row was never updated',previous_queue_status:r.queue_status,parent_publication_id:pub.publication_id,parent_queue_id:pub.queue_id,platform_post_id:pub.platform_post_id,platform_post_url:pub.platform_post_url,parent_published_at:pub.published_at,carousel_fixture_ids:fids};\n  out.push({json:{row_id:r.id,queue_id:r.queue_id,expected_updated_at:r.updated_at,queue_status:'PUBLISHED',published_at:pub.published_at,updated_at:stamp,details_json:JSON.stringify(d)}});\n}\nreturn out;"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "67a7388c-7ae8-4114-9551-e131d75e33d9",
+      "name": "Update Queue Rows (CAS)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.row_id }}"
+            },
+            {
+              "keyName": "queue_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.queue_id }}"
+            },
+            {
+              "keyName": "queue_status",
+              "condition": "eq",
+              "keyValue": "QUEUED"
+            },
+            {
+              "keyName": "updated_at",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_updated_at }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "queue_status": "={{ $json.queue_status }}",
+            "published_at": "={{ $json.published_at }}",
+            "updated_at": "={{ $json.updated_at }}",
+            "details_json": "={{ $json.details_json }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "00dc6aea-9e0d-4a1a-af72-e6f3ae5403d2",
+      "name": "Plan Draft Repairs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};\nconst saved=$('Update Queue Rows (CAS)').all().filter(i=>i.json.id!=null).length;\nif(saved!==3)throw new Error('Queue repair saved '+saved+'/3 rows; stopping before drafts');\nconst ds=$('Read Pilot Drafts').all().map(i=>i.json).filter(r=>r.id!=null);\nif(ds.length!==3)throw new Error('Expected 3 pilot drafts, got '+ds.length);\nconst stamp=new Date().toISOString();\nreturn ds.map(d=>{\n  const m=String(d.draft_key).match(/^DRAFT_INSIGHT_CLASS_PRE_MATCH_(\\d+)_\\d{8}T\\d{6}Z_INSTAGRAM_en$/);\n  if(!m||![1603081,1603082,1603085].includes(Number(m[1])))throw new Error('Not a pilot key: '+d.draft_key);\n  if(d.approval_status!=='PENDING'||d.generation_status!=='COMPLETED')throw new Error('Draft '+d.id+' state changed: '+d.approval_status+'/'+d.generation_status);\n  const det=obj(d.details_json);\n  det.reconciliation={task:'T14',reconciled_at:stamp,reason:'Temporary date-based pilot key; never approved, queued or published. Canonical key is the stable draft.',canonical_draft_key:'DRAFT_INSIGHT_CLASS_PRE_MATCH_'+m[1]+'_INSTAGRAM_en',previous_generation_status:d.generation_status};\n  return {json:{row_id:d.id,draft_key:d.draft_key,updated_at:stamp,details_json:JSON.stringify(det)}};\n});"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "d909ca57-a05e-4cc1-8e52-ed14bd289a92",
+      "name": "Update Pilot Drafts (CAS)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.row_id }}"
+            },
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.draft_key }}"
+            },
+            {
+              "keyName": "approval_status",
+              "condition": "eq",
+              "keyValue": "PENDING"
+            },
+            {
+              "keyName": "generation_status",
+              "condition": "eq",
+              "keyValue": "COMPLETED"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "generation_status": "SUPERSEDED",
+            "updated_at": "={{ $json.updated_at }}",
+            "details_json": "={{ $json.details_json }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "bcf92888-3852-48f0-a45c-97d2596d1d54",
+      "name": "Report Repair",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const drafts=$('Update Pilot Drafts (CAS)').all().filter(i=>i.json.id!=null).map(i=>({id:i.json.id,draft_key:i.json.draft_key,generation_status:i.json.generation_status}));\nif(drafts.length!==3)throw new Error('Draft repair saved '+drafts.length+'/3');\nconst queue=$('Update Queue Rows (CAS)').all().filter(i=>i.json.id!=null).map(i=>({id:i.json.id,queue_id:i.json.queue_id,queue_status:i.json.queue_status,published_at:i.json.published_at}));\nreturn [{json:{repaired_queue_rows:queue,repaired_drafts:drafts}}];"
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Start Repair": {
+      "main": [
+        [
+          {
+            "node": "Read Carousel Child Queue Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Carousel Child Queue Rows": {
+      "main": [
+        [
+          {
+            "node": "Read Parent Carousel Publications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Parent Carousel Publications": {
+      "main": [
+        [
+          {
+            "node": "Read Pilot Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Pilot Drafts": {
+      "main": [
+        [
+          {
+            "node": "Plan Queue Repairs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Queue Repairs": {
+      "main": [
+        [
+          {
+            "node": "Update Queue Rows (CAS)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Queue Rows (CAS)": {
+      "main": [
+        [
+          {
+            "node": "Plan Draft Repairs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Draft Repairs": {
+      "main": [
+        [
+          {
+            "node": "Update Pilot Drafts (CAS)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Pilot Drafts (CAS)": {
+      "main": [
+        [
+          {
+            "node": "Report Repair",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

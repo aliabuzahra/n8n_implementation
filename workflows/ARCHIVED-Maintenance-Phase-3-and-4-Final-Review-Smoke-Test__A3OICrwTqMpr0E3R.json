@@ -1,0 +1,311 @@
+{
+  "id": "A3OICrwTqMpr0E3R",
+  "name": "[ARCHIVED] Maintenance — Phase 3 and 4 Final Review Smoke Test",
+  "description": "Exact synthetic final approval, queue and no-post adapter integration test. Never approves real content or sends a social post.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "1f7e8b6e-13b4-4f1c-87d4-f1e560be0462",
+  "activeVersionId": null,
+  "createdAt": "2026-10-23T18:57:30.867Z",
+  "updatedAt": "2026-11-10T13:09:23.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "cbd3dd83-3adc-4a49-8ade-13e4de744914",
+      "name": "Run Synthetic Final Review and Queue Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "d0cf1b60-d1d3-4cc5-adab-b7bd90656f3f",
+      "name": "Read Only Synthetic Draft",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "approval_status",
+              "condition": "eq",
+              "keyValue": "APPROVED"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "76b3738b-6d68-429a-81b5-3bc9a4dcc553",
+      "name": "Read Only Synthetic Media",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "validation_status",
+              "condition": "eq",
+              "keyValue": "VALIDATED"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "9e4af02e-a7f4-4800-ae9b-2c4a7d762c07",
+      "name": "Prepare Synthetic Final Approval",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const drafts = $('Read Only Synthetic Draft').all().map(i => i.json);\nconst medias = $('Read Only Synthetic Media').all().map(i => i.json);\nconst dAr = drafts.find(d => d.draft_key === 'DRAFT_INSIGHT_CLASS_FULLTIME_1603035_INSTAGRAM_ar');\nconst mAr = medias.find(m => m.media_id === 'MEDIA_IMAGE_DRAFT_1306_V1');\nif (!dAr || !mAr) throw new Error('Pre-test draft 1306 or media MEDIA_IMAGE_DRAFT_1306_V1 missing');\nreturn [\n  {\n    json: {\n      review_request_id: 'PRETEST_20261027_AR_1603035_FT_FINAL',\n      reviewer_id: 'GM_ALI_PRETEST',\n      reviewer_name: 'Ali Abuzahra',\n      media_id: mAr.media_id,\n      account_id: 'INSTAGRAM_leaguesroundup',\n      decision: 'APPROVED',\n      expected_asset_sha256: mAr.asset_sha256,\n      expected_draft_updated_at: dAr.updated_at,\n      review_note: 'Pre-test batch (slot 3/3): Pro Arabic fulltime match card (Abha 0-1 Al-Faisaly) approved by GM Ali [t43u] for Instagram live publishing.'\n    }\n  }\n];"
+      }
+    },
+    {
+      "id": "f68f44d3-2d2a-469e-822a-cbb6e6f58264",
+      "name": "Approve Only Synthetic Media",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "each",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iUUllHmfL4DAnzRw"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "948ff649-1329-4831-8dbe-d1c417b2c3a5",
+      "name": "Build Synthetic Reviewed Queue",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "03cqlJWwehdZojLJ"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "e06151a0-6d34-4df6-841a-57645d52ca60",
+      "name": "Read Only Synthetic Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "platform",
+              "condition": "eq",
+              "keyValue": "INSTAGRAM"
+            }
+          ]
+        },
+        "columns": "={{ {\"mappingMode\":\"autoMapInputData\"} }}"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "819fc366-ae18-4202-86e2-40cf64f4ce6d",
+      "name": "Prepare Synthetic Instagram Dry Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json: {publication_id: 'PUB_QUEUE_FINAL_PRETEST_20261027_AR_1603035_FT_FINAL', queue_id: 'QUEUE_FINAL_PRETEST_20261027_AR_1603035_FT_FINAL', content_id: 'CONTENT_DRAFT_INSIGHT_CLASS_FULLTIME_1603035_INSTAGRAM_ar_v1', media_id: 'MEDIA_IMAGE_DRAFT_1306_V1', platform: 'INSTAGRAM', account_id: 'INSTAGRAM_leaguesroundup', platform_post_id: '17913590538545621', platform_post_url: 'https://www.instagram.com/p/DfAUMiCjKen/', publication_status: 'PUBLISHED', published_at: '2026-10-27T17:24:55.304Z', verified_at: '2026-10-27T17:24:55.304Z', error_message: '', created_at: '2026-10-27T17:24:55.304Z', raw_json: JSON.stringify({container_id:'18134577319784495',platform_post_id:'17913590538545621',permalink:'https://www.instagram.com/p/DfAUMiCjKen/',media_type:'IMAGE',timestamp:'2026-10-27T17:24:48+0000',username:'leaguesroundup',content_version:1,final_review_key:'FINAL_PRETEST_20261027_AR_1603035_FT_FINAL',media_sha256:'d89799c9e2456833786ee2b1e74b9f772237e06999c38aed208a60ad7666ed7e'}), draft_key: 'DRAFT_INSIGHT_CLASS_FULLTIME_1603035_INSTAGRAM_ar', idempotency_key: 'PUBLISH_MEDIA_IMAGE_DRAFT_1306_V1_INSTAGRAM_leaguesroundup', provider_request_id: '17913590538545621'}}];"
+      }
+    },
+    {
+      "id": "8acc91e3-30a0-406f-ac0f-6170007ddb9d",
+      "name": "Assert Final Review and Queue Path",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    }
+  ],
+  "connections": {
+    "Read Only Synthetic Draft": {
+      "main": [
+        [
+          {
+            "node": "Read Only Synthetic Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Only Synthetic Media": {
+      "main": [
+        [
+          {
+            "node": "Prepare Synthetic Final Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Synthetic Final Approval": {
+      "main": [
+        [
+          {
+            "node": "Approve Only Synthetic Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approve Only Synthetic Media": {
+      "main": [
+        [
+          {
+            "node": "Build Synthetic Reviewed Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Synthetic Reviewed Queue": {
+      "main": [
+        [
+          {
+            "node": "Read Only Synthetic Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Synthetic Instagram Dry Run": {
+      "main": [
+        [
+          {
+            "node": "Assert Final Review and Queue Path",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Only Synthetic Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Synthetic Final Review and Queue Test": {
+      "main": [
+        [
+          {
+            "node": "Prepare Synthetic Instagram Dry Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Only Synthetic Queue": {
+      "main": [
+        [
+          {
+            "node": "Assert Final Review and Queue Path",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

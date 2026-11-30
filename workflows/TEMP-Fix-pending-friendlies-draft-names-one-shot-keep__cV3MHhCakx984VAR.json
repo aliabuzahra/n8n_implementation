@@ -1,0 +1,170 @@
+{
+  "id": "cV3MHhCakx984VAR",
+  "name": "TEMP — Fix pending friendlies draft names (one-shot, keep)",
+  "description": "One-shot manual update: set PENDING friendlies PRE_MATCH draft captions to International Friendlies. Does not touch the already published FULLTIME draft. Leave inactive after use. Do not delete.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "7eaa01d6-1145-4098-9afe-2ef5562a7526",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T12:15:26.100Z",
+  "updatedAt": "2026-11-10T12:15:26.100Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "11a143ff-ae3b-4014-9ea9-c08bec7e59aa",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "536b654f-cbfe-45bf-9459-d481d37d2364",
+      "name": "Fix PRE_MATCH 1649006 caption",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "DRAFT_INSIGHT_CLASS_PRE_MATCH_1649006_INSTAGRAM_en"
+            },
+            {
+              "keyName": "approval_status",
+              "condition": "eq",
+              "keyValue": "PENDING"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "caption": "Vietnam U23 vs Thailand U23 | International Friendlies (Friendly International) | Kickoff: 2026-11-10 15:00 (UTC+3) | Venue: Pleiku Stadium - Pleiku.\nOfficial starting XI and bench for Vietnam U23 vs Thailand U23 are updated upon official pre-match release.\nStandings updated per official competition table. Share your match takeaway in the comments."
+          },
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false,
+          "schema": [
+            {
+              "id": "caption",
+              "displayName": "caption",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d19340c3-a5e4-422f-9c9c-18266f7cba6e",
+      "name": "Fix PRE_MATCH 1649540 caption",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "DRAFT_INSIGHT_CLASS_PRE_MATCH_1649540_INSTAGRAM_en"
+            },
+            {
+              "keyName": "approval_status",
+              "condition": "eq",
+              "keyValue": "PENDING"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "caption": "Sint Maarten vs Anguilla | International Friendlies | Kickoff: 2026-11-11 03:30 (UTC+3).\nOfficial starting XI and bench for Sint Maarten vs Anguilla are updated upon official pre-match release.\nStandings updated per official competition table. Share your match takeaway in the comments."
+          },
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false,
+          "schema": [
+            {
+              "id": "caption",
+              "displayName": "caption",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fix PRE_MATCH 1649006 caption",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fix PRE_MATCH 1649006 caption": {
+      "main": [
+        [
+          {
+            "node": "Fix PRE_MATCH 1649540 caption",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

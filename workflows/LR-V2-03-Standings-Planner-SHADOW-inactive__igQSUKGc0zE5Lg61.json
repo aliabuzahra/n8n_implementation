@@ -1,0 +1,511 @@
+{
+  "id": "igQSUKGc0zE5Lg61",
+  "name": "LR V2-03 — Standings Planner (SHADOW, inactive)",
+  "description": "LR-010 (approved by عادل 2026-11-18). SHADOW standings-story planner: DRAFT/dry_run rows to V2_publish_queue only. INACTIVE - do not run or activate. All rules from V2_settings standings_*; missing settings fail closed.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "f5481be6-3146-4aba-8d64-713fbce19ade",
+  "activeVersionId": null,
+  "createdAt": "2026-11-18T17:06:30.132Z",
+  "updatedAt": "2026-11-18T17:39:01.385Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "executionTimeout": 300
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "26af57a2-57c9-417c-b2ff-65896f6dedbe",
+      "name": "Manual Dry Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "8599ce86-ecf5-4b05-b15a-1ac4a0f0395a",
+      "name": "Read V2 Settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bl0jvgb6SXRemPcx",
+          "cachedResultName": "V2_settings"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "01c56247-4fea-4751-8721-55f39f64cf28",
+      "name": "Prepare Window",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// V2-03 Prepare Window: read windows come from V2_settings. Missing/invalid -> empty windows (Plan Standings then fails closed and logs).\nconst S = {}; for (const i of $('Read V2 Settings').all()) { const r = i.json || {}; if (r.setting_key) S[String(r.setting_key)] = String(r.setting_value ?? ''); }\nconst OFF = 3 * 3600000, DAYMS = 86400000, now = Date.now();\nconst f = ms => new Date(ms + OFF).toISOString().slice(0, 19) + '+03:00';\nconst n = k => { const v = Number(S[k]); return (k in S) && String(S[k]).trim() !== '' && Number.isFinite(v) && v > 0 ? v : NaN; };\nconst lb = n('standings_fixtures_lookback_days'), la = n('standings_fixtures_lookahead_days'), q = n('standings_queue_lookback_days');\nconst ok = [lb, la, q].every(Number.isFinite);\nreturn [{ json: { fx_from: f(ok ? now - lb * DAYMS : now), fx_to: f(ok ? now + la * DAYMS : now), q_from: new Date(now + OFF - (ok ? q : 0) * DAYMS).toISOString().slice(0, 10), windows_from_settings: ok, safety: 'SHADOW: no platform calls in this workflow' } }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "ee9f74b3-f41e-4939-b1ea-5f26901704e5",
+      "name": "Read Enabled Seasons",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "HGcZY5GdMzcu7cDS",
+          "cachedResultName": "02_competition_seasons"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "16b3c5d3-73f5-460a-8f3a-e6ca797132dd",
+      "name": "Read Fixtures Window",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Aj3qo0erZYZh5cEF",
+          "cachedResultName": "04_fixtures"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "gte",
+              "keyValue": "={{ $('Prepare Window').first().json.fx_from }}"
+            },
+            {
+              "keyName": "kickoff_at",
+              "condition": "lt",
+              "keyValue": "={{ $('Prepare Window').first().json.fx_to }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "8dbd8041-535e-4067-b030-c86d510a8c89",
+      "name": "Read Standings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "zOfDyM5LURQBGcfk",
+          "cachedResultName": "08_standings"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "63388778-4d75-486b-ad07-94180a8ed379",
+      "name": "Read Existing V2 Items",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "slot_date_riyadh",
+              "condition": "gte",
+              "keyValue": "={{ $('Prepare Window').first().json.q_from }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6ca4fc98-7461-40c2-a2d1-802e839c7631",
+      "name": "Plan Standings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// V2-03 Standings planner (SHADOW) - LR-010. One INSTAGRAM STORY per competition at the first standings_slot (Riyadh) at or\n// after its round is complete (same day if complete by the slot); one story per group (:p<n>) when the table has groups.\n// Round = API league.round (04_fixtures.raw_json). Every tunable value comes from V2_settings; a missing or invalid setting\n// FAILS CLOSED: nothing is planned and the missing/invalid keys are logged in the v2_runs summary.\n// Never posts a stale table: waits for 08_standings to sync after the round, up to standings_max_wait_hours, then gives up (logged).\n// Once per round: dedupe on existing STANDINGS rows (payload round_key or overlapping fixture_ids), never on table changes.\n// Newest round only (LR-010 fix): per competition+group, a round older than one already planned (existing V2 items) or already\n// finished is never planned (SUPERSEDED_BY_NEWER_ROUND). Round order = median kickoff of the round's fixtures (robust to one\n// rescheduled make-up match; the last kickoff is not, see LR-010 case 2), ties broken by the trailing round number in the name.\n// Coverage (LR-010 fix 2, like V1 rf+rv >= perRound): a round is finished only if its finished + postponed/cancelled fixtures in the\n// window number at least floor(teams in its 08_standings table / 2); else ROUND_COVERAGE_LOW. Unplayed fixtures have\n// raw_json=null (no round) until V1 fills them: any such NO_ROUND fixture of the same competition+season (+group) kicking off\n// inside the round's kickoff span keeps the round waiting (ROUND_UNLABELLED_FIXTURES). Both apply before the newest-round choice,\n// so a lone make-up match (original fixtures out of the window) can neither post nor supersede a newer round (case C).\n// Plans only (DRAFT, dry_run=true); never calls any platform. Cap is applied by Q1 (counts_toward_cap=true).\nconst S = {};\nfor (const i of $('Read V2 Settings').all()) { const r = i.json || {}; if (r.setting_key) S[String(r.setting_key)] = r.setting_value == null ? '' : String(r.setting_value); }\nconst now = Date.now(), OFF = 3 * 3600000, H = 3600000;\nconst ksa = ms => new Date(ms + OFF).toISOString();\nconst ksaIso = ms => ksa(ms).slice(0, 19) + '+03:00';\nconst ksaDay = ms => ksa(ms).slice(0, 10);\nconst iso = new Date(now).toISOString();\nconst runId = 'V2-03_' + ksa(now).slice(0, 19).replace(/[^0-9]/g, '') + '_' + $execution.id;\nconst isTest = $execution.mode !== 'production';\nconst REQUIRED = ['mode', 'publish_enabled', 'stories_count_toward_cap', 'standings_slot', 'excluded_competitions', 'league_priority',\n  'standings_competitions', 'standings_max_wait_hours', 'standings_final_statuses', 'standings_nonblocking_statuses', 'standings_blocking_statuses',\n  'standings_knockout_round_patterns', 'standings_fixtures_lookback_days', 'standings_fixtures_lookahead_days', 'standings_queue_lookback_days',\n  'standings_match_end_minutes', 'standings_story_size', 'standings_stale_group_hours'];\nconst MAY_BE_EMPTY = new Set(['excluded_competitions']);\nconst missing = REQUIRED.filter(k => !(k in S) || (!MAY_BE_EMPTY.has(k) && S[k].trim() === ''));\nconst invalid = [];\nconst bad = (k, why) => invalid.push(k + ': ' + why);\nconst csvU = k => String(S[k] ?? '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);\nconst csvId = k => String(S[k] ?? '').split(',').map(x => x.trim()).filter(Boolean);\nconst posNum = k => { const v = Number(S[k]); if (!(k in S) || !Number.isFinite(v) || v <= 0) { if (k in S && S[k].trim() !== '') bad(k, 'must be a number > 0'); return NaN; } return v; };\nconst json = k => { if (!(k in S) || S[k].trim() === '') return undefined; try { return JSON.parse(S[k]); } catch (e) { bad(k, 'bad JSON'); return undefined; } };\nlet cfg = null;\nif (!missing.length) {\n  if (S.mode.trim() !== 'SHADOW') bad('mode', 'must be SHADOW (got ' + JSON.stringify(S.mode) + ')');\n  if (S.publish_enabled.trim().toLowerCase() !== 'false') bad('publish_enabled', 'must be false');\n  if (S.stories_count_toward_cap.trim().toLowerCase() !== 'true') bad('stories_count_toward_cap', 'must be true');\n  const slotStr = S.standings_slot.trim(); if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(slotStr)) bad('standings_slot', 'must be HH:MM');\n  const LP = json('league_priority'); if (LP !== undefined && (LP === null || typeof LP !== 'object' || Array.isArray(LP))) bad('league_priority', 'must be a JSON object');\n  const comps = csvId('standings_competitions'); if (!comps.length || comps.some(c => !/^\\d+$/.test(c))) bad('standings_competitions', 'must be a csv of numeric competition ids');\n  const maxWaitH = posNum('standings_max_wait_hours'), lbD = posNum('standings_fixtures_lookback_days'), laD = posNum('standings_fixtures_lookahead_days'), qD = posNum('standings_queue_lookback_days'), staleH = posNum('standings_stale_group_hours');\n  if (Number.isFinite(maxWaitH) && Number.isFinite(qD) && qD * 24 < maxWaitH) bad('standings_queue_lookback_days', 'must cover standings_max_wait_hours');\n  const FINAL = new Set(csvU('standings_final_statuses')), NONBLOCK = new Set(csvU('standings_nonblocking_statuses')), BLOCK = new Set(csvU('standings_blocking_statuses'));\n  if (!FINAL.size) bad('standings_final_statuses', 'empty');\n  const overlap = [...FINAL].filter(s => NONBLOCK.has(s) || BLOCK.has(s)).concat([...NONBLOCK].filter(s => BLOCK.has(s)));\n  if (overlap.length) bad('standings status lists', 'overlap ' + overlap.join(','));\n  const pats = json('standings_knockout_round_patterns'); let KO = [];\n  if (pats !== undefined) { if (!Array.isArray(pats) || pats.some(p => typeof p !== 'string' || !p)) bad('standings_knockout_round_patterns', 'must be a JSON array of regex strings'); else { try { KO = pats.map(p => new RegExp(p, 'i')); } catch (e) { bad('standings_knockout_round_patterns', 'invalid regex'); } } }\n  const EM = json('standings_match_end_minutes');\n  if (EM !== undefined && !(EM && ['regular', 'after_second_half', 'aet_extra', 'pen_extra'].every(k => Number.isFinite(Number(EM[k])) && Number(EM[k]) >= 0))) bad('standings_match_end_minutes', 'needs regular, after_second_half, aet_extra, pen_extra (minutes)');\n  const size = S.standings_story_size.trim(); if (!/^\\d+x\\d+$/.test(size)) bad('standings_story_size', 'must be WxH');\n  if (!invalid.length) cfg = { slotStr, LP, comps: new Set(comps), maxWaitH, staleH, FINAL, NONBLOCK, BLOCK, KO, EM: Object.fromEntries(Object.entries(EM).map(([k, v]) => [k, Number(v)])), size, EXCLUDED: new Set(csvId('excluded_competitions')) };\n}\nif (!cfg) {\n  const summary = { run_id: runId, mode: S.mode || null, fail_closed: true, missing_settings: missing, invalid_settings: invalid, planned: 0, publish_calls: 0 };\n  return [{ json: { run: { run_id: runId, workflow: 'V2-03 Standings Planner', mode: S.mode || 'UNKNOWN', started_at: iso, finished_at: new Date().toISOString(), planned_count: 0, skipped_count: 0, cap_remaining: null, summary_json: JSON.stringify(summary) }, items: [] } }];\n}\nconst { slotStr, LP, comps, maxWaitH, staleH, FINAL, NONBLOCK, BLOCK, KO, EM, size, EXCLUDED } = cfg;\nconst mode = 'SHADOW';\nconst slotAt = d => Date.parse(d + 'T' + slotStr + ':00+03:00');\n// slot of this run = the latest standings_slot <= now (retry runs later that day belong to the same slot)\nlet D = ksaDay(now); let T = slotAt(D); if (T > now) { D = ksaDay(now - 24 * H); T = slotAt(D); }\nconst seasons = $('Read Enabled Seasons').all().map(i => i.json).filter(s => s && String(s.is_enabled) === 'true');\nconst enabled = new Map(seasons.map(s => [String(s.competition_id), s]));\nconst name = cid => (enabled.get(String(cid)) || {}).competition_name || ('Competition ' + cid);\nconst rank = cid => Number(LP[String(cid)] ?? (enabled.get(String(cid)) || {}).priority ?? 99);\nconst obj = v => { try { return typeof v === 'string' ? JSON.parse(v) : (v || {}); } catch (e) { return {}; } };\nconst stOf = f => String(f.match_status ?? '').toUpperCase();\nconst endMs = f => { const st = stOf(f); const extra = st === 'AET' ? EM.aet_extra : (st === 'PEN' ? EM.pen_extra : 0); const sh = Number(obj(f.raw_json)?.fixture?.periods?.second); return (Number.isFinite(sh) && sh > 0) ? sh * 1000 + (EM.after_second_half + extra) * 60000 : Date.parse(f.kickoff_at) + (EM.regular + extra) * 60000; };\nconst roundOf = f => String(obj(f.raw_json)?.league?.round ?? f.round ?? '').trim();\nconst inScope = cid => comps.has(cid) && !EXCLUDED.has(cid) && enabled.has(cid);\nconst fixtures = $('Read Fixtures Window').all().map(i => i.json).filter(f => f && f.fixture_id && inScope(String(f.competition_id)) && Number.isFinite(Date.parse(f.kickoff_at)));\nconst tables = new Map();\nfor (const r of $('Read Standings').all().map(i => i.json)) {\n  if (!r || r.competition_id == null || r.team_id == null || !inScope(String(r.competition_id))) continue;\n  const k = String(r.competition_id) + '|' + Number(r.season_year);\n  if (!tables.has(k)) tables.set(k, new Map());\n  const g = String(r.group_name ?? '').trim(); const m = tables.get(k);\n  if (!m.has(g)) m.set(g, []); m.get(g).push(r);\n}\n// LR-010 fix 3 (UCL): V1 can leave an old group label behind (08_standings 2/2026 'League Phase' synced 11-04 next to the current\n// 'UEFA Champions League'). Per competition+season, a group whose last sync is more than standings_stale_group_hours older than\n// the newest group's is ignored (STALE_GROUP_TABLE in summary.stale_groups); V1 rows are left untouched.\nconst staleGroups = [], staleTk = new Set();\nfor (const [tk, m] of tables) {\n  const syncOf = rows => Math.max(...rows.map(r => Date.parse(r.last_synced_at)).filter(Number.isFinite), -Infinity);\n  const newest = Math.max(...[...m.values()].map(syncOf));\n  const top = [...m.keys()].find(g => syncOf(m.get(g)) === newest);\n  for (const [g, rows] of [...m]) {\n    const sg = syncOf(rows);\n    if (newest - sg > staleH * H) { m.delete(g); staleTk.add(tk); staleGroups.push({ competition_id: tk.split('|')[0], season_year: Number(tk.split('|')[1]), group: g || null, reason: 'STALE_GROUP_TABLE', synced_at: Number.isFinite(sg) ? ksaIso(sg) : null, newest_group: top || null, newest_synced_at: ksaIso(newest) }); }\n  }\n}\nconst existing = $('Read Existing V2 Items').all().map(i => i.json).filter(r => r && r.publish_key);\nconst existingKeys = new Set(existing.map(r => String(r.publish_key)));\nconst doneRounds = new Set(), doneFixtures = new Set(), plannedRounds = [];\nfor (const r of existing) {\n  if (String(r.content_type).toUpperCase() !== 'STANDINGS' || String(r.status).toUpperCase() === 'SUPERSEDED') continue;\n  if ((r.is_test === true || String(r.is_test) === 'true') !== isTest) continue;\n  const p = obj(r.payload_json); if (p.round_key) doneRounds.add(String(p.round_key));\n  if (p.round_key) plannedRounds.push({ cg: String(p.competition_id ?? r.league_id) + '|' + String(p.group ?? ''), uk: String(p.round_key), round: p.round || null, orderAt: Date.parse(p.round_order_at || p.round_completed_at), publish_key: String(r.publish_key) });\n  try { JSON.parse(r.fixture_ids || '[]').forEach(f => doneFixtures.add(String(r.league_id) + '|' + Number(f))); } catch (e) {}\n}\nconst excluded = [], waiting = [], expired = [], cands = [];\nlet alreadyPlanned = 0;\nconst units = new Map(), noRound = [];\nconst byGroup = (a, b) => a.localeCompare(b, 'en', { numeric: true });\nfor (const f of fixtures) {\n  const cid = String(f.competition_id), season = Number(f.season_year), round = roundOf(f), tk = cid + '|' + season;\n  if (!tables.has(tk)) { excluded.push({ competition_id: cid, fixture_id: Number(f.fixture_id), reason: 'NO_TABLE' }); continue; }\n  if (!round) { excluded.push({ competition_id: cid, fixture_id: Number(f.fixture_id), reason: 'NO_ROUND' }); noRound.push({ tk, ko: Date.parse(f.kickoff_at), teams: [String(f.home_team_id), String(f.away_team_id)], fixture_id: Number(f.fixture_id) }); continue; }\n  if (KO.some(re => re.test(round))) { excluded.push({ competition_id: cid, fixture_id: Number(f.fixture_id), round, reason: 'KNOCKOUT_ROUND' }); continue; }\n  const groups = [...tables.get(tk).keys()].sort(byGroup);\n  let g = groups[0];\n  if (groups.length > 1 || staleTk.has(tk)) { // after a stale label is dropped, fixtures still need a team in a kept table\n    g = groups.find(x => tables.get(tk).get(x).some(t => String(t.team_id) === String(f.home_team_id) || String(t.team_id) === String(f.away_team_id)));\n    if (g === undefined) { excluded.push({ competition_id: cid, fixture_id: Number(f.fixture_id), round, reason: 'NO_GROUP' }); continue; }\n  }\n  const uk = [cid, season, round, g].join('|');\n  if (!units.has(uk)) units.set(uk, { cid, season, round, group: g, groupIdx: groups.indexOf(g), groupCount: groups.length, list: [] });\n  units.get(uk).list.push(f);\n}\nconst medianKo = list => { const ks = list.map(f => Date.parse(f.kickoff_at)).filter(Number.isFinite).sort((a, b) => a - b); return ks.length ? ks[(ks.length - 1) >> 1] : NaN; };\nconst roundNo = r => { const m = /(\\d+)\\s*$/.exec(String(r || '')); return m ? Number(m[1]) : -1; };\n// a newer than b ? (order time, then trailing round number, then key)\nconst newer = (a, b) => (a.orderAt !== b.orderAt ? a.orderAt > b.orderAt : (roundNo(a.round) !== roundNo(b.round) ? roundNo(a.round) > roundNo(b.round) : a.uk > b.uk));\nconst teamsOf = u => tables.get(u.cid + '|' + u.season).get(u.group);\n// coverage + unlabelled-fixture guard; null when OK, else the waiting reason\nconst roundGate = u => {\n  const tk = u.cid + '|' + u.season, kos = u.list.map(f => Date.parse(f.kickoff_at)).filter(Number.isFinite);\n  const lo = Math.min(...kos), hi = Math.max(...kos), mine = new Set(teamsOf(u).map(t => String(t.team_id)));\n  const unl = noRound.filter(n => n.tk === tk && n.ko >= lo && n.ko <= hi && (u.groupCount < 2 || n.teams.some(t => mine.has(t))));\n  if (unl.length) return { reason: 'ROUND_UNLABELLED_FIXTURES', fixture_ids: unl.map(n => n.fixture_id) };\n  const need = Math.floor(teamsOf(u).length / 2), have = u.list.filter(f => FINAL.has(stOf(f)) || NONBLOCK.has(stOf(f))).length;\n  if (have < need) return { reason: 'ROUND_COVERAGE_LOW', have, need };\n  return null;\n};\nconst isFinished = u => { const c = u.list.filter(f => !NONBLOCK.has(stOf(f))); return c.length > 0 && c.every(f => FINAL.has(stOf(f))) && !roundGate(u); };\nconst newest = new Map();\nconst consider = e => { if (!Number.isFinite(e.orderAt)) return; const o = newest.get(e.cg); if (!o || newer(e, o)) newest.set(e.cg, e); };\nfor (const [uk, u] of units) { u.orderAt = medianKo(u.list); if (isFinished(u)) consider({ cg: u.cid + '|' + u.group, uk, round: u.round, orderAt: u.orderAt, source: 'finished' }); }\nfor (const pr of plannedRounds) { const u = units.get(pr.uk); consider({ ...pr, orderAt: u ? u.orderAt : pr.orderAt, source: 'planned' }); }\nconst superseded = [];\nfor (const [uk, u] of units) {\n  const where = { competition_id: u.cid, round: u.round, group: u.group || null };\n  const counted = u.list.filter(f => !NONBLOCK.has(stOf(f)));\n  if (!counted.length) continue;\n  const blocked = counted.filter(f => BLOCK.has(stOf(f)));\n  if (blocked.length) { waiting.push({ ...where, reason: 'ROUND_BLOCKED', statuses: [...new Set(blocked.map(stOf))], fixture_ids: blocked.map(f => Number(f.fixture_id)) }); continue; }\n  const pending = counted.filter(f => !FINAL.has(stOf(f)));\n  if (pending.length) { waiting.push({ ...where, reason: 'ROUND_INCOMPLETE', pending: pending.length }); continue; }\n  const gate = roundGate(u);\n  if (gate) { waiting.push({ ...where, ...gate }); continue; }\n  const C = Math.max(...counted.map(endMs));\n  if (C > T) { waiting.push({ ...where, reason: 'COMPLETED_AFTER_SLOT', completed_at: ksaIso(C) }); continue; }\n  if (doneRounds.has(uk) || counted.some(f => doneFixtures.has(u.cid + '|' + Number(f.fixture_id)))) { alreadyPlanned++; continue; }\n  const top = newest.get(u.cid + '|' + u.group);\n  if (top && top.uk !== uk) { superseded.push({ ...where, reason: 'SUPERSEDED_BY_NEWER_ROUND', newer_round: top.round, newer_source: top.source, newer_publish_key: top.publish_key || null, completed_at: ksaIso(C) }); continue; }\n  const table = tables.get(u.cid + '|' + u.season).get(u.group).slice().sort((a, b) => Number(a.rank_position) - Number(b.rank_position));\n  const synced = Math.max(...table.map(t => Date.parse(t.last_synced_at)).filter(Number.isFinite));\n  if (C <= T - maxWaitH * H) { expired.push({ ...where, reason: 'MAX_WAIT_EXCEEDED', completed_at: ksaIso(C), max_wait_hours: maxWaitH, table_synced_after_round: synced >= C }); continue; }\n  if (!(synced >= C)) { waiting.push({ ...where, reason: 'STANDINGS_NOT_SYNCED', completed_at: ksaIso(C), synced_at: Number.isFinite(synced) ? ksaIso(synced) : null, gives_up_after: ksaIso(C + maxWaitH * H) }); continue; }\n  cands.push({ uk, u, C, counted, table, synced });\n}\nconst picked = cands.slice().sort((a, b) => rank(a.u.cid) - rank(b.u.cid) || Number(a.u.cid) - Number(b.u.cid) || a.u.groupIdx - b.u.groupIdx);\nconst items = [];\nfor (const c of picked) {\n  const u = c.u;\n  // Walid T1 / spec 6.1: standings:<competition_id>:<slot date Riyadh>:story ; tables with groups: :p<n>, n = group order (1-based)\n  const key = `standings:${u.cid}:${D}:story` + (u.groupCount > 1 ? ':p' + (u.groupIdx + 1) : '');\n  if (existingKeys.has(key)) { excluded.push({ competition_id: u.cid, round: u.round, group: u.group || null, publish_key: key, reason: 'KEY_EXISTS' }); continue; }\n  const title = name(u.cid) + (u.groupCount > 1 && u.group ? ' - ' + u.group : '') + ' STANDINGS';\n  const rows = c.table.map(t => ({ rank: Number(t.rank_position), team: t.team_name, played: Number(t.played), won: Number(t.wins), drawn: Number(t.draws), lost: Number(t.losses), gd: Number(t.goal_difference), points: Number(t.points), form: t.form || '' }));\n  items.push({ publish_key: key, unique_key: 'instagram|' + key, content_type: 'STANDINGS', platform: 'INSTAGRAM', format: 'STORY', league_id: u.cid, competition_name: name(u.cid), slot_date_riyadh: D, slot_key: 'STANDINGS_STORY', part_no: u.groupIdx + 1, part_total: u.groupCount, fixture_ids: JSON.stringify(c.counted.map(f => Number(f.fixture_id)).sort((a, b) => a - b)), item_count: rows.length, payload_json: JSON.stringify({ title, size, competition_id: Number(u.cid), season_year: u.season, round: u.round, group: u.group || null, round_key: c.uk, round_order_at: ksaIso(u.orderAt), round_completed_at: ksaIso(c.C), standings_synced_at: new Date(c.synced).toISOString(), rows }), caption: title + ' after ' + u.round, status: 'DRAFT', status_reason: 'PLANNED_SHADOW', mode, dry_run: true, is_test: isTest, counts_toward_cap: true, priority: rank(u.cid), revision: 1, attempt_count: 0, max_attempts: 3, scheduled_at: ksaIso(T), plan_run_id: runId, created_at: iso, updated_at: iso });\n  existingKeys.add(key);\n}\nconst summary = { run_id: runId, mode, fail_closed: false, slot: ksaIso(T), planned: items.length, already_planned: alreadyPlanned, waiting, expired, superseded, excluded, stale_groups: staleGroups, cap: 'counted by Q1 (counts_toward_cap=true, stories_count_toward_cap=true)', publish_calls: 0 };\nreturn [{ json: { run: { run_id: runId, workflow: 'V2-03 Standings Planner', mode, started_at: iso, finished_at: new Date().toISOString(), planned_count: items.length, skipped_count: excluded.length + expired.length + superseded.length, cap_remaining: null, summary_json: JSON.stringify(summary) }, items } }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "af0c3062-365b-41f6-9a97-6c05fe6d44e5",
+      "name": "Log Run (v2_runs)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "6iHNKrmxmeTjKWIv",
+          "cachedResultName": "v2_runs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "run_id": "={{ $('Plan Standings').first().json.run.run_id }}",
+            "workflow": "={{ $('Plan Standings').first().json.run.workflow }}",
+            "mode": "={{ $('Plan Standings').first().json.run.mode }}",
+            "started_at": "={{ $('Plan Standings').first().json.run.started_at }}",
+            "finished_at": "={{ $('Plan Standings').first().json.run.finished_at }}",
+            "planned_count": "={{ $('Plan Standings').first().json.run.planned_count }}",
+            "skipped_count": "={{ $('Plan Standings').first().json.run.skipped_count }}",
+            "cap_remaining": "={{ $('Plan Standings').first().json.run.cap_remaining }}",
+            "summary_json": "={{ $('Plan Standings').first().json.run.summary_json }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "7da804b8-304e-46fc-966d-25d3b13d4d69",
+      "name": "Explode Planned Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return ($('Plan Standings').first().json.items || []).map(j => ({ json: j }));"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "b0f5631e-a784-422d-b1c5-727c9e753ee3",
+      "name": "Upsert V2_publish_queue (DRAFT, dry_run)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "publish_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.publish_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      }
+    },
+    {
+      "id": "cb92b11a-5ed0-4ff6-900d-17e5bcc89c68",
+      "name": "Build State Transitions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const run = $('Plan Standings').first().json.run; const at = new Date().toISOString(); return $('Explode Planned Items').all().map(i => ({ json: { transition_key: i.json.publish_key + '|NEW>DRAFT|' + run.run_id, publish_key: i.json.publish_key, from_status: 'NEW', to_status: 'DRAFT', actor: run.workflow, reason: 'planned (shadow, dry_run)', run_id: run.run_id, at, details_json: JSON.stringify({ item_count: i.json.item_count, format: i.json.format }) } }));"
+      }
+    },
+    {
+      "id": "854f34f0-2a27-4a3b-b898-fb0485f9628e",
+      "name": "Insert v2_state_transitions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WQ9IX7oTdOOWJjjt",
+          "cachedResultName": "v2_state_transitions"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      }
+    },
+    {
+      "id": "b50a5204-c99f-4e44-a78a-fb5f915fd8cf",
+      "name": "Schedule (inactive until approved)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "3 10-13 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "40a93120-ce16-42ee-a8c1-81a1fd13e2b3",
+      "name": "Sticky Note V2-03",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        416,
+        0
+      ],
+      "parameters": {
+        "content": "## V2-03 Standings Planner (SHADOW)\nINACTIVE. Plans only (DRAFT, dry_run=true). One INSTAGRAM STORY per competition (one per group, :p<n>) at the first standings_slot (10:00 Riyadh) after the round (API league.round) is complete. All rules from V2_settings standings_*; missing setting = fail closed (nothing planned, logged in v2_runs). Ignores a group table synced more than standings_stale_group_hours before the newest group of the same competition+season (STALE_GROUP_TABLE). Waits for a fresh table, max standings_max_wait_hours. Round finished only with >= floor(teams/2) played fixtures and no unlabelled fixture in its span. Once per round; newest round only (older rounds -> SUPERSEDED_BY_NEWER_ROUND). Key standings:<cid>:<YYYY-MM-DD>:story[:p<n>]. Cap counted by Q1. No HTTP / no publish nodes.",
+        "color": 4,
+        "width": 1264,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Manual Dry Run": {
+      "main": [
+        [
+          {
+            "node": "Read V2 Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read V2 Settings": {
+      "main": [
+        [
+          {
+            "node": "Prepare Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Window": {
+      "main": [
+        [
+          {
+            "node": "Read Enabled Seasons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Enabled Seasons": {
+      "main": [
+        [
+          {
+            "node": "Read Fixtures Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Fixtures Window": {
+      "main": [
+        [
+          {
+            "node": "Read Standings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Standings": {
+      "main": [
+        [
+          {
+            "node": "Read Existing V2 Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing V2 Items": {
+      "main": [
+        [
+          {
+            "node": "Plan Standings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Standings": {
+      "main": [
+        [
+          {
+            "node": "Log Run (v2_runs)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Run (v2_runs)": {
+      "main": [
+        [
+          {
+            "node": "Explode Planned Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explode Planned Items": {
+      "main": [
+        [
+          {
+            "node": "Upsert V2_publish_queue (DRAFT, dry_run)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert V2_publish_queue (DRAFT, dry_run)": {
+      "main": [
+        [
+          {
+            "node": "Build State Transitions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build State Transitions": {
+      "main": [
+        [
+          {
+            "node": "Insert v2_state_transitions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule (inactive until approved)": {
+      "main": [
+        [
+          {
+            "node": "Read V2 Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "LR V2 (shadow)",
+  "published_same_as_draft": false
+}

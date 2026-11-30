@@ -1,0 +1,125 @@
+{
+  "id": "3sxk5RBWluV99BOj",
+  "name": "TMP — Mark manual Serie A preview as published",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "637e5f16-f976-4ff0-82cc-7beea1a75e1f",
+  "activeVersionId": null,
+  "createdAt": "2026-11-08T14:53:00.707Z",
+  "updatedAt": "2026-11-08T14:53:32.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "4ec57734-bd6e-413d-8fc4-d2d75e0546f0",
+      "name": "Run Update",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bf412fed-00af-4137-9993-c51c960a5fad",
+      "name": "Plan Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Serie A preview (8 Nov) was published manually by Ali in the Instagram app: post 18101036591394929.\nconst POST = '18101036591394929', LINK = 'https://www.instagram.com/p/Dfe_-SwCDv5/', AT = '2026-11-08T14:44:08+0000';\nconst CHILDREN = '18083830658343046,18090956936280453,18112953767265230,18003182583010087,18107001728293232';\nreturn ['1550193','1550190','1550192','1550191','1550189'].map((f, i) => ({ json: {\n  queue_id: 'QUEUE_FINAL_FINAL_DAILY_UPCOMING_EN_' + f + '_20261108',\n  post_id: POST, published_at: AT,\n  note: i === 0 ? JSON.stringify({ published_manually: true, live_publish: { platform_post_id: POST, permalink: LINK, published_at: AT, media_type: 'CAROUSEL_ALBUM', children: CHILDREN } }) : ''\n} }));"
+      }
+    },
+    {
+      "id": "29957eae-4b93-48db-bf06-29b0392f5c29",
+      "name": "Mark Published",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "uLmtugZdxiV2Dq1O",
+          "cachedResultName": "12_publishing_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "queue_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.queue_id }}"
+            },
+            {
+              "keyName": "queue_status",
+              "condition": "neq",
+              "keyValue": "PUBLISHED"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "queue_status": "PUBLISHED",
+            "claim_token": "",
+            "lock_expires_at": null,
+            "last_error": "PUBLISHED_MANUALLY_IN_INSTAGRAM_APP",
+            "provider_request_id": "={{ $json.post_id }}",
+            "published_at": "={{ $json.published_at }}",
+            "updated_at": "={{ new Date().toISOString() }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    }
+  ],
+  "connections": {
+    "Run Update": {
+      "main": [
+        [
+          {
+            "node": "Plan Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Rows": {
+      "main": [
+        [
+          {
+            "node": "Mark Published",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

@@ -1,0 +1,1333 @@
+{
+  "id": "tzIyIWp2Bp9cT8J8",
+  "name": "WF-01 — Competition Catalog Sync",
+  "description": "Phase 1 competition catalog; API WF-C03 follows complete pagination (max 10 pages, incomplete fails); explicit business-key upserts; logger/error handler; daily 03:00 Riyadh.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "6dcbb98a-f36c-40c2-b77d-2b38be50014f",
+  "activeVersionId": "e66479c3-e9f9-4870-80da-82f5b8e68a4a",
+  "createdAt": "2026-10-12T06:46:05.841Z",
+  "updatedAt": "2026-10-29T09:10:48.808Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 600,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "8d4f1d3f-caa7-4322-99b4-5b2fd3a2dcf7",
+      "name": "Run Scheduled Sync",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "10 0 1 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "419fd2a9-886e-438b-82b1-5af437f5a122",
+      "name": "Build Start Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        230,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:'START',message:\"Competition Catalog Sync started\",records_processed:0}}];"
+      }
+    },
+    {
+      "id": "809e017a-3740-4941-a129-bd45141915fa",
+      "name": "Write Start Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "18b033bc-e2c3-49d6-84f9-05194180c70a",
+      "name": "Build API Workload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        690,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{jobs:[{endpoint:'leagues',query:{}}],selected_count:0,eligible_count:1,batch_limit:1}}];"
+      }
+    },
+    {
+      "id": "03cf5b57-69a5-4782-a77c-8227bb046295",
+      "name": "Has API Jobs",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        920,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.jobs.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "27be95ca-83f9-4991-a29b-9b2bb85956b6",
+      "name": "Emit API Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1150,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.first().json.jobs.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "13a92f4e-be45-43e3-a86f-81cc5d527aa5",
+      "name": "Loop API Requests",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1380,
+        0
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "f5a28fd4-7e54-4282-a2f3-69ac978f530a",
+      "name": "Request API-Football through WF-C03",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1610,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "sjSreZSBW1fwje7d"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "7415607c-89d0-4b22-81bb-c60f4eee6f13",
+      "name": "Throttle API Requests",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        0
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 1,
+        "unit": "seconds"
+      },
+      "webhookId": "6cbb8fe8-7c33-43b1-9737-e4b518408ea2"
+    },
+    {
+      "id": "f76c8293-8bce-4da5-bf69-6349ffb0594d",
+      "name": "Normalize API Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2070,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const workload=$('Build API Workload').first().json;const requests=$input.all().map(i=>i.json).filter(r=>r.api_ok===true);if(workload.jobs.length&&requests.length!==workload.jobs.length)throw new Error('API batch did not complete all jobs');for(const r of requests){if(r.has_more_pages)throw new Error('Pagination required; refusing partial synchronization');if(!Array.isArray(r.api_response?.response))throw new Error('Invalid API response array');}const selected=[];const selectedKeys=new Set(selected.map(r=>String(r.competition_id)+'_'+Number(r.season_year)));const records=new Map(),teams=new Map();for(const request of requests)for(const r of request.api_response.response){if(!r.league?.id||!r.league.name)throw new Error('Invalid competition record');const row={competition_id:String(r.league.id),competition_name:String(r.league.name),competition_type:String(r.league.type??''),country_name:String(r.country?.name??''),country_code:String(r.country?.code??''),logo_url:String(r.league.logo??''),source:'API-Football',last_synced_at:new Date().toISOString(),raw_json:JSON.stringify(r)};records.set(row.competition_id,row);}return [{json:{records:[...records.values()],teams:[...teams.values()],request_count:requests.length,record_count:records.size,team_count:teams.size,selected_count:workload.selected_count,eligible_count:workload.eligible_count,batch_limit:workload.batch_limit}}];"
+      }
+    },
+    {
+      "id": "728b52ce-da32-4eb7-a469-cf456b09971e",
+      "name": "Has Records",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2300,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize API Batch').first().json.records.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "43d08154-6381-4769-a808-7473afa50a84",
+      "name": "Emit Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2530,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Normalize API Batch').first().json.records.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "910558a2-1163-4af6-b50c-9b13b812b4ba",
+      "name": "Upsert 01_competitions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2760,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "J1S03YhiAdVFfuVp"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "competition_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.competition_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "competition_id": "={{ $json.competition_id }}",
+            "competition_name": "={{ $json.competition_name }}",
+            "competition_type": "={{ $json.competition_type }}",
+            "country_code": "={{ $json.country_code }}",
+            "country_name": "={{ $json.country_name }}",
+            "last_synced_at": "={{ $json.last_synced_at }}",
+            "logo_url": "={{ $json.logo_url }}",
+            "raw_json": "={{ $json.raw_json }}",
+            "source": "={{ $json.source }}"
+          },
+          "schema": [
+            {
+              "id": "competition_id",
+              "displayName": "competition_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "competition_name",
+              "displayName": "competition_name",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "competition_type",
+              "displayName": "competition_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "country_code",
+              "displayName": "country_code",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "country_name",
+              "displayName": "country_name",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "last_synced_at",
+              "displayName": "last_synced_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "logo_url",
+              "displayName": "logo_url",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "raw_json",
+              "displayName": "raw_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c8ed3bd6-9d01-45a5-9ee7-aacf822a83ea",
+      "name": "Confirm Records Saved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2990,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const expected=$('Normalize API Batch').first().json.records.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;if(actual!==expected)throw new Error('Persistence count mismatch: '+actual+' / '+expected);return [{json:{saved_records:actual}}];"
+      }
+    },
+    {
+      "id": "5746dc64-676d-426c-9cef-29b7a934e768",
+      "name": "Build Completion Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const x=$('Normalize API Batch').first().json;return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:'SUCCESS',message:\"Competition Catalog Sync completed\",records_processed:x.record_count,details:{table:\"01_competitions\",request_count:x.request_count,team_count:x.team_count,selected_count:x.selected_count,eligible_count:x.eligible_count,batch_limit:x.batch_limit}}}];"
+      }
+    },
+    {
+      "id": "f0d42ba0-b330-467a-a656-028703908766",
+      "name": "Write Completion Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3450,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "d9ca0a44-8711-45bd-87b2-8b31e5107c28",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 320,
+        "content": "## WF-01 — Competition Catalog Sync\n**Purpose:** Competition catalog from API-Football via WF-C03 (full pagination, max 10 pages); business-key upserts.\n\n**Trigger:** cron 10 0 1 * * * (daily 01:00:10 Asia/Riyadh)\n\n**Calls:** WF-C01, WF-C03\n\n**Data tables:** 01_competitions (upsert)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Run Scheduled Sync": {
+      "main": [
+        [
+          {
+            "node": "Build Start Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Start Log": {
+      "main": [
+        [
+          {
+            "node": "Write Start Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Start Log": {
+      "main": [
+        [
+          {
+            "node": "Build API Workload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build API Workload": {
+      "main": [
+        [
+          {
+            "node": "Has API Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has API Jobs": {
+      "main": [
+        [
+          {
+            "node": "Emit API Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalize API Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit API Jobs": {
+      "main": [
+        [
+          {
+            "node": "Loop API Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop API Requests": {
+      "main": [
+        [
+          {
+            "node": "Normalize API Batch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Request API-Football through WF-C03",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request API-Football through WF-C03": {
+      "main": [
+        [
+          {
+            "node": "Throttle API Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Throttle API Requests": {
+      "main": [
+        [
+          {
+            "node": "Loop API Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize API Batch": {
+      "main": [
+        [
+          {
+            "node": "Has Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Records": {
+      "main": [
+        [
+          {
+            "node": "Emit Records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Records Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Records": {
+      "main": [
+        [
+          {
+            "node": "Upsert 01_competitions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert 01_competitions": {
+      "main": [
+        [
+          {
+            "node": "Confirm Records Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Records Saved": {
+      "main": [
+        [
+          {
+            "node": "Build Completion Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Completion Log": {
+      "main": [
+        [
+          {
+            "node": "Write Completion Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "383a2baa-ed2d-4873-9fa1-68b4f49f5a0b",
+      "name": "Start and Selection",
+      "nodeIds": [
+        "419fd2a9-886e-438b-82b1-5af437f5a122",
+        "809e017a-3740-4941-a129-bd45141915fa"
+      ]
+    },
+    {
+      "id": "a870a786-71a1-4b86-b5f9-e39f7af9bc8c",
+      "name": "Validated API Batch",
+      "nodeIds": [
+        "18b033bc-e2c3-49d6-84f9-05194180c70a",
+        "03cf5b57-69a5-4782-a77c-8227bb046295",
+        "27be95ca-83f9-4991-a29b-9b2bb85956b6",
+        "13a92f4e-be45-43e3-a86f-81cc5d527aa5",
+        "f5a28fd4-7e54-4282-a2f3-69ac978f530a",
+        "7415607c-89d0-4b22-81bb-c60f4eee6f13",
+        "f76c8293-8bce-4da5-bf69-6349ffb0594d"
+      ]
+    },
+    {
+      "id": "efe60a13-b33e-436f-a6db-4f9dc4afc37f",
+      "name": "Save Records",
+      "nodeIds": [
+        "728b52ce-da32-4eb7-a469-cf456b09971e",
+        "43d08154-6381-4769-a808-7473afa50a84",
+        "910558a2-1163-4af6-b50c-9b13b812b4ba",
+        "c8ed3bd6-9d01-45a5-9ee7-aacf822a83ea"
+      ]
+    },
+    {
+      "id": "409db97e-a20a-433c-99cc-5b0fffa75b2c",
+      "name": "Completion Logging",
+      "nodeIds": [
+        "5746dc64-676d-426c-9cef-29b7a934e768",
+        "f0d42ba0-b330-467a-a656-028703908766"
+      ]
+    }
+  ],
+  "folder": "01 Ingestion (API-Football sync)",
+  "published_same_as_draft": false,
+  "activeVersion": {
+    "versionId": "e66479c3-e9f9-4870-80da-82f5b8e68a4a",
+    "name": "Stagger cron and disable routine WF-C01 logs in WF-01",
+    "description": "Stagger cron schedule and disable routine START/END sub-workflow calls to WF-C01.",
+    "createdAt": "2026-10-28T06:19:25.684Z",
+    "nodes": [
+      {
+        "id": "8d4f1d3f-caa7-4322-99b4-5b2fd3a2dcf7",
+        "name": "Run Scheduled Sync",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.4,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "cronExpression",
+                "expression": "10 0 1 * * *"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "419fd2a9-886e-438b-82b1-5af437f5a122",
+        "name": "Build Start Log",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          230,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:'START',message:\"Competition Catalog Sync started\",records_processed:0}}];"
+        }
+      },
+      {
+        "id": "809e017a-3740-4941-a129-bd45141915fa",
+        "name": "Write Start Log",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          460,
+          0
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "iTt8AdpqZ0Whv1Bn"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "disabled": true
+      },
+      {
+        "id": "18b033bc-e2c3-49d6-84f9-05194180c70a",
+        "name": "Build API Workload",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          690,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return [{json:{jobs:[{endpoint:'leagues',query:{}}],selected_count:0,eligible_count:1,batch_limit:1}}];"
+        }
+      },
+      {
+        "id": "03cf5b57-69a5-4782-a77c-8227bb046295",
+        "name": "Has API Jobs",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          920,
+          0
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $json.jobs.length }}",
+                "rightValue": 0,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "27be95ca-83f9-4991-a29b-9b2bb85956b6",
+        "name": "Emit API Jobs",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1150,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return $input.first().json.jobs.map(json=>({json}));"
+        }
+      },
+      {
+        "id": "13a92f4e-be45-43e3-a86f-81cc5d527aa5",
+        "name": "Loop API Requests",
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [
+          1380,
+          0
+        ],
+        "parameters": {
+          "batchSize": 1,
+          "options": {}
+        }
+      },
+      {
+        "id": "f5a28fd4-7e54-4282-a2f3-69ac978f530a",
+        "name": "Request API-Football through WF-C03",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          1610,
+          0
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "sjSreZSBW1fwje7d"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        }
+      },
+      {
+        "id": "7415607c-89d0-4b22-81bb-c60f4eee6f13",
+        "name": "Throttle API Requests",
+        "type": "n8n-nodes-base.wait",
+        "typeVersion": 1.1,
+        "position": [
+          1840,
+          0
+        ],
+        "parameters": {
+          "resume": "timeInterval",
+          "amount": 1,
+          "unit": "seconds"
+        },
+        "webhookId": "6cbb8fe8-7c33-43b1-9737-e4b518408ea2"
+      },
+      {
+        "id": "f76c8293-8bce-4da5-bf69-6349ffb0594d",
+        "name": "Normalize API Batch",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2070,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const workload=$('Build API Workload').first().json;const requests=$input.all().map(i=>i.json).filter(r=>r.api_ok===true);if(workload.jobs.length&&requests.length!==workload.jobs.length)throw new Error('API batch did not complete all jobs');for(const r of requests){if(r.has_more_pages)throw new Error('Pagination required; refusing partial synchronization');if(!Array.isArray(r.api_response?.response))throw new Error('Invalid API response array');}const selected=[];const selectedKeys=new Set(selected.map(r=>String(r.competition_id)+'_'+Number(r.season_year)));const records=new Map(),teams=new Map();for(const request of requests)for(const r of request.api_response.response){if(!r.league?.id||!r.league.name)throw new Error('Invalid competition record');const row={competition_id:String(r.league.id),competition_name:String(r.league.name),competition_type:String(r.league.type??''),country_name:String(r.country?.name??''),country_code:String(r.country?.code??''),logo_url:String(r.league.logo??''),source:'API-Football',last_synced_at:new Date().toISOString(),raw_json:JSON.stringify(r)};records.set(row.competition_id,row);}return [{json:{records:[...records.values()],teams:[...teams.values()],request_count:requests.length,record_count:records.size,team_count:teams.size,selected_count:workload.selected_count,eligible_count:workload.eligible_count,batch_limit:workload.batch_limit}}];"
+        }
+      },
+      {
+        "id": "728b52ce-da32-4eb7-a469-cf456b09971e",
+        "name": "Has Records",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          2300,
+          0
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $('Normalize API Batch').first().json.records.length }}",
+                "rightValue": 0,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "43d08154-6381-4769-a808-7473afa50a84",
+        "name": "Emit Records",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2530,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return $('Normalize API Batch').first().json.records.map(json=>({json}));"
+        }
+      },
+      {
+        "id": "910558a2-1163-4af6-b50c-9b13b812b4ba",
+        "name": "Upsert 01_competitions",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          2760,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "upsert",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "J1S03YhiAdVFfuVp"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "competition_id",
+                "condition": "eq",
+                "keyValue": "={{ $json.competition_id }}"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "competition_id": "={{ $json.competition_id }}",
+              "competition_name": "={{ $json.competition_name }}",
+              "competition_type": "={{ $json.competition_type }}",
+              "country_code": "={{ $json.country_code }}",
+              "country_name": "={{ $json.country_name }}",
+              "last_synced_at": "={{ $json.last_synced_at }}",
+              "logo_url": "={{ $json.logo_url }}",
+              "raw_json": "={{ $json.raw_json }}",
+              "source": "={{ $json.source }}"
+            },
+            "schema": [
+              {
+                "id": "competition_id",
+                "displayName": "competition_id",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "competition_name",
+                "displayName": "competition_name",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "competition_type",
+                "displayName": "competition_type",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "country_code",
+                "displayName": "country_code",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "country_name",
+                "displayName": "country_name",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "last_synced_at",
+                "displayName": "last_synced_at",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "logo_url",
+                "displayName": "logo_url",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "raw_json",
+                "displayName": "raw_json",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "source",
+                "displayName": "source",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              }
+            ],
+            "matchingColumns": [],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "c8ed3bd6-9d01-45a5-9ee7-aacf822a83ea",
+        "name": "Confirm Records Saved",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2990,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const expected=$('Normalize API Batch').first().json.records.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;if(actual!==expected)throw new Error('Persistence count mismatch: '+actual+' / '+expected);return [{json:{saved_records:actual}}];"
+        }
+      },
+      {
+        "id": "5746dc64-676d-426c-9cef-29b7a934e768",
+        "name": "Build Completion Log",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3220,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const x=$('Normalize API Batch').first().json;return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:'SUCCESS',message:\"Competition Catalog Sync completed\",records_processed:x.record_count,details:{table:\"01_competitions\",request_count:x.request_count,team_count:x.team_count,selected_count:x.selected_count,eligible_count:x.eligible_count,batch_limit:x.batch_limit}}}];"
+        }
+      },
+      {
+        "id": "f0d42ba0-b330-467a-a656-028703908766",
+        "name": "Write Completion Log",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          3450,
+          0
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "iTt8AdpqZ0Whv1Bn"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "disabled": true
+      }
+    ],
+    "connections": {
+      "Run Scheduled Sync": {
+        "main": [
+          [
+            {
+              "node": "Build Start Log",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Start Log": {
+        "main": [
+          [
+            {
+              "node": "Write Start Log",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Write Start Log": {
+        "main": [
+          [
+            {
+              "node": "Build API Workload",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build API Workload": {
+        "main": [
+          [
+            {
+              "node": "Has API Jobs",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has API Jobs": {
+        "main": [
+          [
+            {
+              "node": "Emit API Jobs",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Normalize API Batch",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit API Jobs": {
+        "main": [
+          [
+            {
+              "node": "Loop API Requests",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Loop API Requests": {
+        "main": [
+          [
+            {
+              "node": "Normalize API Batch",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Request API-Football through WF-C03",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Request API-Football through WF-C03": {
+        "main": [
+          [
+            {
+              "node": "Throttle API Requests",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Throttle API Requests": {
+        "main": [
+          [
+            {
+              "node": "Loop API Requests",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Normalize API Batch": {
+        "main": [
+          [
+            {
+              "node": "Has Records",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Records": {
+        "main": [
+          [
+            {
+              "node": "Emit Records",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Confirm Records Saved",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit Records": {
+        "main": [
+          [
+            {
+              "node": "Upsert 01_competitions",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Upsert 01_competitions": {
+        "main": [
+          [
+            {
+              "node": "Confirm Records Saved",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Confirm Records Saved": {
+        "main": [
+          [
+            {
+              "node": "Build Completion Log",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Completion Log": {
+        "main": [
+          [
+            {
+              "node": "Write Completion Log",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [
+      {
+        "id": "383a2baa-ed2d-4873-9fa1-68b4f49f5a0b",
+        "name": "Start and Selection",
+        "nodeIds": [
+          "419fd2a9-886e-438b-82b1-5af437f5a122",
+          "809e017a-3740-4941-a129-bd45141915fa"
+        ]
+      },
+      {
+        "id": "a870a786-71a1-4b86-b5f9-e39f7af9bc8c",
+        "name": "Validated API Batch",
+        "nodeIds": [
+          "18b033bc-e2c3-49d6-84f9-05194180c70a",
+          "03cf5b57-69a5-4782-a77c-8227bb046295",
+          "27be95ca-83f9-4991-a29b-9b2bb85956b6",
+          "13a92f4e-be45-43e3-a86f-81cc5d527aa5",
+          "f5a28fd4-7e54-4282-a2f3-69ac978f530a",
+          "7415607c-89d0-4b22-81bb-c60f4eee6f13",
+          "f76c8293-8bce-4da5-bf69-6349ffb0594d"
+        ]
+      },
+      {
+        "id": "efe60a13-b33e-436f-a6db-4f9dc4afc37f",
+        "name": "Save Records",
+        "nodeIds": [
+          "728b52ce-da32-4eb7-a469-cf456b09971e",
+          "43d08154-6381-4769-a808-7473afa50a84",
+          "910558a2-1163-4af6-b50c-9b13b812b4ba",
+          "c8ed3bd6-9d01-45a5-9ee7-aacf822a83ea"
+        ]
+      },
+      {
+        "id": "409db97e-a20a-433c-99cc-5b0fffa75b2c",
+        "name": "Completion Logging",
+        "nodeIds": [
+          "5746dc64-676d-426c-9cef-29b7a934e768",
+          "f0d42ba0-b330-467a-a656-028703908766"
+        ]
+      }
+    ]
+  }
+}

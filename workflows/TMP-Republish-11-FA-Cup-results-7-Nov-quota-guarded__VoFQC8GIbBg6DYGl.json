@@ -1,0 +1,344 @@
+{
+  "id": "VoFQC8GIbBg6DYGl",
+  "name": "TMP — Republish 11 FA Cup results (7 Nov, quota-guarded)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "b6e4865e-d6fc-4058-bf25-2cb0aa401143",
+  "activeVersionId": null,
+  "createdAt": "2026-11-08T03:45:00.559Z",
+  "updatedAt": "2026-11-08T04:36:08.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "82744d86-71ed-486e-84bf-970dbe07af7b",
+      "name": "Run Manual Republish",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ceaf90ca-bd1c-4b70-8fae-66c8ecb10ae9",
+      "name": "Plan Retry Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Manual republish of FA Cup 7 Nov results whose media_publish was refused by Instagram's limit.\n// Containers checked FINISHED (not published) on 2026-11-08 03:30Z. Burton/Carlisle/Cheltenham already posted.\nconst ALL = [\n  ['1646800','18136588687784495'],['1646801','18136592353784495'],['1646805','18136592371784495'],\n  ['1646806','18136592395784495'],['1646807','18136592413784495'],['1646808','18136592437784495'],\n  ['1646809','18136592467784495'],['1646812','18136592560784495'],['1646815','18136592581784495'],\n  ['1646816','18136592677784495'],['1646818','18136592887784495']\n];\nreturn ALL.map(([f, c]) => ({ json: { fixture_id: Number(f), queue_id: 'QUEUE_FINAL_FINAL_MATCH_RESULTS_EN_' + f + '_FT', container_id: c } }));"
+      }
+    },
+    {
+      "id": "6018c524-2299-414e-a77f-0dd99deb3517",
+      "name": "Read IG Publishing Quota",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://graph.instagram.com/v26.0/17841423534836858/content_publishing_limit",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "quota_usage,config"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "8b8a048a-adf3-42b4-b811-cae980800296",
+      "name": "Pick Allowed By Quota",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Instagram refuses API posts at 50 in a rolling 24h on this account (seen 2026-11-07/08) even though it reports 100.\n// Keep 5 slots free for the live WF-26 publisher.\nconst EFFECTIVE_LIMIT = 50, HEADROOM = 5;\nconst q = $input.first().json;\nconst usage = Number(q && q.data && q.data[0] && q.data[0].quota_usage);\nif (!Number.isFinite(usage)) throw new Error('Could not read Instagram quota: ' + JSON.stringify(q));\nconst allowed = Math.max(0, EFFECTIVE_LIMIT - HEADROOM - usage);\nconst plan = $('Plan Retry Rows').all().map(i => i.json);\nconst pick = plan.slice(0, allowed);\nif (!pick.length) return [{ json: { _nothing_allowed: true, usage, allowed } }];\nreturn pick.map(p => ({ json: { ...p, usage, allowed } }));"
+      }
+    },
+    {
+      "id": "5203d1b4-65e5-4460-b169-6c97816e9b4f",
+      "name": "Set Row To RETRY",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "uLmtugZdxiV2Dq1O",
+          "cachedResultName": "12_publishing_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "queue_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.queue_id }}"
+            },
+            {
+              "keyName": "provider_container_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.container_id }}"
+            },
+            {
+              "keyName": "queue_status",
+              "condition": "neq",
+              "keyValue": "PUBLISHED"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "queue_status": "RETRY",
+            "claim_token": "",
+            "last_error": "MANUAL_RETRY_2026-11-08 (container checked FINISHED, not published)",
+            "updated_at": "={{ new Date().toISOString() }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6f389e5a-56d0-4abc-bfc5-66f5fa643405",
+      "name": "Build Publish Calls",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const plan = $('Pick Allowed By Quota').all().map(i => i.json).filter(p => p.queue_id);\nreturn plan.map((p, i) => ({ json: {\n  action: 'LIVE',\n  queue_id: p.queue_id,\n  slot_type: 'RESULTS_LAST_HOUR',\n  carousel_group: 'CAROUSEL_RESULTS_45_' + p.fixture_id + '_EN',\n  delay_before_ms: i === 0 ? 0 : 60000,\n  fixture_id: p.fixture_id\n} }));"
+      }
+    },
+    {
+      "id": "e46c3717-252b-444f-9ce6-837b8328bba9",
+      "name": "Publish via WF-23",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "each",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "JCxXytZxndbcb8zB"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0f2c9837-0971-457e-9049-7c85d55778bf",
+      "name": "Build Publication Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const stamp = new Date().toISOString();\nconst out = [];\nfor (const it of $input.all()) {\n  const r = it.json || {};\n  const pr = r.publication_record;\n  if (r.published !== true || !pr || !pr.platform_post_id) continue;\n  const f = Number(String(pr.queue_id).match(/_(\\d+)_FT$/)[1]);\n  out.push({ json: {\n    publication_id: pr.publication_id,\n    queue_id: pr.queue_id,\n    content_id: pr.content_id,\n    media_id: '',\n    platform: 'INSTAGRAM',\n    account_id: 'INSTAGRAM_leaguesroundup',\n    platform_post_id: String(pr.platform_post_id),\n    platform_post_url: String(pr.platform_post_url || ''),\n    publication_status: 'PUBLISHED',\n    published_at: stamp,\n    verified_at: stamp,\n    error_message: '',\n    created_at: stamp,\n    raw_json: JSON.stringify({ slot_type: 'RESULTS_LAST_HOUR', carousel_group: 'CAROUSEL_RESULTS_45_' + f + '_EN', split_of: null, competition_id: 45, competition_name: 'FA Cup', format: 'SINGLE_IMAGE', slides: 1, fixture_ids: [f], execution_id: $execution.id, manual_republish: true }),\n    draft_key: pr.draft_key,\n    idempotency_key: 'PUBLISH_' + pr.queue_id + '_INSTAGRAM_leaguesroundup',\n    provider_request_id: String(pr.platform_post_id)\n  } });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "7464ae16-7f20-4331-a7ba-915778c3d307",
+      "name": "Record Publications (13)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "O3O8yARWuWesw7PN",
+          "cachedResultName": "13_publications"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "publication_id": "={{ $json.publication_id }}",
+            "queue_id": "={{ $json.queue_id }}",
+            "content_id": "={{ $json.content_id }}",
+            "media_id": "={{ $json.media_id }}",
+            "platform": "={{ $json.platform }}",
+            "account_id": "={{ $json.account_id }}",
+            "platform_post_id": "={{ $json.platform_post_id }}",
+            "platform_post_url": "={{ $json.platform_post_url }}",
+            "publication_status": "={{ $json.publication_status }}",
+            "published_at": "={{ $json.published_at }}",
+            "verified_at": "={{ $json.verified_at }}",
+            "error_message": "={{ $json.error_message }}",
+            "created_at": "={{ $json.created_at }}",
+            "raw_json": "={{ $json.raw_json }}",
+            "draft_key": "={{ $json.draft_key }}",
+            "idempotency_key": "={{ $json.idempotency_key }}",
+            "provider_request_id": "={{ $json.provider_request_id }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Run Manual Republish": {
+      "main": [
+        [
+          {
+            "node": "Plan Retry Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Retry Rows": {
+      "main": [
+        [
+          {
+            "node": "Read IG Publishing Quota",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read IG Publishing Quota": {
+      "main": [
+        [
+          {
+            "node": "Pick Allowed By Quota",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Allowed By Quota": {
+      "main": [
+        [
+          {
+            "node": "Set Row To RETRY",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Row To RETRY": {
+      "main": [
+        [
+          {
+            "node": "Build Publish Calls",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Publish Calls": {
+      "main": [
+        [
+          {
+            "node": "Publish via WF-23",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish via WF-23": {
+      "main": [
+        [
+          {
+            "node": "Build Publication Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Publication Records": {
+      "main": [
+        [
+          {
+            "node": "Record Publications (13)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

@@ -1,0 +1,252 @@
+{
+  "id": "jUCbTCpy8Q127huo",
+  "name": "LR V2 — Backup export of large tables (read-only, inactive)",
+  "description": "Read-only one-off export of large V1 tables for the 2026-11-10 backup. Writes nothing. Inactive.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "67dffa08-eb80-4f7c-8274-f50fa841fc20",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T12:37:59.681Z",
+  "updatedAt": "2026-11-10T12:37:59.681Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "9663b81d-6ef4-4f7e-b75b-69de63731e85",
+      "name": "Manual Export",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "33255903-6c2f-4ae3-acd5-0ed180c09f3c",
+      "name": "Export 05_match_events",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "AJiefeycRN7rKKNX"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "126261b6-f6f6-4938-873a-325a2dfdf693",
+      "name": "Export 06_match_statistics",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DBeYlGzIjt2zVB1d"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "e40e5e81-3763-4160-8daa-069045b38f57",
+      "name": "Export 07_lineups",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "leIaTsvGiT2L3nxK"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af93a250-427a-4ca7-8959-ed54b5f59e80",
+      "name": "Export 17_match_changes",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "fwKnszlOq7Z8VHlJ"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "97301e4e-1d66-425c-bafa-e1ce1a8593ab",
+      "name": "Export 18",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "3Y5TDhzXen7VC7fM"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "4078a5be-eff6-4592-8613-39ac86148dbe",
+      "name": "Export 19",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "2lYRaLSXfIzZzAfE"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b5a3d7b7-efed-4a29-a621-47bc10a7ee85",
+      "name": "Sticky Note 3f1ce2ba",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        -96
+      ],
+      "parameters": {
+        "content": "## Read-only backup export (2026-11-10)\nReads V1 tables only; writes nothing. Used once to back up large tables before V2 work. Inactive.",
+        "color": 5,
+        "width": 160,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Manual Export": {
+      "main": [
+        [
+          {
+            "node": "Export 05_match_events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export 05_match_events": {
+      "main": [
+        [
+          {
+            "node": "Export 06_match_statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export 06_match_statistics": {
+      "main": [
+        [
+          {
+            "node": "Export 07_lineups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export 07_lineups": {
+      "main": [
+        [
+          {
+            "node": "Export 17_match_changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export 17_match_changes": {
+      "main": [
+        [
+          {
+            "node": "Export 18",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export 18": {
+      "main": [
+        [
+          {
+            "node": "Export 19",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "LR V2 (shadow)",
+  "published_same_as_draft": false
+}

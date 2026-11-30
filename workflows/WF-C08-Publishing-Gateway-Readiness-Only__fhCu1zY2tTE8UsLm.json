@@ -1,0 +1,94 @@
+{
+  "id": "fhCu1zY2tTE8UsLm",
+  "name": "WF-C08 — Publishing Gateway — Readiness Only",
+  "description": "Draft only. Validates prerequisites but always blocks publishing until live adapters and atomic idempotency exist.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "3d595257-8148-4cb1-b658-daa013b014cc",
+  "activeVersionId": null,
+  "createdAt": "2026-10-23T11:56:51.336Z",
+  "updatedAt": "2026-11-10T13:08:19.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 60,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "e6020893-19a4-4c18-a2ef-e1050b4507ac",
+      "name": "Receive Publishing Readiness Requests",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "4d183647-bd2b-4130-b0d4-dc3b77015d06",
+      "name": "Check Readiness and Block Live Publishing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.all().map((item,i)=>{const d=item.json;const problems=[];if(!d.draft_key)problems.push('Missing draft_key');if(d.approval_status!=='APPROVED')problems.push('Draft is not approved');if(d.generation_status!=='COMPLETED')problems.push('Generation not completed');if(!['INSTAGRAM','TIKTOK'].includes(d.platform))problems.push('Unsupported platform');if(!d.caption)problems.push('Missing caption');if(!/^https:\\/\\/[^\\s]+$/.test(d.media_url||''))problems.push('Missing HTTPS media URL');if(d.media_rights_confirmed!==true)problems.push('Media rights not confirmed');problems.push('Live platform adapter and atomic idempotency store are not configured');return {json:{...d,publishing_result:{status:'BLOCKED',published:false,issues:problems}},pairedItem:{item:i}};});"
+      }
+    },
+    {
+      "id": "e7ff2337-b0c6-4501-b247-39076c8fa09b",
+      "name": "Service Contract and Limits",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        64,
+        128
+      ],
+      "parameters": {
+        "content": "## WF-C08 — Publishing Gateway — Readiness Only\nIncomplete integration; keep unpublished.\nNo publishing calls; published=false."
+      }
+    }
+  ],
+  "connections": {
+    "Receive Publishing Readiness Requests": {
+      "main": [
+        [
+          {
+            "node": "Check Readiness and Block Live Publishing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "e80b8e08-c2cb-4db6-bffe-78f90f7a0740",
+      "name": "Common Service",
+      "nodeIds": [
+        "4d183647-bd2b-4130-b0d4-dc3b77015d06"
+      ],
+      "description": "Publishing Gateway — Readiness Only"
+    }
+  ],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

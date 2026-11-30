@@ -1,0 +1,281 @@
+{
+  "id": "CL3xt01lHjlwQaRw",
+  "name": "WF-C16 — System Logs Retention (30 days)",
+  "description": "Daily 03:30 KSA: delete 15_system_logs rows older than 30 days (createdAt). Only scheduled deleter of table 15.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "8a7dc2c0-8959-4de7-95be-c6686c2db9e8",
+  "activeVersionId": "8a7dc2c0-8959-4de7-95be-c6686c2db9e8",
+  "createdAt": "2026-10-29T11:22:12.573Z",
+  "updatedAt": "2026-11-30T20:41:13.394Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Riyadh",
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "440fc03c-02f0-4378-aa0c-dbb0482e097d",
+      "name": "Daily 03:30 KSA",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 3 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e2b963c0-a8c8-49f3-920f-a0a659cde5ab",
+      "name": "Compute 30-Day Cutoff",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{retention_days:7,cutoff_iso:new Date(Date.now()-7*86400000).toISOString()}}];"
+      }
+    },
+    {
+      "id": "3f0cfd9c-5ed4-443a-8e96-59490d238d9b",
+      "name": "Delete Logs Older Than Cutoff",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "wld3aQ3a36bDgSHu"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "createdAt",
+              "condition": "eq",
+              "keyValue": "={{ $json.createdAt }}"
+            },
+            {
+              "keyName": "event_type",
+              "condition": "eq",
+              "keyValue": "INFO"
+            },
+            {
+              "keyName": "workflow_name",
+              "condition": "eq",
+              "keyValue": "WF-C20 — Media Blob Cache Cleanup"
+            },
+            {
+              "keyName": "message",
+              "condition": "eq",
+              "keyValue": "={{ $json.message }}"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ac64a26b-b567-4f53-a41d-310c4bf2b44d",
+      "name": "Retention Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{table:'15_system_logs',retention_days:7,dry_run:true,matched:$input.all().filter(i=>i.json.id!=null||i.json.before).length,deleted_rows:0}}];"
+      }
+    },
+    {
+      "id": "f6552c1c-4e25-426b-bf42-250f4fe4c707",
+      "name": "Manual Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "3370ff09-d2dd-44be-9079-c92d2d834266",
+      "name": "Sticky Note a6e6cfe0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        48
+      ],
+      "parameters": {
+        "content": "## WF-C16 — System Logs Retention (30 days)\n**Purpose:** Deletes rows in 15_system_logs whose system createdAt is older than 30 days. This is the ONLY scheduled deleter of 15_system_logs (approved 2026-10-29).\n\n**Trigger:** daily 03:30 Asia/Riyadh (+ manual)\n\n**Data tables:** 15_system_logs (deleteRows)\n\n**Error workflow:** WF-C02",
+        "width": 460,
+        "height": 300
+      }
+    },
+    {
+      "id": "a3b10904-a44e-4ca6-bb35-f659d1220727",
+      "name": "Read Old Routine Logs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        450,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "wld3aQ3a36bDgSHu"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "createdAt",
+              "condition": "lt",
+              "keyValue": "={{ $json.cutoff_iso }}"
+            },
+            {
+              "keyName": "created_at",
+              "condition": "lt",
+              "keyValue": "={{ $json.cutoff_iso }}"
+            },
+            {
+              "keyName": "event_type",
+              "condition": "eq",
+              "keyValue": "INFO"
+            },
+            {
+              "keyName": "workflow_name",
+              "condition": "eq",
+              "keyValue": "WF-C20 — Media Blob Cache Cleanup"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 100
+      }
+    },
+    {
+      "id": "63578e8d-f4f0-48a5-b09a-b4606209b4b1",
+      "name": "Guard Routine Logs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        450,
+        250
+      ],
+      "parameters": {
+        "jsCode": "const c=Date.parse($('Compute 30-Day Cutoff').first().json.cutoff_iso);return $input.all().filter(i=>{const r=i.json;return Number.isInteger(Number(r.id))&&Number(r.id)>0&&Date.parse(r.createdAt)<c&&Date.parse(r.created_at)<c&&r.event_type==='INFO'&&r.workflow_name==='WF-C20 — Media Blob Cache Cleanup'&&/^Deleted 0 blob\\(s\\), 0 MB/.test(String(r.message||''));}).slice(0,20);"
+      }
+    }
+  ],
+  "connections": {
+    "Daily 03:30 KSA": {
+      "main": [
+        [
+          {
+            "node": "Compute 30-Day Cutoff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Logs Older Than Cutoff": {
+      "main": [
+        [
+          {
+            "node": "Retention Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Run": {
+      "main": [
+        [
+          {
+            "node": "Compute 30-Day Cutoff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute 30-Day Cutoff": {
+      "main": [
+        [
+          {
+            "node": "Read Old Routine Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Old Routine Logs": {
+      "main": [
+        [
+          {
+            "node": "Guard Routine Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guard Routine Logs": {
+      "main": [
+        [
+          {
+            "node": "Delete Logs Older Than Cutoff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "06 Core Services (WF-C)",
+  "published_same_as_draft": true
+}

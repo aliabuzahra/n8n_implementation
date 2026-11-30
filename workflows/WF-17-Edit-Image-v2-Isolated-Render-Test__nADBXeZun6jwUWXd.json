@@ -1,0 +1,109 @@
+{
+  "id": "nADBXeZun6jwUWXd",
+  "name": "WF-17 Edit Image v2 — Isolated Render Test",
+  "description": "Inactive isolated render test: no subworkflows, data tables, publishing, HTTP calls or production dependencies.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "5f83ed85-1d35-46c6-a8f2-0ee2d3c06aad",
+  "activeVersionId": null,
+  "createdAt": "2026-11-13T16:25:18.861Z",
+  "updatedAt": "2026-11-13T16:25:18.861Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "c450321c-dcff-4c2d-85c6-61332e235b86",
+      "name": "Manual Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "cb675366-2aa3-448e-a9b0-c8f7861495a2",
+      "name": "Edit Image v2 Isolated Render",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "operation": "multiStep",
+        "dataPropertyName": "data",
+        "operations": {
+          "operations": [
+            {
+              "operation": "create",
+              "width": 1080,
+              "height": 1350,
+              "backgroundColor": "#101c2c"
+            },
+            {
+              "operation": "draw",
+              "primitive": "rectangle",
+              "color": "#27d7a4",
+              "startPositionX": 72,
+              "startPositionY": 70,
+              "endPositionX": 1008,
+              "endPositionY": 80
+            },
+            {
+              "operation": "text",
+              "text": "LEAGUES ROUNDUP",
+              "fontSize": 36,
+              "fontColor": "#27d7a4",
+              "positionX": 0,
+              "positionY": 150,
+              "horizontalAlignment": "center",
+              "verticalAlignment": "middle",
+              "font": "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf"
+            },
+            {
+              "operation": "text",
+              "text": "EDIT IMAGE V2 TEST",
+              "fontSize": 56,
+              "fontColor": "#ffffff",
+              "positionX": 0,
+              "positionY": 500,
+              "horizontalAlignment": "center",
+              "verticalAlignment": "middle",
+              "font": "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf"
+            }
+          ]
+        },
+        "options": {
+          "format": "jpeg",
+          "quality": 80,
+          "fileName": "wf17-v2-isolated-test.jpg"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Test": {
+      "main": [
+        [
+          {
+            "node": "Edit Image v2 Isolated Render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

@@ -1,0 +1,123 @@
+{
+  "id": "voVzSxxLAZIGylQk",
+  "name": "LR V2 — Queue supersede old keys (manual, inactive)",
+  "description": "Manual, inactive one-shot. Marks V2_publish_queue ids 1-6 SUPERSEDED (CAS on id+publish_key+status=DRAFT). No deletes, no HTTP, do not activate.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "860fd3ea-f462-4655-9e45-26fd0b35ae62",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T13:12:09.323Z",
+  "updatedAt": "2026-11-10T13:12:09.323Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "22a77e48-a597-4c03-b799-6636b7e510f7",
+      "name": "Manual Apply",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c2c43564-ad48-490e-8cce-51c5c46fdaa5",
+      "name": "Supersede Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const updatedAt = new Date().toISOString();\nconst reason = \"superseded – key format change approved by وليد 2026-11-10\";\nconst keys = [\n  [1, \"UPCOMING:INSTAGRAM:FEED:143:2026-11-10:p1of1\"],\n  [2, \"RESULTS:INSTAGRAM:FEED:10:2026-11-10:fx1649005\"],\n  [3, \"UPCOMING:INSTAGRAM:STORY:143:2026-11-10\"],\n  [4, \"UPCOMING:INSTAGRAM:FEED:10:2026-11-10:p1of1\"],\n  [5, \"UPCOMING:INSTAGRAM:STORY:10:2026-11-10\"],\n  [6, \"POSTPONED:INSTAGRAM:FEED:ALL:2026-11-10\"]\n];\nreturn keys.map(([id, publish_key]) => ({ json: { id, publish_key, status: \"SUPERSEDED\", status_reason: reason, updated_at: updatedAt } }));\n"
+      }
+    },
+    {
+      "id": "6705e19e-9850-4da6-a9d8-2f2bccde7026",
+      "name": "Update Queue Rows (CAS DRAFT)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "DRAFT"
+            },
+            {
+              "keyName": "publish_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.publish_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.status }}",
+            "status_reason": "={{ $json.status_reason }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": []
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Apply": {
+      "main": [
+        [
+          {
+            "node": "Supersede Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supersede Rows": {
+      "main": [
+        [
+          {
+            "node": "Update Queue Rows (CAS DRAFT)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "LR V2 (shadow)",
+  "published_same_as_draft": false
+}

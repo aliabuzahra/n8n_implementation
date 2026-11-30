@@ -1,0 +1,104 @@
+{
+  "id": "sT06hALFVwEx3ixE",
+  "name": "TEMP — Enable Friendlies 10_2026 (one-shot, keep)",
+  "description": "One-shot manual update: set 02_competition_seasons season_key 10_2026 is_enabled=true after WF-03 windowed team upsert was published. Do not schedule or delete. Leave inactive after use.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "52e1cbf6-8d68-469a-88ee-7c1733524a14",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T11:18:23.757Z",
+  "updatedAt": "2026-11-10T11:18:23.757Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "f106b20f-bfba-4daa-b792-caefe38313f0",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a619c929-c777-403e-8c31-fc6add52209d",
+      "name": "Enable Friendlies 10_2026",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "HGcZY5GdMzcu7cDS"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "season_key",
+              "condition": "eq",
+              "keyValue": "10_2026"
+            },
+            {
+              "keyName": "competition_id",
+              "condition": "eq",
+              "keyValue": "10"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "is_enabled": true
+          },
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false,
+          "schema": [
+            {
+              "id": "is_enabled",
+              "displayName": "is_enabled",
+              "type": "boolean",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Enable Friendlies 10_2026",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

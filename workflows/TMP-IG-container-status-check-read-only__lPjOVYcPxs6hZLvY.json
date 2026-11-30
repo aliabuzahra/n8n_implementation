@@ -1,0 +1,114 @@
+{
+  "id": "lPjOVYcPxs6hZLvY",
+  "name": "TMP — IG container status check (read-only)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "ad65159e-c9ee-494b-8adf-5aed10396221",
+  "activeVersionId": null,
+  "createdAt": "2026-11-08T03:20:07.235Z",
+  "updatedAt": "2026-11-08T07:43:13.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "c2a13231-61e0-4fee-8eee-67b9fef0d5e5",
+      "name": "Run Check",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "909286e4-e970-4421-b8a0-d47025f38925",
+      "name": "List Containers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const C = {\n  '1646796':'18136588621784495','1646797':'18136588639784495','1646798':'18136588666784495',\n  '1646800':'18136588687784495','1646801':'18136592353784495','1646805':'18136592371784495',\n  '1646806':'18136592395784495','1646807':'18136592413784495','1646808':'18136592437784495',\n  '1646809':'18136592467784495','1646812':'18136592560784495','1646815':'18136592581784495',\n  '1646816':'18136592677784495','1646818':'18136592887784495'\n};\nconst out = Object.entries(C).map(([f, c]) => ({ json: { fixture_id: f, url: 'https://graph.instagram.com/v26.0/' + c, fields: 'id,status_code,status' } }));\nout.push({ json: { fixture_id: 'QUOTA', url: 'https://graph.instagram.com/v26.0/17841423534836858/content_publishing_limit', fields: 'quota_usage,config' } });\nreturn out;"
+      }
+    },
+    {
+      "id": "31635568-0a77-4ea3-9afe-29337ca59a20",
+      "name": "Get Container Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "={{ $json.fields }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Run Check": {
+      "main": [
+        [
+          {
+            "node": "List Containers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Containers": {
+      "main": [
+        [
+          {
+            "node": "Get Container Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

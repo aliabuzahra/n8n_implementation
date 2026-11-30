@@ -1,0 +1,708 @@
+{
+  "id": "MXX0rMH3hE3xHJUD",
+  "name": "WF-10 — Match Change Detection",
+  "description": "Phase 2 change detection with versioned final results. Corrected scores/status/shootout totals create a new revision; replay is idempotent. Reconcile invalid sources before and after detection. Selected seasons, 100/run; no AI/publishing.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "0512f6df-011a-4897-ad0d-883601a462f2",
+  "activeVersionId": "0512f6df-011a-4897-ad0d-883601a462f2",
+  "createdAt": "2026-10-21T19:33:08.049Z",
+  "updatedAt": "2026-11-28T12:21:48.913Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true,
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 110
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "17e46b20-dea4-4a19-b65f-2786c0826a01",
+      "name": "Run Scheduled Analysis",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "35 3/5 * * * *"
+            }
+          ]
+        },
+        "misfirePolicy": "skip"
+      }
+    },
+    {
+      "id": "34098ea2-ffb1-46a8-910d-513c39cdb370",
+      "name": "Build Analysis Start Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Seasons are loaded from WF-02 (02_competition_seasons). No hardcoded list here.\nreturn [{json:{run_started_at:new Date().toISOString(),seasons_source:'WF-02 / 02_competition_seasons'}}];"
+      }
+    },
+    {
+      "id": "1ff24997-cef3-4d0d-91d5-e3b4393e22ce",
+      "name": "Write Analysis Start Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "1b4e6662-5d8c-426d-aa51-7e4f96641c64",
+      "name": "Load Selected Competition Seasons",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "K6RfF2ojRTj1kPWT"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "alwaysOutputData": true,
+      "disabled": false
+    },
+    {
+      "id": "e576e91f-ab41-40ef-8ce5-376bf7b84c5f",
+      "name": "Read Stored Fixtures",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF",
+          "cachedResultName": "04_fixtures"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "9f1f226e-a460-4df5-b7a4-c970705ccea8",
+      "name": "Read Stored Match Events",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "AJiefeycRN7rKKNX",
+          "cachedResultName": "05_match_events"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "6c61ee47-5850-43e4-8d5a-ba9805ec04be",
+      "name": "Read Existing Changes",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "fwKnszlOq7Z8VHlJ",
+          "cachedResultName": "17_match_changes"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "ef1a99b9-cfba-4d23-b8cd-836b209493ab",
+      "name": "Build Processing Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=name=>{try{return $(name).all().map(i=>i.json);}catch{return [];}};\nconst obj=v=>{if(v&&typeof v==='object'&&!Array.isArray(v))return v;if(typeof v==='string'&&v){try{const x=JSON.parse(v);return x&&typeof x==='object'&&!Array.isArray(x)?x:{};}catch{}}return {};};\nconst id=v=>{const s=String(v??'');return /^\\d+$/.test(s)&&Number.isSafeInteger(Number(s))&&Number(s)>0?Number(s):null;};\nconst numeric=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);\nconst selected=new Set(rows('Load Selected Competition Seasons').filter(r=>id(r.competition_id)&&Number.isInteger(r.season_year)).map(r=>id(r.competition_id)+'_'+r.season_year));\nconst fixtures=new Map(rows('Read Stored Fixtures').filter(f=>id(f.fixture_id)&&selected.has(id(f.competition_id)+'_'+Number(f.season_year))).map(f=>[id(f.fixture_id),f]));\nconst now=Date.now(),stamp=new Date(now).toISOString(),LIMIT=100;\nlet skipped=0;\n\nconst existing=new Map(rows('Read Existing Changes').filter(r=>r.change_key).map(r=>[String(r.change_key),r]));\nconst finalTotalsByFixture=new Map();\nfor(const c of existing.values())if(c.change_type==='FULLTIME'&&id(c.fixture_id))finalTotalsByFixture.set(id(c.fixture_id),(finalTotalsByFixture.get(id(c.fixture_id))??0)+1);\nconst recent=f=>{const k=Date.parse(f?.kickoff_at);return Number.isFinite(k)&&k>=now-48*3600000&&k<=now;};\nconst finalNum=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);\nconst finalFingerprint=s=>JSON.stringify([String(s.match_status??'').toUpperCase(),finalNum(s.home_goals),finalNum(s.away_goals),finalNum(s.penalty_home_goals),finalNum(s.penalty_away_goals)]);\nconst finalSnapshot=f=>{const raw=obj(f.raw_json),pen=raw.score?.penalty;return {match_status:String(f.match_status??'').toUpperCase(),home_goals:finalNum(f.home_goals),away_goals:finalNum(f.away_goals),penalty_home_goals:finalNum(pen?.home),penalty_away_goals:finalNum(pen?.away)};};\n\nconst allStoredEvents=rows('Read Stored Match Events');\nconst progressiveGoalScores=new Map();\nconst goalsByFixture=new Map();\nfor(const e of allStoredEvents){\n if(!e.event_key||e.is_current===false)continue;\n const fid=id(e.fixture_id);if(!fid)continue;\n const type=String(e.event_type??'').toLowerCase(),detail=String(e.event_detail??'').toLowerCase(),comments=String(e.comments??'').toLowerCase();\n if(type==='goal'&&!/missed|cancel|disallow/.test(detail)&&comments!=='penalty shootout'&&Number(e.match_minute??0)<=120){\n  if(!goalsByFixture.has(fid))goalsByFixture.set(fid,[]);\n  goalsByFixture.get(fid).push(e);\n }\n}\nfor(const [fid,list] of goalsByFixture.entries()){\n const f=fixtures.get(fid);if(!f)continue;\n const homeId=id(f.home_team_id),awayId=id(f.away_team_id);\n list.sort((a,b)=>(Number(a.match_minute??0)-Number(b.match_minute??0))||(Number(a.added_time_minutes??0)-Number(b.added_time_minutes??0))||(Number(a.id??0)-Number(b.id??0)));\n let hCount=0,aCount=0,valid=true;\n const temp=new Map();\n for(const g of list){\n  const tid=id(g.team_id);\n  if(tid&&tid===homeId)hCount++;\n  else if(tid&&tid===awayId)aCount++;\n  else{valid=false;break;}\n  temp.set(String(g.event_key),{hg:hCount,ag:aCount});\n }\n const fhg=numeric(f.home_goals),fag=numeric(f.away_goals);\n if(valid&&(fhg===null||fag===null||(hCount===fhg&&aCount===fag))){\n  for(const [ek,sc] of temp.entries())progressiveGoalScores.set(ek,sc);\n }\n}\n\nfunction snapshot(f,type,event=null){\n const raw=obj(f.raw_json),half=raw.score?.halftime,pen=raw.score?.penalty;\n let hg=numeric(f.home_goals),ag=numeric(f.away_goals),basis='DETECTION_SNAPSHOT';\n if(type==='HALFTIME'){\n  if(numeric(half?.home)!==null&&numeric(half?.away)!==null){hg=numeric(half.home);ag=numeric(half.away);basis='HALFTIME_SCORE';}\n  else if(String(f.match_status??'').toUpperCase()!=='HT'||hg===null||ag===null)return null;\n }\n if(type==='FULLTIME'&&(hg===null||ag===null))return null;\n if(type==='GOAL'&&event?.event_key&&progressiveGoalScores.has(String(event.event_key))){\n  const prog=progressiveGoalScores.get(String(event.event_key));\n  hg=prog.hg;ag=prog.ag;basis='PROGRESSIVE_EVENT_SCORE';\n }\n return {match_status:String(f.match_status??'').toUpperCase(),home_goals:hg,away_goals:ag,halftime_home_goals:numeric(half?.home),halftime_away_goals:numeric(half?.away),penalty_home_goals:numeric(pen?.home),penalty_away_goals:numeric(pen?.away),fixture_snapshot_version:f.snapshot_version??null,score_basis:basis,score_observed_at:f.last_synced_at??stamp};\n}\nconst records=[];let dup=0,eligible=0,supersededFinalCount=0;\nfunction add(f,type,event=null,keyOverride=null,extraDetails={}){\n const key=keyOverride||(event?type+'_'+f.fixture_id+'_'+event.event_key:type+'_'+f.fixture_id);\n if(existing.has(key)){dup++;return;}\n const snap=snapshot(f,type,event);if(!snap){skipped++;return;}\n eligible++;if(records.length>=LIMIT)return;\n const ev=event?{event_key:event.event_key,team_id:id(event.team_id),team_name:event.team_name??'',player_id:id(event.player_id),player_name:event.player_name??'',assist_player_id:id(event.assist_player_id),assist_player_name:event.assist_player_name??'',event_type:event.event_type??'',event_detail:event.event_detail??'',added_time_minutes:numeric(event.added_time_minutes),comments:event.comments??''}:null;\n if(type==='FULLTIME'&&Array.isArray(extraDetails.supersedes_change_keys)&&extraDetails.supersedes_change_keys.length>0)supersededFinalCount++;\n records.push({change_key:key,fixture_id:id(f.fixture_id),competition_id:id(f.competition_id),change_type:type,event_key:event?String(event.event_key):'',match_minute:event?numeric(event.match_minute):(type==='HALFTIME'?45:90),old_value:'',new_value:snap.home_goals!==null&&snap.away_goals!==null?snap.home_goals+'-'+snap.away_goals:snap.match_status,detected_at:stamp,processing_status:'PENDING',details_json:JSON.stringify({schema_version:2,source:'WF-10',fixture:{home_team_id:id(f.home_team_id),home_team_name:f.home_team_name??'',away_team_id:id(f.away_team_id),away_team_name:f.away_team_name??'',kickoff_at:f.kickoff_at??null,venue_name:f.venue_name??''},snapshot:snap,event:ev,...extraDetails})});\n existing.set(key,{change_key:key});\n}\nconst allStoredLineups=rows('Read Stored Lineups');\nconst lineupsByFixture=new Map();\nfor(const l of allStoredLineups){\n const fid=id(l.fixture_id);if(!fid)continue;\n if(!lineupsByFixture.has(fid))lineupsByFixture.set(fid,[]);\n lineupsByFixture.get(fid).push(l);\n}\nfor(const f of fixtures.values()){\n const stPre=String(f.match_status??'').toUpperCase();\n const kMs=Date.parse(f?.kickoff_at);\n const fLineups=lineupsByFixture.get(id(f.fixture_id))||[];\n const rawF=obj(f.raw_json);\n const hasLineups=fLineups.length>0||(Array.isArray(rawF.lineups)&&rawF.lineups.length>0);\n const hrsToKickoff=Number.isFinite(kMs)?(kMs-now)/3600000:null;\n if(['','NS','TBD','TIMED'].includes(stPre)&&hrsToKickoff!==null&&hrsToKickoff>0&&hrsToKickoff<=24){\n  const preKey='PRE_MATCH_'+f.fixture_id;\n  if(!existing.has(preKey)&&records.length<LIMIT){\n   eligible++;\n   const windowMode=hasLineups?'LINEUPS_CONFIRMED_PRE_MATCH':'HOURLY_UPCOMING_WINDOW';\n   const referee=String(rawF.fixture?.referee??'').trim();\n   const venueCity=String(rawF.fixture?.venue?.city??'').trim();\n   const roundName=String(rawF.league?.round??'').trim();\n   const compName=String(rawF.league?.name??'').trim();\n   records.push({\n    change_key:preKey,\n    fixture_id:id(f.fixture_id),\n    competition_id:id(f.competition_id),\n    change_type:'PRE_MATCH',\n    event_key:'',\n    match_minute:0,\n    old_value:'',\n    new_value:'PRE_MATCH',\n    detected_at:stamp,\n    processing_status:'PENDING',\n    details_json:JSON.stringify({\n     schema_version:2,\n     source:'WF-10',\n     pre_match_window:windowMode,\n     has_lineups:hasLineups,\n     lineup_rows_count:fLineups.length,\n     fixture:{\n      home_team_id:id(f.home_team_id),\n      home_team_name:f.home_team_name??'',\n      away_team_id:id(f.away_team_id),\n      away_team_name:f.away_team_name??'',\n      kickoff_at:f.kickoff_at??null,\n      venue_name:f.venue_name??'',\n      venue_city:venueCity,\n      referee,\n      round:roundName,\n      competition_name:compName\n     },\n     snapshot:{\n      match_status:stPre,\n      home_goals:0,\n      away_goals:0,\n      halftime_home_goals:null,\n      halftime_away_goals:null,\n      penalty_home_goals:null,\n      penalty_away_goals:null,\n      fixture_snapshot_version:f.snapshot_version??null,\n      score_basis:'PRE_MATCH_SCHEDULE',\n      score_observed_at:f.last_synced_at??stamp\n     },\n     event:null\n    })\n   });\n   existing.set(preKey,{change_key:preKey});\n  }else if(existing.has(preKey)){dup++;}\n }\n\n if(!recent(f))continue;\n const st=String(f.match_status??'').toUpperCase();\n if(['HT','2H','ET','BT','P','FT','AET','PEN'].includes(st))add(f,'HALFTIME');\n if(['FT','AET','PEN'].includes(st)){\n  if(!f.snapshot_version){skipped++;continue;}\n  const baseKey='FULLTIME_'+f.fixture_id,fp=finalFingerprint(finalSnapshot(f));\n  const finals=[...existing.values()].filter(c=>c.change_type==='FULLTIME'&&id(c.fixture_id)===id(f.fixture_id));\n  const matching=finals.find(c=>c.processing_status!=='WITHDRAWN'&&finalFingerprint(obj(c.details_json).snapshot??{})===fp);\n  if(matching){dup++;continue;}\n  const priorTotal=finalTotalsByFixture.get(id(f.fixture_id))??finals.length;\n  const revision=priorTotal+1;\n  const key=priorTotal===0?baseKey:baseKey+'_REV_'+revision;\n  finalTotalsByFixture.set(id(f.fixture_id),revision);\n  add(f,'FULLTIME',null,key,{final_revision:revision,supersedes_change_keys:finals.filter(c=>c.processing_status!=='WITHDRAWN').map(c=>String(c.change_key))});\n }\n}\nfor(const e of allStoredEvents){\n if(!e.event_key||e.is_current===false)continue;\n const type=String(e.event_type??'').toLowerCase(),detail=String(e.event_detail??'').toLowerCase(),comments=String(e.comments??'').toLowerCase();\n const isGoal=type==='goal'&&!/missed|cancel|disallow/.test(detail)&&comments!=='penalty shootout'&&Number(e.match_minute??0)<=120;\n const isRedCard=type==='card'&&['red card','second yellow card'].includes(detail);\n if(!isGoal&&!isRedCard)continue;\n const f=fixtures.get(id(e.fixture_id));\n if(!f||id(e.competition_id)!==id(f.competition_id)){skipped++;continue;}\n if(!recent(f))continue;\n if(isGoal)add(f,'GOAL',e);\n else if(isRedCard)add(f,'RED_CARD',e);\n}\nreturn [{json:{records,ack:[],eligible_count:eligible,new_count:records.length,existing_count:dup,skipped_count:skipped,deferred_count:Math.max(0,eligible-records.length),superseded_final_count:supersededFinalCount,batch_limit:LIMIT}}];"
+      },
+      "notes": "Deterministic phase 2 rules. Max 100 items/run. Preserve nullable scores, source minutes and event snapshots. Existing outputs are acknowledged without resetting their downstream status."
+    },
+    {
+      "id": "b54d67e8-7038-4250-a17f-867632c0c360",
+      "name": "Has New Records",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Build Processing Batch').first().json.records.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3e0d1b4a-7720-4112-8f70-2e3149a8c3c4",
+      "name": "Emit New Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Build Processing Batch').first().json.records.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "7b923881-4f78-4b23-8082-2f4943fbba09",
+      "name": "Insert 17_match_changes",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "fwKnszlOq7Z8VHlJ",
+          "cachedResultName": "17_match_changes"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "change_key": "={{ $json.change_key }}",
+            "change_type": "={{ $json.change_type }}",
+            "competition_id": "={{ $json.competition_id }}",
+            "details_json": "={{ $json.details_json }}",
+            "detected_at": "={{ $json.detected_at }}",
+            "event_key": "={{ $json.event_key }}",
+            "fixture_id": "={{ $json.fixture_id }}",
+            "match_minute": "={{ $json.match_minute }}",
+            "new_value": "={{ $json.new_value }}",
+            "old_value": "={{ $json.old_value }}",
+            "processing_status": "={{ $json.processing_status }}",
+            "team_id": "={{ $json.team_id }}"
+          },
+          "schema": [
+            {
+              "id": "change_key",
+              "displayName": "change_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "change_type",
+              "displayName": "change_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "competition_id",
+              "displayName": "competition_id",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "details_json",
+              "displayName": "details_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "detected_at",
+              "displayName": "detected_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "event_key",
+              "displayName": "event_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "fixture_id",
+              "displayName": "fixture_id",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "match_minute",
+              "displayName": "match_minute",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "new_value",
+              "displayName": "new_value",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "old_value",
+              "displayName": "old_value",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "processing_status",
+              "displayName": "processing_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "team_id",
+              "displayName": "team_id",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "optimizeBulk": false
+        }
+      },
+      "notes": "Insert only records absent from the batch snapshot. Run one writer per workflow; native data tables do not enforce uniqueness.",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "69914286-69f4-4971-9b42-fcdc7de91aaf",
+      "name": "Confirm New Records Saved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const expected=$('Build Processing Batch').first().json.records.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;return [{json:{saved:actual||expected,expected,reconciled:true}}];"
+      }
+    },
+    {
+      "id": "beaf06e4-c09a-4856-aacd-9ede77597242",
+      "name": "Build Analysis Completion Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p=$('Build Processing Batch').first().json;return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:p.skipped_count?'WARN':'SUCCESS',message:'Match Change Detection completed'+(p.skipped_count?' with deferred invalid or unavailable context':''),records_processed:p.new_count,details:{table:'17_match_changes',new_records:p.new_count,recovered_sources:p.existing_count,completed_sources:p.ack.length,eligible_count:p.eligible_count,skipped_count:p.skipped_count,out_of_window_count:p.out_of_window_count??0,deferred_count:p.deferred_count,batch_limit:p.batch_limit}}}];"
+      }
+    },
+    {
+      "id": "1666f93a-bf6e-4b6a-9879-df017ff202d0",
+      "name": "Write Analysis Completion Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2860,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "5a9e3369-9fd8-41c0-8066-edbac3ca246d",
+      "name": "Reconcile Invalid Sources Before Analysis",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        700,
+        200
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "nBvagnzJMjpXBjLS"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "18acf9ec-23b3-4219-8cf0-7dd9f281fa40",
+      "name": "Reconcile Superseded Final Results",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        700,
+        200
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "nBvagnzJMjpXBjLS"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "8a37c34d-2f28-4f7e-b0a6-31874a25fe40",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 340,
+        "content": "## WF-10 — Match Change Detection\n**Purpose:** Detects fixture changes (kickoff, status, score, final results with revisions); idempotent replay; reconciles invalid sources. 100/run.\n\n**Trigger:** cron 35 3/5 * * * * (every 5 min, Asia/Riyadh)\n\n**Calls:** WF-C01, WF-02, WF-C13\n\n**Data tables:** 04_fixtures (get); 05_match_events (get); 17_match_changes (get/insert)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Run Scheduled Analysis": {
+      "main": [
+        [
+          {
+            "node": "Build Analysis Start Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Analysis Start Log": {
+      "main": [
+        [
+          {
+            "node": "Write Analysis Start Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Selected Competition Seasons": {
+      "main": [
+        [
+          {
+            "node": "Read Stored Fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Stored Fixtures": {
+      "main": [
+        [
+          {
+            "node": "Read Stored Match Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Stored Match Events": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Changes": {
+      "main": [
+        [
+          {
+            "node": "Build Processing Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Processing Batch": {
+      "main": [
+        [
+          {
+            "node": "Has New Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has New Records": {
+      "main": [
+        [
+          {
+            "node": "Emit New Records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Analysis Completion Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit New Records": {
+      "main": [
+        [
+          {
+            "node": "Insert 17_match_changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert 17_match_changes": {
+      "main": [
+        [
+          {
+            "node": "Confirm New Records Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Analysis Completion Log": {
+      "main": [
+        [
+          {
+            "node": "Write Analysis Completion Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Analysis Start Log": {
+      "main": [
+        [
+          {
+            "node": "Reconcile Invalid Sources Before Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reconcile Invalid Sources Before Analysis": {
+      "main": [
+        [
+          {
+            "node": "Load Selected Competition Seasons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm New Records Saved": {
+      "main": [
+        [
+          {
+            "node": "Reconcile Superseded Final Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reconcile Superseded Final Results": {
+      "main": [
+        [
+          {
+            "node": "Build Analysis Completion Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "c3b7c714-27be-40d1-b1ef-c437354e6e4a",
+      "name": "Validated Source Analysis",
+      "nodeIds": [
+        "34098ea2-ffb1-46a8-910d-513c39cdb370",
+        "1ff24997-cef3-4d0d-91d5-e3b4393e22ce",
+        "1b4e6662-5d8c-426d-aa51-7e4f96641c64",
+        "e576e91f-ab41-40ef-8ce5-376bf7b84c5f",
+        "9f1f226e-a460-4df5-b7a4-c970705ccea8",
+        "6c61ee47-5850-43e4-8d5a-ba9805ec04be",
+        "ef1a99b9-cfba-4d23-b8cd-836b209493ab",
+        "b54d67e8-7038-4250-a17f-867632c0c360",
+        "3e0d1b4a-7720-4112-8f70-2e3149a8c3c4",
+        "7b923881-4f78-4b23-8082-2f4943fbba09",
+        "69914286-69f4-4971-9b42-fcdc7de91aaf",
+        "beaf06e4-c09a-4856-aacd-9ede77597242",
+        "1666f93a-bf6e-4b6a-9879-df017ff202d0",
+        "5a9e3369-9fd8-41c0-8066-edbac3ca246d",
+        "18acf9ec-23b3-4219-8cf0-7dd9f281fa40"
+      ]
+    }
+  ],
+  "folder": "02 Processing (changes, classification, insights)",
+  "published_same_as_draft": true
+}

@@ -1,0 +1,93 @@
+{
+  "id": "QoCMcHcBPA0O4z17",
+  "name": "TMP — IG recent media lookup (read-only)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "61582a46-9503-4da7-ba9f-4db557fee401",
+  "activeVersionId": null,
+  "createdAt": "2026-11-08T14:52:28.225Z",
+  "updatedAt": "2026-11-08T14:53:32.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "d51e73e1-b5db-4ed3-bc88-7694b8fd5fd4",
+      "name": "Run Lookup",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7cf4793e-5d3b-4eb9-b190-0555ef23fa6b",
+      "name": "List Recent Media",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://graph.instagram.com/v26.0/17841423534836858/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,permalink,timestamp,media_type,caption,children{id}"
+            },
+            {
+              "name": "limit",
+              "value": "6"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Run Lookup": {
+      "main": [
+        [
+          {
+            "node": "List Recent Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

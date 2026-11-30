@@ -1,0 +1,89 @@
+{
+  "id": "UMrbe16QHTDL0KtH",
+  "name": "WF-38 — Snapchat Media Builder (Safe Specification)",
+  "description": "Manual or WF-39 callable metadata-only validator; rejects incomplete candidates; no media rendering or publishing.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "eaafed55-c95d-4a06-90e9-a05c7c43dc32",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T14:30:20.719Z",
+  "updatedAt": "2026-11-10T13:08:38.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "a935ea85-834c-4664-9368-9815217e4560",
+      "name": "Manual Safe Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "1fa280d4-4ca9-4b6a-a245-5bd11c2a4847",
+      "name": "Validate Snapchat Media Metadata (No Render)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a=$input.all().map(x=>x.json);const source=a.length&&Object.keys(a[0]).length?a:[{kind:'story',mime_type:'image/jpeg',width:1080,height:1920,source_id:'sample',rights_confirmed:false}];const seen=new Set();return source.map((x,i)=>{const errors=[];const kind=x.kind||'story',mime=x.mime_type||'',w=Number(x.width),h=Number(x.height),url=String(x.output_asset_url||x.source_url||'');if(!['story','spotlight'].includes(kind))errors.push('INVALID_KIND');if(!['image/jpeg','video/mp4'].includes(mime))errors.push('INVALID_MIME');if(kind==='spotlight'&&mime!=='video/mp4')errors.push('SPOTLIGHT_REQUIRES_MP4');if(w!==1080||h!==1920)errors.push('OUTPUT_NOT_1080x1920');if(mime==='video/mp4'&&!(Number(x.duration_seconds)>0))errors.push('VIDEO_DURATION_REQUIRED');const internal=x.storage_type==='N8N_DATATABLE_PRIVATE'&&x.storage_roundtrip_verified===true&&x.private_binary_verified===true&&x.publication_gate==='LOCKED'&&x.upload_enabled===false&&x.publishing_enabled===false&&/^snap-render:[a-zA-Z0-9_:-]+$/.test(String(x.render_key||''));if(!internal&&!/^https:\\/\\//.test(url))errors.push('HTTPS_OUTPUT_URL_REQUIRED');if(x.rights_confirmed!==true)errors.push('RIGHTS_NOT_CONFIRMED');const sourceId=String(x.source_id||x.instagram_post_id||'');if(!sourceId)errors.push('SOURCE_ID_REQUIRED');const snapKey=sourceId?'snap:'+kind+':'+sourceId:null;if(snapKey&&seen.has(snapKey))errors.push('DUPLICATE_IN_BATCH');if(snapKey)seen.add(snapKey);if(x.rendered!==true)errors.push('RENDER_NOT_COMPLETED');if(x.output_bytes_verified!==true)errors.push('OUTPUT_BYTES_NOT_VERIFIED');if(x.sha256_verified!==true||!(/^[a-f0-9]{64}$/i.test(String(x.actual_sha256||''))))errors.push('OUTPUT_SHA256_NOT_VERIFIED');if(!Number.isInteger(Number(x.output_byte_size))||Number(x.output_byte_size)<=0)errors.push('OUTPUT_BYTE_SIZE_UNVERIFIED');return {json:{index:i,snap_key:snapKey,source_id:sourceId,kind,mime_type:mime,valid:errors.length===0,errors,delivery_mode:internal?'VERIFIED_PRIVATE_BINARY':'HTTPS_URL',rendered:x.rendered===true,output_bytes_verified:x.output_bytes_verified===true,sha256_verified:x.sha256_verified===true,upload_enabled:false,publishing_enabled:false,durable_dedup_checked:false,publication_gate:'LOCKED'}};});"
+      }
+    },
+    {
+      "id": "dac04e95-f03e-4234-8d52-26914c29cb14",
+      "name": "Called by WF-39 (Dry Run)",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Safe Test": {
+      "main": [
+        [
+          {
+            "node": "Validate Snapchat Media Metadata (No Render)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Called by WF-39 (Dry Run)": {
+      "main": [
+        [
+          {
+            "node": "Validate Snapchat Media Metadata (No Render)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

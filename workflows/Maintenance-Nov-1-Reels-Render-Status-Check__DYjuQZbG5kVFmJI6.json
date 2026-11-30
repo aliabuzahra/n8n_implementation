@@ -1,0 +1,107 @@
+{
+  "id": "DYjuQZbG5kVFmJI6",
+  "name": "Maintenance — Nov 1 Reels Render Status Check",
+  "description": "One-off manual check of the Nov 1 Shotstack reels render. Renamed from a duplicate WF-33 number on 2026-11-06.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "f770e440-0092-4f27-86e4-14c3b8d4ed08",
+  "activeVersionId": null,
+  "createdAt": "2026-11-01T20:34:08.989Z",
+  "updatedAt": "2026-11-10T13:09:33.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "740fcf82-f37a-4caa-9f5a-b0ac395501e5",
+      "name": "Manual Check",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "195579b3-b571-4874-89a9-fe1333ac56dc",
+      "name": "Check Results Video",
+      "type": "@shotstack/n8n-nodes-shotstack.shotstack",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "render",
+        "operation": "getRender",
+        "renderId": "20991038-631a-4776-b7a4-4fc1afd09c90",
+        "waitForCompletion": true,
+        "giveUpAfter": 5
+      },
+      "credentials": {
+        "shotstackApi": {
+          "id": "V6zDCer63ZY4juiX",
+          "name": "Shotstack API"
+        }
+      }
+    },
+    {
+      "id": "65eac550-d907-4d2e-a14b-c90b22c77c15",
+      "name": "Check Standings Video",
+      "type": "@shotstack/n8n-nodes-shotstack.shotstack",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "render",
+        "operation": "getRender",
+        "renderId": "a050f345-d021-40dd-b9d4-8ed46a2c818c",
+        "waitForCompletion": true,
+        "giveUpAfter": 5
+      },
+      "credentials": {
+        "shotstackApi": {
+          "id": "V6zDCer63ZY4juiX",
+          "name": "Shotstack API"
+        }
+      },
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Manual Check": {
+      "main": [
+        [
+          {
+            "node": "Check Results Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Results Video": {
+      "main": [
+        [
+          {
+            "node": "Check Standings Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

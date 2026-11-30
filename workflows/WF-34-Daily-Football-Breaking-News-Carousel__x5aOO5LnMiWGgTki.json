@@ -1,0 +1,155 @@
+{
+  "id": "x5aOO5LnMiWGgTki",
+  "name": "WF-34 — Daily Football Breaking News Carousel",
+  "description": "Daily English major football news discovery, fail-closed verification gate. Automatic publishing target, not yet enabled until source validation, renderer and queue integration are proven.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "7ec6526f-f44b-4263-9a9f-b2a8df5652a9",
+  "activeVersionId": null,
+  "createdAt": "2026-11-03T11:30:41.917Z",
+  "updatedAt": "2026-11-10T13:08:41.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "executionTimeout": 120
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "5c3aa40a-872e-4d78-a01d-cb5f3ed66409",
+      "name": "Daily 09:00 Riyadh",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "337b4415-6bbd-4f64-8d9c-ada14ab4870d",
+      "name": "Discover Football Headlines",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "url": "https://news.google.com/rss/search?q=football%20(transfer%20OR%20injury%20OR%20manager)%20when%3A1d&hl=en-GB&gl=GB&ceid=GB%3Aen"
+      }
+    },
+    {
+      "id": "6b4f1fb8-2221-4894-ae50-c1b016930305",
+      "name": "Filter Major News and Require Verification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().map(x=>x.json);const now=Date.now();const relevant=/premier league|la liga|bundesliga|serie a|ligue 1|champions league|saudi pro league|real madrid|barcelona|manchester|liverpool|arsenal|bayern|psg|inter milan|juventus|al hilal|al nassr|uefa|fifa/i;const seen=new Set();const candidates=[];for(const r of rows){const headline=String(r.title||'').trim().replace(/\\s+/g,' ');const published=Date.parse(r.isoDate||r.pubDate||'');if(!headline||!relevant.test(headline+' '+String(r.contentSnippet||''))||!Number.isFinite(published)||published<now-36*3600000||published>now+300000)continue;const key=headline.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();if(seen.has(key))continue;seen.add(key);let link=String(r.link||'');if(!/^https:\\/\\/[a-z0-9.-]+\\//i.test(link))continue;candidates.push({story_key:key.slice(0,140),headline:headline.slice(0,180),source_url:link,published_at:new Date(published).toISOString(),verification_status:'UNVERIFIED',independent_sources:[],licensed_media:false,reason:'Aggregator discovery is not independent verification'});if(candidates.length===25)break;}return [{json:{status:'VERIFICATION_REQUIRED',auto_publish_eligible:false,candidates,discovery_duplicates_removed:seen.size-candidates.length,required:'Independent authoritative confirmation or primary official statement, checked article content, original graphics, durable dedup and queue integration'}}];"
+      }
+    },
+    {
+      "id": "6a5253cc-c917-4584-982e-4711214702dc",
+      "name": "Prepare Five Slide News Blueprint",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        220
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const audit=$('Filter Major News and Require Verification').first().json;const history=$input.all().map(i=>i.json);const used=new Set(history.filter(x=>x.platform_post_id).flatMap(x=>[x.publication_id,x.content_id,x.draft_key]).filter(Boolean).map(String));const verified=(audit.candidates||[]).filter(x=>x.verification_status==='VERIFIED'&&Array.isArray(x.independent_sources)&&x.independent_sources.length>=2&&x.licensed_media===true&&x.story_key&&!used.has('NEWS:'+x.story_key));const drafts=verified.slice(0,1).map(x=>({story_key:String(x.story_key||'').trim(),publication_key:'NEWS:'+x.story_key,format:'CAROUSEL_ALBUM',language:'en',dimensions:{width:1080,height:1350},slides:[{index:1,kind:'BREAKING_NEWS',headline:x.headline},{index:2,kind:'WHAT_HAPPENED',body:x.summary},{index:3,kind:'KEY_FACTS',facts:x.facts},{index:4,kind:'WHY_IT_MATTERS',body:x.impact},{index:5,kind:'BRANDING',headline:'LEAGUES ROUNDUP',body:'Follow for verified football updates'}],source_urls:x.independent_sources,publishing_ready:false}));return [{json:{status:drafts.length?'RENDERER_AND_QUEUE_INTEGRATION_REQUIRED':'NO_VERIFIED_STORIES_SKIP',automatic_publish_enabled:false,slide_drafts:drafts,discovered_count:(audit.candidates||[]).length,publication_history_checked:history.length,reason:'No automated verification, licensed rendering, idempotent storage or publisher integration configured yet'}}];"
+      }
+    },
+    {
+      "id": "37f908a4-bc2f-40e0-a519-753196786f8c",
+      "name": "Read Existing Instagram Publications",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "returnAll": true
+      }
+    }
+  ],
+  "connections": {
+    "Daily 09:00 Riyadh": {
+      "main": [
+        [
+          {
+            "node": "Discover Football Headlines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discover Football Headlines": {
+      "main": [
+        [
+          {
+            "node": "Filter Major News and Require Verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Major News and Require Verification": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Instagram Publications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Instagram Publications": {
+      "main": [
+        [
+          {
+            "node": "Prepare Five Slide News Blueprint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

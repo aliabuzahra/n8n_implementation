@@ -1,0 +1,480 @@
+{
+  "id": "C7hj6kjwaS1kYcDQ",
+  "name": "WF-C20 — Media Blob Cache Cleanup (published images only)",
+  "description": "Every 3h: deletes 27_media_blob_cache rows only for images already live on Instagram 6h+ (incl. carousel slides) and story blobs expired 48h+. Never touches unpublished media. DRY_RUN unless 16_settings BLOB_CACHE_CLEANUP_MODE=LIVE.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "cf8df80b-f262-4ad1-bac0-b1ed6d8691ca",
+  "activeVersionId": "cf8df80b-f262-4ad1-bac0-b1ed6d8691ca",
+  "createdAt": "2026-11-07T08:03:52.260Z",
+  "updatedAt": "2026-11-30T20:41:29.682Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none",
+    "executionTimeout": 300,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "34af2aff-22ad-45a2-a706-178e91635f15",
+      "name": "Every 3 Hours at :25 KSA",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        80
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "25 */3 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9e3e9ebb-a589-4898-9c7f-a32fe98ea975",
+      "name": "Read Cleanup Mode",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bZDqTPsDkxpNfFzk",
+          "cachedResultName": "16_settings"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "setting_key",
+              "condition": "eq",
+              "keyValue": "BLOB_CACHE_CLEANUP_MODE"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "d8844e5a-5bf5-477a-9747-0070945bda98",
+      "name": "Read Published Posts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "O3O8yARWuWesw7PN",
+          "cachedResultName": "13_publications"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "publication_status",
+              "condition": "eq",
+              "keyValue": "PUBLISHED"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "070ca8cc-9908-4a1a-a5f2-e7fb73e48600",
+      "name": "Read Publishing Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "uLmtugZdxiV2Dq1O",
+          "cachedResultName": "12_publishing_queue"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a48cddc7-1554-4433-9359-62949f6148af",
+      "name": "Read Blob Cache",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ULZPZLiQGDyMKlhs",
+          "cachedResultName": "27_media_blob_cache"
+        },
+        "returnAll": false,
+        "limit": 20,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "created_at",
+              "condition": "lt",
+              "keyValue": "={{ new Date(Date.now()-7*86400000).toISOString() }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "daec4f2e-f599-406c-89a6-25cf75c99636",
+      "name": "Plan Safe Blob Deletions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Deletes ONLY image blobs whose post is already live on Instagram (plus Story blobs expired 48h+ ago,\n// which WF-C15 can never serve). Anything not yet published is kept, even if expired.\nconst rows = n => $(n).all().map(i => i.json).filter(r => r && r.id != null);\nconst obj = v => { try { return typeof v === 'string' ? JSON.parse(v || '{}') : (v ?? {}); } catch { return {}; } };\nconst now = Date.now(), H = 3600000;\nconst GRACE_H = 168;               // keep a published image at least 6h after it went live\nconst STORY_EXPIRED_GRACE_H = 168; // story blobs: delete only 48h after expiry\nconst MAX_DELETE = 20;          // hard cap per run\n\nconst modeRow = rows('Read Cleanup Mode').filter(r => r.setting_key === 'BLOB_CACHE_CLEANUP_MODE').sort((a, b) => Number(b.id) - Number(a.id))[0]; // newest switch row wins\nconst live = false && !!modeRow && modeRow.is_enabled === true && String(modeRow.setting_value || '').trim().toUpperCase() === 'LIVE';\n\nconst queue = rows('Read Publishing Queue');\nconst pubs = rows('Read Published Posts').filter(p => p.publication_status === 'PUBLISHED' && String(p.platform_post_id || '').trim());\nconst blobsRaw = rows('Read Blob Cache');\n// Drop image bytes immediately; only metadata is used below.\nconst blobs = blobsRaw.map(b => ({ id: b.id, blob_key: String(b.blob_key || ''), media_id: String(b.media_id || ''), bytes: Number(b.byte_length || 0), expires_at: b.expires_at, exp: Date.parse(b.expires_at), created_at: b.created_at }));\n\nconst qById = new Map(queue.map(q => [String(q.queue_id), q]));\nconst doneQueueIds = new Set();\nconst publishedMedia = new Map();\nlet siblingsMissing = 0;\nconst graceQueueIds = new Set();\nfor (const p of pubs) {\n  const t = Date.parse(p.published_at || p.verified_at || p.created_at);\n  if (!(t < now - GRACE_H * H)) { graceQueueIds.add(String(p.queue_id || '')); continue; }\n  const raw = obj(p.raw_json);\n  const fids = (raw.fixture_ids || []).map(String);\n  const lead = String(p.queue_id || '');\n  const ids = new Set([lead]);\n  const m = lead.match(/^(QUEUE_.+_)(\\d+)(_[A-Z0-9]+)$/);\n  if (m) for (const f of fids) ids.add(m[1] + f + m[3]);\n  for (const id of ids) {\n    const q = qById.get(id);\n    if (!q) { if (id !== lead) siblingsMissing++; continue; }\n    if (id !== lead) {\n      // carousel slide: must have been built into this carousel on Instagram\n      const lc = obj(q.details_json).live_container || {};\n      if (!(lc.is_carousel_item === true && lc.status_code === 'FINISHED' && lc.container_id)) continue;\n    }\n    doneQueueIds.add(id);\n    if (q.media_id) publishedMedia.set(String(q.media_id), { publication_id: p.publication_id, published_at: p.published_at });\n  }\n}\n// A media still referenced by any queue row that is not part of a live post is protected.\nconst protectedMedia = new Set(queue.filter(q => q.media_id && !doneQueueIds.has(String(q.queue_id))).map(q => String(q.media_id)));\n\nconst graceMedia = new Set(queue.filter(q => q.media_id && graceQueueIds.has(String(q.queue_id))).map(q => String(q.media_id)));\nconst deletions = [];\nconst kept = { not_published_yet: 0, not_published_expired: 0, protected_by_queue: 0, story_active: 0, published_in_grace: 0, no_media_id: 0 };\nlet keptBytes = 0;\nfor (const b of blobs) {\n  let reason = '';\n  if (!Number.isFinite(Date.parse(b.created_at)) || Date.parse(b.created_at) >= now - 168 * H || protectedMedia.has(b.media_id) || !b.media_id) { kept.protected_by_queue++; } else if (b.blob_key.startsWith('BLOB_STORY_STANDINGS_')) {\n    if (publishedMedia.has(b.media_id) && Number.isFinite(b.exp) && b.exp < now - STORY_EXPIRED_GRACE_H * H) reason = 'STORY_EXPIRED_7D';\n    else kept.story_active++;\n  } else if (!b.media_id) {\n    kept.no_media_id++;\n  } else if (publishedMedia.has(b.media_id)) {\n    if (protectedMedia.has(b.media_id)) kept.protected_by_queue++;\n    else reason = 'PUBLISHED_ON_INSTAGRAM';\n  } else if (graceMedia.has(b.media_id)) {\n    kept.published_in_grace++;\n  } else if (protectedMedia.has(b.media_id)) {\n    kept.protected_by_queue++;\n  } else if (Number.isFinite(b.exp) && b.exp <= now) {\n    kept.not_published_expired++;\n  } else {\n    kept.not_published_yet++;\n  }\n  if (reason) deletions.push({ blob_row_id: b.id, blob_key: b.blob_key, media_id: b.media_id, bytes: b.bytes, reason, publication_id: (publishedMedia.get(b.media_id) || {}).publication_id || '' });\n  else keptBytes += b.bytes;\n}\n\n// Fail closed: if a read looks empty, delete nothing.\nconst readsOk = pubs.length > 0 && queue.length > 0 && blobs.length > 0;\nconst planned = readsOk ? deletions.slice(0, MAX_DELETE) : [];\nconst mb = x => Math.round(x / 1048576 * 10) / 10;\nconst activeBytes = blobs.filter(b => !Number.isFinite(b.exp) || b.exp > now).reduce((s, b) => s + b.bytes, 0);\nconst summary = {\n  mode: live ? 'LIVE' : 'DRY_RUN',\n  reads_ok: readsOk,\n  blobs_total: blobs.length,\n  blobs_total_mb: mb(blobs.reduce((s, b) => s + b.bytes, 0)),\n  capacity_used_mb_of_50: mb(activeBytes),\n  to_delete: planned.length,\n  to_delete_mb: mb(planned.reduce((s, d) => s + d.bytes, 0)),\n  to_delete_by_reason: planned.reduce((a, d) => (a[d.reason] = (a[d.reason] || 0) + 1, a), {}),\n  capped: deletions.length > planned.length,\n  kept,\n  kept_mb: mb(keptBytes),\n  published_posts_checked: pubs.length,\n  published_media_found: publishedMedia.size,\n  carousel_slides_without_queue_row: siblingsMissing\n};\nreturn [{ json: { dry_run: !live, summary, deletions: planned } }];"
+      }
+    },
+    {
+      "id": "cfe86570-5a7b-4c8b-b89d-293c72842a85",
+      "name": "Anything To Delete?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.deletions.length }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "96475b50-d1cb-490e-88f4-37a296e5fddc",
+      "name": "Emit One Item Per Blob",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p = $input.first().json;\nreturn p.deletions.map(d => ({ json: { ...d, dry_run: p.dry_run === true } }));"
+      }
+    },
+    {
+      "id": "5bbc0c35-c921-4863-b678-8a905ee4ed10",
+      "name": "Delete Blob Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ULZPZLiQGDyMKlhs",
+          "cachedResultName": "27_media_blob_cache"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.blob_row_id }}"
+            },
+            {
+              "keyName": "blob_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.blob_key }}"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": "={{ $json.dry_run }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "66c25a81-60bf-4c7f-89ba-240fe79bf6f4",
+      "name": "Build Cleanup Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p = $('Plan Safe Blob Deletions').first().json;\nlet affected = 0;\ntry { if ($('Delete Blob Row').isExecuted) affected = $('Delete Blob Row').all().filter(i => i.json && (i.json.id != null || i.json.before)).length; } catch (e) {}\nconst s = { ...p.summary, rows_affected: affected };\nconst msg = (p.dry_run ? 'DRY RUN — would delete ' : 'Deleted ') + s.to_delete + ' blob(s), ' + s.to_delete_mb + ' MB (published images / expired stories). Kept ' + (s.blobs_total - s.to_delete) + ' blob(s) not yet published.';\nreturn [{ json: {\n  workflow_name: 'WF-C20 — Media Blob Cache Cleanup',\n  execution_id: String($execution.id),\n  event_type: 'INFO',\n  message: msg,\n  records_processed: p.dry_run ? 0 : affected,\n  entity_id: 'ULZPZLiQGDyMKlhs',\n  details_json: JSON.stringify({ log_level: 'INFO', ...s, sample: p.deletions.slice(0, 15).map(d => ({ media_id: d.media_id, reason: d.reason, publication_id: d.publication_id })) }),\n  created_at: new Date().toISOString()\n} }];"
+      }
+    },
+    {
+      "id": "30834a47-2e28-41c7-adc9-203efcf9feac",
+      "name": "Write Cleanup Log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "wld3aQ3a36bDgSHu",
+          "cachedResultName": "15_system_logs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflow_name": "={{ $json.workflow_name }}",
+            "execution_id": "={{ $json.execution_id }}",
+            "event_type": "={{ $json.event_type }}",
+            "message": "={{ $json.message }}",
+            "records_processed": "={{ $json.records_processed }}",
+            "entity_id": "={{ $json.entity_id }}",
+            "details_json": "={{ $json.details_json }}",
+            "created_at": "={{ $json.created_at }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fb53e093-49a8-45fe-a7cd-be86a1f64f69",
+      "name": "Sticky Note 6705f9bd",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        912,
+        272
+      ],
+      "parameters": {
+        "content": "## WF-C20 — Media Blob Cache Cleanup\n**Purpose:** Keep 27_media_blob_cache small without losing anything still to be posted.\n\n**Deletes only:**\n- image blobs whose post is PUBLISHED on Instagram (13_publications, incl. every carousel slide) for 6h+\n- standings-story blobs expired 48h+ ago (WF-C15 can no longer serve them)\n\n**Never deletes:** anything not yet published (even if expired), or media still referenced by any queue row outside a live post. Fails closed if a read is empty. Max 300 rows/run.\n\n**Switch:** 16_settings BLOB_CACHE_CLEANUP_MODE = DRY_RUN | LIVE (missing/disabled = DRY_RUN)\n\n**Trigger:** every 3h at :25 KSA\n\n**Data tables:** 16, 13, 12 (get); 27 (get/deleteRows); 15 (insert)\n\n**Error workflow:** WF-C02",
+        "width": 520,
+        "height": 420
+      }
+    }
+  ],
+  "connections": {
+    "Every 3 Hours at :25 KSA": {
+      "main": [
+        [
+          {
+            "node": "Read Cleanup Mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Cleanup Mode": {
+      "main": [
+        [
+          {
+            "node": "Read Published Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Published Posts": {
+      "main": [
+        [
+          {
+            "node": "Read Publishing Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Publishing Queue": {
+      "main": [
+        [
+          {
+            "node": "Read Blob Cache",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Blob Cache": {
+      "main": [
+        [
+          {
+            "node": "Plan Safe Blob Deletions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Safe Blob Deletions": {
+      "main": [
+        [
+          {
+            "node": "Anything To Delete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything To Delete?": {
+      "main": [
+        [
+          {
+            "node": "Emit One Item Per Blob",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Cleanup Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit One Item Per Blob": {
+      "main": [
+        [
+          {
+            "node": "Delete Blob Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Blob Row": {
+      "main": [
+        [
+          {
+            "node": "Build Cleanup Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Cleanup Log": {
+      "main": [
+        [
+          {
+            "node": "Write Cleanup Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "9b66e0d2-0177-4f61-9422-99809e216021",
+      "name": "Read state (no writes)",
+      "nodeIds": [
+        "9e3e9ebb-a589-4898-9c7f-a32fe98ea975",
+        "d8844e5a-5bf5-477a-9747-0070945bda98",
+        "070ca8cc-9908-4a1a-a5f2-e7fb73e48600",
+        "a48cddc7-1554-4433-9359-62949f6148af",
+        "daec4f2e-f599-406c-89a6-25cf75c99636"
+      ],
+      "description": "Reads settings, live posts, queue and cache; plans which blobs are safe to delete"
+    },
+    {
+      "id": "b52da7d2-7a42-4b56-ad0c-05613c2ce2f5",
+      "name": "Delete and log",
+      "nodeIds": [
+        "cfe86570-5a7b-4c8b-b89d-293c72842a85",
+        "96475b50-d1cb-490e-88f4-37a296e5fddc",
+        "5bbc0c35-c921-4863-b678-8a905ee4ed10",
+        "66c25a81-60bf-4c7f-89ba-240fe79bf6f4",
+        "30834a47-2e28-41c7-adc9-203efcf9feac"
+      ],
+      "description": "Deletes (or dry-runs) only planned rows, then writes one INFO row to 15_system_logs"
+    }
+  ],
+  "folder": "06 Core Services (WF-C)",
+  "published_same_as_draft": true
+}

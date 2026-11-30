@@ -1,0 +1,240 @@
+{
+  "id": "lymNYvmrm5ejSgVh",
+  "name": "WF-00 — Set Settings",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "43fb25d1-2211-4f5d-bbb2-a64174f78fd2",
+  "activeVersionId": null,
+  "createdAt": "2026-10-11T16:10:05.908Z",
+  "updatedAt": "2026-11-10T13:09:00.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "60dbdb08-a1c6-4314-9631-3f2608dcd926",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "QXtHY2Zpcb3ygsRW",
+          "mode": "list",
+          "cachedResultName": "16_settings",
+          "cachedResultUrl": "/projects/bOTuiCS3SqftwEjS/datatables/bZDqTPsDkxpNfFzk"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "account_id",
+              "keyValue": "={{ $json.account_id }}",
+              "condition": "eq"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {
+            "fixture_id": "={{ $json.fixture.id }}",
+            "match_date": "={{ $json.fixture.date }}",
+            "kickoff_utc": "={{ DateTime.fromSeconds($json.fixture.timestamp).toISO() }}",
+            "league_id": "={{ $json.league.id }}",
+            "league_name": "={{ $json.league.name }}",
+            "home_team": "={{ $json.teams.home.name }}",
+            "away_team": "={{ $json.teams.away.name }}",
+            "home_goals": "={{ $json.goals.home }}",
+            "away_goals": "={{ $json.goals.away }}",
+            "status": "={{ $json.fixture.status.long }}",
+            "raw_data": "={{ JSON.stringify($json) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "fixture_id",
+              "displayName": "fixture_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "match_date",
+              "displayName": "match_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "kickoff_utc",
+              "displayName": "kickoff_utc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "league_id",
+              "displayName": "league_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "league_name",
+              "displayName": "league_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "home_team",
+              "displayName": "home_team",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "away_team",
+              "displayName": "away_team",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "home_goals",
+              "displayName": "home_goals",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "away_goals",
+              "displayName": "away_goals",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "raw_data",
+              "displayName": "raw_data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "1330afe5-291b-48b3-93a0-4adf1d9f5842",
+      "name": "Upsert Settings"
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = new Date().toISOString();\nreturn [{\n  json: {\n    account_id: 'INSTAGRAM_leaguesroundup',\n    platform: 'INSTAGRAM',\n    platform_account_id: '17841423534836858',\n    account_name: 'leaguesroundup',\n    credential_reference: 'UKFfddKWAmOjzMa3',\n    account_status: 'ACTIVE',\n    timezone: 'Asia/Riyadh',\n    scopes_json: JSON.stringify(['instagram_business_basic', 'instagram_business_content_publish']),\n    details_json: JSON.stringify({\n      username: 'leaguesroundup',\n      profile_url: 'https://www.instagram.com/leaguesroundup/',\n      source: 'USER_PROVIDED_PROFILE_URL',\n      profile_verified: true,\n      account_type_verified: false,\n      publishing_authorized: true,\n      connection_status: 'LIVE_PUBLISHING_ENABLED',\n      account_type_reported: 'PROFESSIONAL',\n      identity_verified: true,\n      publishing_permissions_inspected: true,\n      publishing_permissions_verified: true,\n      permission_inspection_error_code: null,\n      verification_execution_id: '334808',\n      permission_verification_note: 'Verified via GET /17841423534836858/content_publishing_limit (HTTP 200, quota_total=100, quota_usage=0, permission_inspection_error=null)',\n      auto_publish_enabled: true,\n      max_pretest_posts: 3\n    }),\n    is_enabled: true,\n    last_verified_at: '2026-10-27T10:31:54.071Z',\n    updated_at: now\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "5aa0f578-cfd7-47ed-a273-16088e6d6811",
+      "name": "Generate Settings"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Generate Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Settings": {
+      "main": [
+        []
+      ]
+    },
+    "Generate Settings": {
+      "main": [
+        [
+          {
+            "node": "Upsert Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

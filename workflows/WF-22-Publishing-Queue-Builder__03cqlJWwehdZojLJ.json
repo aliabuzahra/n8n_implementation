@@ -1,0 +1,1004 @@
+{
+  "id": "03cqlJWwehdZojLJ",
+  "name": "WF-22 — Publishing Queue Builder",
+  "description": "Builds the serialized, idempotent Instagram publishing queue from exact final media reviews and current text approvals. Used live by WF-26; rows report explicit blockers. Conditional updates and source withdrawals supported.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "762c02df-a198-476b-a60e-1feab7268d22",
+  "activeVersionId": "762c02df-a198-476b-a60e-1feab7268d22",
+  "createdAt": "2026-10-23T18:45:22.017Z",
+  "updatedAt": "2026-11-30T03:49:10.327Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 110,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "52704a26-8438-4b10-b967-503b22b92921",
+      "name": "Receive Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        80
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "e7110ff0-a7a2-45eb-8bdc-10cb0a86f10a",
+      "name": "Reconcile Source Corrections",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        224,
+        176
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "nBvagnzJMjpXBjLS"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "63f8721d-cd6c-4012-b410-0ebc199b82a7",
+      "name": "Request Queue Builder Lease",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        176
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{resource:'QUEUE_BUILDER',action:'ACQUIRE'}}];"
+      }
+    },
+    {
+      "id": "410bc99f-6126-40c9-99fd-1bbb23d403b7",
+      "name": "Acquire Queue Builder Lease",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        672,
+        176
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "N0BXkwvuTWmuHomC"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "3c9f972a-1f44-48fa-b539-d8e04f0076eb",
+      "name": "Queue Lease Acquired",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        176
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.acquired === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "912859bd-a161-4524-827a-91265713f4fd",
+      "name": "Read Queue Drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        80
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "approval_status",
+              "keyValue": "APPROVED"
+            },
+            {
+              "condition": "eq",
+              "keyName": "generation_status",
+              "keyValue": "COMPLETED"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "operation": "get",
+        "resource": "row",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f175f04b-cebd-4811-8f98-62c5406628a7",
+      "name": "Read Queue Text Audit",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "B0NtkaM1rsEMvFOP"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "13a961b9-8d23-4335-a3d9-b7303a42e1d8",
+      "name": "Read Queue Content",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "OQu4zDblqa7iU46w"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "2bab211a-912a-4258-aba7-f27f47eea6c3",
+      "name": "Read Queue Media",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a176cc1f-73be-4c62-98ea-0967a69d029b",
+      "name": "Read Queue Insights",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        80
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "2lYRaLSXfIzZzAfE"
+        },
+        "operation": "get",
+        "resource": "row",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a2613a36-4622-40dd-bdff-8f89dd7b14b4",
+      "name": "Read Queue Accounts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "QXtHY2Zpcb3ygsRW"
+        },
+        "returnAll": false,
+        "limit": 10
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af42316d-0d5a-4d4c-82ed-001508597b09",
+      "name": "Read Final Reviews",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2464,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "rntbeUfxtIy2kFpH"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "3580046f-078d-4cf1-9b5f-6a4b86667c4c",
+      "name": "Read Existing Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "1ed58f70-b43d-467e-aa96-6bc43ba2523a",
+      "name": "Read Publication Records",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2912,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b2b7a35e-8cab-45be-a51a-bc28fb3e2f17",
+      "name": "Plan Reviewed Publishing Queue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3136,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const rows=n=>$(n).all().map(i=>i.json).filter(r=>r.id!=null);\nconst obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};\nconst stamp=new Date().toISOString();\nconst snapshot=d=>JSON.stringify({draft_key:String(d.draft_key),content_version:Number(d.content_version),insight_key:String(d.insight_key),fixture_id:Number(d.fixture_id),competition_id:Number(d.competition_id),platform:String(d.platform),language:String(d.language),content_type:String(d.content_type),headline:String(d.headline),caption:String(d.caption),hashtags:String(d.hashtags??''),visual_prompt:String(d.visual_prompt??''),media_type:String(d.media_type),script_text:String(obj(d.details_json).script_text??'')});\nconst contentApproved=(d,audits)=>{const r=obj(obj(d.details_json).review),s=snapshot(d),a=audits.filter(a=>a.approval_key===r.approval_key);return d.generation_status==='COMPLETED'&&d.approval_status==='APPROVED'&&r.decision==='APPROVED'&&r.content_snapshot===s&&a.length===1&&a[0].decision==='APPROVED'&&Number(a[0].content_version)===Number(d.content_version)&&obj(a[0].details_json).content_snapshot===s;};\n// 2026-11-30: publish/reconciliation evidence written by WF-23 and the reconciliation workflow must survive a queue\n// state update (it is the only correlation proof if a later publish attempt ends UNKNOWN).\nconst EVIDENCE_KEYS=['live_container','publish_attempt','publish_uncertain','last_limit_refusal','last_create_rejection','reconciliation','live_publish'];\nconst evidence=q=>{const o=obj(q?.details_json),e={};for(const k of EVIDENCE_KEYS)if(o[k]!==undefined)e[k]=o[k];return e;};\nconst LIVE_PUBLISHING_ENABLED=true,MAX_TRIAL_POSTS=999999,existing=rows('Read Existing Queue'),pubRows=rows('Read Publication Records'),byKey=new Map(),latest=new Map();\nfor(const q of existing){if(q.idempotency_key&&!byKey.has(q.idempotency_key))byKey.set(q.idempotency_key,q);}\nfor(const r of rows('Read Final Reviews')){const key=r.media_id+'|'+r.account_id+'|'+r.content_version;if(!latest.has(key)||Number(r.id)>Number(latest.get(key).id))latest.set(key,r);}\nconst activeQueueKeys=new Set(existing.filter(q=>['BLOCKED','QUEUED','RETRY','PUBLISHING','PUBLISHED','CHECKING','UNKNOWN','CLAIMED'].includes(q.queue_status)).map(q=>String(q.final_review_key||q.content_id||q.idempotency_key)));\nconst publishedKeys=new Set(pubRows.filter(p=>p.publication_status==='PUBLISHED').map(p=>String(p.content_id||p.idempotency_key)));\nconst activeOrPublishedCount=Math.max(activeQueueKeys.size,publishedKeys.size);\nconst remainingTrialSlots=Math.max(0,MAX_TRIAL_POSTS-activeOrPublishedCount);\nconst drafts=new Map(rows('Read Queue Drafts').map(d=>[d.draft_key,d])),contents=new Map(rows('Read Queue Content').map(c=>[c.content_id,c])),media=new Map(rows('Read Queue Media').map(m=>[m.media_id,m])),insights=new Map(rows('Read Queue Insights').map(i=>[i.insight_key,i])),accounts=new Map(rows('Read Queue Accounts').map(a=>[a.account_id,a])),inserts=[],updates=[],eligible=new Set();\nlet skipped=0;\nconst reservedIds=new Set(existing.map(q=>String(q.queue_id)));\nfor(const r of latest.values()){\n if(r.decision!=='APPROVED')continue;\n const d=drafts.get(r.draft_key),c=contents.get(r.content_id),m=media.get(r.media_id),a=accounts.get(r.account_id),i=insights.get(d?.insight_key);\n if(!d||!c||!m||!a||!i||!contentApproved(d,rows('Read Queue Text Audit'))||i.insight_status==='WITHDRAWN'||c.validation_status!=='APPROVED'||obj(c.raw_json).content_snapshot!==snapshot(d)||r.content_snapshot!==snapshot(d)||Number(r.content_version)!==Number(d.content_version)||m.asset_sha256!==r.asset_sha256||m.asset_review_status!=='APPROVED'||m.validation_status!=='VALIDATED'||m.generation_status!=='COMPLETED'||!m.media_rights_confirmed||Number(m.content_version)!==Number(r.content_version)||a.platform!==d.platform){skipped++;continue;}\n const key='PUBLISH_'+m.media_id+'_'+a.account_id+'_'+String(m.asset_sha256).slice(0,12);\n eligible.add(key);\n const matchingRows=existing.filter(q=>q.account_id===a.account_id&&q.draft_key===d.draft_key&&q.media_sha256===m.asset_sha256&&(q.idempotency_key===key||q.final_review_key===r.final_review_key||q.media_id===m.media_id));\n for(const mr of matchingRows){if(mr.idempotency_key)eligible.add(mr.idempotency_key);}\n // Protect unresolved logical content even if media was regenerated.\n if(existing.some(q=>q.account_id===a.account_id && q.draft_key===d.draft_key && ['UNKNOWN','PUBLISHING','CLAIMED','CHECKING'].includes(String(q.queue_status).toUpperCase()))) { skipped++; continue; }\n const old=matchingRows.find(q=>q.queue_status==='PUBLISHED')||matchingRows.find(q=>q.idempotency_key===key)||matchingRows[0];\n const isPublished=pubRows.some(p=>p.publication_status==='PUBLISHED'&&(p.idempotency_key===key||p.queue_id===old?.queue_id))||(old&&['PUBLISHED','PUBLISHING','UNKNOWN','CLAIMED'].includes(old.queue_status));\n if(isPublished)continue;\n const issues=[];\n if(!LIVE_PUBLISHING_ENABLED)issues.push('LIVE_PUBLISHING_DISABLED');\n if(a.is_enabled!==true||a.account_status!=='ACTIVE')issues.push('ACCOUNT_NOT_ENABLED');\n if(obj(a.details_json).publishing_permissions_verified!==true)issues.push('PUBLISHING_PERMISSION_NOT_VERIFIED');\n if(d.platform==='TIKTOK')issues.push('TIKTOK_NOT_CONFIGURED');\n // A row WF-23 blocked after repeated container-creation rejections stays BLOCKED (no endless retry loop).\n const createBlocked=old&&old.queue_status==='BLOCKED'&&String(old.last_error||'').startsWith('IG_CONTAINER_CREATE_REJECTED_MAX_ATTEMPTS');\n const record={queue_id:old?.queue_id??'QUEUE_'+r.final_review_key,content_id:c.content_id,draft_key:d.draft_key,media_id:m.media_id,platform:d.platform,account_id:a.account_id,queue_status:(issues.length||createBlocked)?'BLOCKED':'QUEUED',priority:1,attempt_count:Number(old?.attempt_count??0),max_attempts:3,next_retry_at:null,last_attempt_at:old?.last_attempt_at??null,last_error:createBlocked?String(old.last_error):issues.join(';'),created_at:old?.created_at??stamp,updated_at:stamp,scheduled_at:old?.scheduled_at??stamp,idempotency_key:old?.idempotency_key||key,claim_token:'',claimed_at:null,lock_expires_at:null,content_version:Number(d.content_version),final_review_key:r.final_review_key,media_sha256:m.asset_sha256,provider_container_id:old?.provider_container_id??'',details_json:JSON.stringify({...evidence(old),source:'WF-22',mode:'LIVE',max_trial_posts:MAX_TRIAL_POSTS,issues,content_snapshot:snapshot(d),final_review_key:r.final_review_key})};\n if(old){if(old.final_review_key!==record.final_review_key||old.queue_status!==record.queue_status||old.last_error!==record.last_error)updates.push({...record,row_id:old.id,expected_updated_at:old.updated_at,expected_status:old.queue_status});}else {if(reservedIds.has(record.queue_id)||byKey.has(key)){skipped++;continue;}reservedIds.add(record.queue_id);byKey.set(key,record);inserts.push(record);}\n}\nreturn [{json:{inserts,updates,skipped_count:skipped,deferred_count:0,max_trial_posts:MAX_TRIAL_POSTS,active_or_published_count:activeOrPublishedCount,remaining_trial_slots:remainingTrialSlots,published:false}}];\n"
+      }
+    },
+    {
+      "id": "faf71215-6ec6-408b-8e55-171246c13e81",
+      "name": "Has New Queue Rows",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3360,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.inserts.length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8ca0e973-a082-4c5b-9818-56debb42fb96",
+      "name": "Emit New Queue Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3584,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $('Plan Reviewed Publishing Queue').first().json.inserts.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "2fdfa99d-7d7f-484f-b493-6b2e5c29ebcf",
+      "name": "Insert Reserved Queue Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3808,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "queue_id": "={{ $json.queue_id }}",
+            "content_id": "={{ $json.content_id }}",
+            "draft_key": "={{ $json.draft_key }}",
+            "media_id": "={{ $json.media_id }}",
+            "platform": "={{ $json.platform }}",
+            "account_id": "={{ $json.account_id }}",
+            "queue_status": "={{ $json.queue_status }}",
+            "priority": "={{ $json.priority }}",
+            "attempt_count": "={{ $json.attempt_count }}",
+            "max_attempts": "={{ $json.max_attempts }}",
+            "next_retry_at": "={{ $json.next_retry_at }}",
+            "last_attempt_at": "={{ $json.last_attempt_at }}",
+            "last_error": "={{ $json.last_error }}",
+            "created_at": "={{ $json.created_at }}",
+            "updated_at": "={{ $json.updated_at }}",
+            "scheduled_at": "={{ $json.scheduled_at }}",
+            "idempotency_key": "={{ $json.idempotency_key }}",
+            "claim_token": "={{ $json.claim_token }}",
+            "claimed_at": "={{ $json.claimed_at }}",
+            "lock_expires_at": "={{ $json.lock_expires_at }}",
+            "content_version": "={{ $json.content_version }}",
+            "final_review_key": "={{ $json.final_review_key }}",
+            "media_sha256": "={{ $json.media_sha256 }}",
+            "provider_container_id": "={{ $json.provider_container_id }}",
+            "details_json": "={{ $json.details_json }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "3e516d7d-20b8-46b5-abb6-6b5f71949f0e",
+      "name": "Confirm Queue Inserts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4032,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const p=$('Plan Reviewed Publishing Queue').first().json;const actual=p.inserts.length?$input.all().map(i=>i.json).filter(r=>r.id!=null):[];const confirmed=p.inserts.filter(e=>actual.filter(r=>r.queue_id===e.queue_id&&r.idempotency_key===e.idempotency_key).length===1).length;return [{json:{...p,confirmed_inserts:confirmed,insert_conflict:confirmed!==p.inserts.length||actual.length!==p.inserts.length}}];"
+      }
+    },
+    {
+      "id": "3b4dfb38-c9b5-4055-ab59-98d81bd888a6",
+      "name": "Has Queue State Updates",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4256,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.updates.length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b20eaed0-165c-4e48-afdc-cb7e6b8b2f27",
+      "name": "Emit Conditional Queue Updates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4480,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $('Plan Reviewed Publishing Queue').first().json.updates.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "99bdc0f0-a8db-47e1-bb48-043182d595be",
+      "name": "Update Conditional Queue Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4704,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.row_id }}"
+            },
+            {
+              "keyName": "queue_status",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_status }}"
+            },
+            {
+              "keyName": "updated_at",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_updated_at }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "content_id": "={{ $json.content_id }}",
+            "draft_key": "={{ $json.draft_key }}",
+            "media_id": "={{ $json.media_id }}",
+            "platform": "={{ $json.platform }}",
+            "account_id": "={{ $json.account_id }}",
+            "queue_status": "={{ $json.queue_status }}",
+            "priority": "={{ $json.priority }}",
+            "attempt_count": "={{ $json.attempt_count }}",
+            "max_attempts": "={{ $json.max_attempts }}",
+            "next_retry_at": "={{ $json.next_retry_at }}",
+            "last_attempt_at": "={{ $json.last_attempt_at }}",
+            "last_error": "={{ $json.last_error }}",
+            "updated_at": "={{ $json.updated_at }}",
+            "scheduled_at": "={{ $json.scheduled_at }}",
+            "claim_token": "={{ $json.claim_token }}",
+            "claimed_at": "={{ $json.claimed_at }}",
+            "lock_expires_at": "={{ $json.lock_expires_at }}",
+            "content_version": "={{ $json.content_version }}",
+            "final_review_key": "={{ $json.final_review_key }}",
+            "media_sha256": "={{ $json.media_sha256 }}",
+            "provider_container_id": "={{ $json.provider_container_id }}",
+            "details_json": "={{ $json.details_json }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c98ee5b6-5f6d-487d-92f5-1a89aaa811fd",
+      "name": "Confirm Queue Updates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4928,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const p=$('Confirm Queue Inserts').first().json;const actual=p.updates.length?$input.all().map(i=>i.json).filter(r=>r.id!=null):[];const confirmed=p.updates.filter(e=>actual.filter(r=>Number(r.id)===Number(e.row_id)&&r.queue_id===e.queue_id&&r.updated_at===e.updated_at).length===1).length;return [{json:{resource:'QUEUE_BUILDER',action:'RELEASE',claim_token:$('Acquire Queue Builder Lease').first().json.claim_token,confirmed_updates:confirmed,update_conflict:confirmed!==p.updates.length||actual.length!==p.updates.length}}];"
+      }
+    },
+    {
+      "id": "fec90c02-8d64-4275-8693-de35fa1de65e",
+      "name": "Release Queue Builder Lease",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        5152,
+        80
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "N0BXkwvuTWmuHomC"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "3dcf2bb6-88c2-4cec-b808-f7a364c0577f",
+      "name": "Return Queue Build Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5376,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const p=$('Confirm Queue Inserts').first().json,u=$('Confirm Queue Updates').first().json;const released=$input.first().json.released===true;if(p.insert_conflict||u.update_conflict||!released)throw new Error('QUEUE_WRITE_OR_LEASE_CONFLICT: '+JSON.stringify({expected_inserts:p.inserts.length,confirmed_inserts:p.confirmed_inserts,expected_updates:p.updates.length,confirmed_updates:u.confirmed_updates,released}));return [{json:{built:true,new_rows:p.confirmed_inserts,updated_rows:u.confirmed_updates,skipped_count:p.skipped_count,deferred_count:p.deferred_count,max_trial_posts:p.max_trial_posts,active_or_published_count:p.active_or_published_count,remaining_trial_slots:p.remaining_trial_slots,published:false}}];"
+      }
+    },
+    {
+      "id": "009bb108-3c30-4c89-835d-c891371c4c67",
+      "name": "Return Queue Builder Busy",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        272
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{built:false,reason:'QUEUE_BUILDER_BUSY',published:false}}];"
+      }
+    },
+    {
+      "id": "e73d0db1-3fa7-445d-89db-1336e29af60f",
+      "name": "Build Publishing Queue",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        272
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "3c8a80a7-e23c-4027-ba51-4ab369d1b90f",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 400,
+        "content": "## WF-22 — Publishing Queue Builder\n**Purpose:** Build a serialized idempotent publishing queue only from exact final media reviews and current text approvals. Rows report explicit blockers. Conditional updates and source withdrawals supported. (Live publishing is driven by WF-26 → WF-23.)\n\n**Trigger:** sub-workflow, manual (Asia/Riyadh)\n\n**Calls:** WF-C13, WF-C14\n\n**Called by:** Maintenance, WF-15, WF-26\n\n**Data tables:** 20_ai_content_drafts (get); 23_approval_history (get); 10_content_items (get); 11_media_assets (get); 19_match_insights (get); 21_platform_accounts (get); 26_final_publication_reviews (get); 12_publishing_queue (get/insert/update); 13_publications (get)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Reconcile Source Corrections": {
+      "main": [
+        [
+          {
+            "node": "Request Queue Builder Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Queue Builder Lease": {
+      "main": [
+        [
+          {
+            "node": "Acquire Queue Builder Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acquire Queue Builder Lease": {
+      "main": [
+        [
+          {
+            "node": "Queue Lease Acquired",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue Lease Acquired": {
+      "main": [
+        [
+          {
+            "node": "Read Queue Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Queue Builder Busy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue Drafts": {
+      "main": [
+        [
+          {
+            "node": "Read Queue Text Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue Text Audit": {
+      "main": [
+        [
+          {
+            "node": "Read Queue Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue Content": {
+      "main": [
+        [
+          {
+            "node": "Read Queue Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue Media": {
+      "main": [
+        [
+          {
+            "node": "Read Queue Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue Insights": {
+      "main": [
+        [
+          {
+            "node": "Read Queue Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue Accounts": {
+      "main": [
+        [
+          {
+            "node": "Read Final Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Final Reviews": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Queue": {
+      "main": [
+        [
+          {
+            "node": "Read Publication Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Publication Records": {
+      "main": [
+        [
+          {
+            "node": "Plan Reviewed Publishing Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Reviewed Publishing Queue": {
+      "main": [
+        [
+          {
+            "node": "Has New Queue Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has New Queue Rows": {
+      "main": [
+        [
+          {
+            "node": "Emit New Queue Rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Queue Inserts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit New Queue Rows": {
+      "main": [
+        [
+          {
+            "node": "Insert Reserved Queue Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Reserved Queue Rows": {
+      "main": [
+        [
+          {
+            "node": "Confirm Queue Inserts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Queue Inserts": {
+      "main": [
+        [
+          {
+            "node": "Has Queue State Updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Queue State Updates": {
+      "main": [
+        [
+          {
+            "node": "Emit Conditional Queue Updates",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Queue Updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Conditional Queue Updates": {
+      "main": [
+        [
+          {
+            "node": "Update Conditional Queue Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Conditional Queue Rows": {
+      "main": [
+        [
+          {
+            "node": "Confirm Queue Updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Queue Updates": {
+      "main": [
+        [
+          {
+            "node": "Release Queue Builder Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release Queue Builder Lease": {
+      "main": [
+        [
+          {
+            "node": "Return Queue Build Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Publishing Queue": {
+      "main": [
+        [
+          {
+            "node": "Reconcile Source Corrections",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive Request": {
+      "main": [
+        [
+          {
+            "node": "Request Queue Builder Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "bea640bd-b6c3-45ba-9b16-c8819c2bf07f",
+      "name": "Validated Publishing Queue Builder",
+      "nodeIds": [
+        "63f8721d-cd6c-4012-b410-0ebc199b82a7",
+        "410bc99f-6126-40c9-99fd-1bbb23d403b7",
+        "3c9f972a-1f44-48fa-b539-d8e04f0076eb",
+        "912859bd-a161-4524-827a-91265713f4fd",
+        "f175f04b-cebd-4811-8f98-62c5406628a7",
+        "13a961b9-8d23-4335-a3d9-b7303a42e1d8",
+        "2bab211a-912a-4258-aba7-f27f47eea6c3",
+        "a176cc1f-73be-4c62-98ea-0967a69d029b",
+        "a2613a36-4622-40dd-bdff-8f89dd7b14b4",
+        "af42316d-0d5a-4d4c-82ed-001508597b09",
+        "3580046f-078d-4cf1-9b5f-6a4b86667c4c",
+        "1ed58f70-b43d-467e-aa96-6bc43ba2523a",
+        "b2b7a35e-8cab-45be-a51a-bc28fb3e2f17",
+        "faf71215-6ec6-408b-8e55-171246c13e81",
+        "8ca0e973-a082-4c5b-9818-56debb42fb96",
+        "2fdfa99d-7d7f-484f-b493-6b2e5c29ebcf",
+        "3e516d7d-20b8-46b5-abb6-6b5f71949f0e",
+        "3b4dfb38-c9b5-4055-ab59-98d81bd888a6",
+        "b20eaed0-165c-4e48-afdc-cb7e6b8b2f27",
+        "99bdc0f0-a8db-47e1-bb48-043182d595be",
+        "c98ee5b6-5f6d-487d-92f5-1a89aaa811fd",
+        "fec90c02-8d64-4275-8693-de35fa1de65e",
+        "3dcf2bb6-88c2-4cec-b808-f7a364c0577f",
+        "009bb108-3c30-4c89-835d-c891371c4c67"
+      ],
+      "description": "Lease acquisition, bounded table reads, reviewed queue planning, atomic inserts/updates, and lease release"
+    }
+  ],
+  "folder": "05 Publishing (review, queue, Instagram)",
+  "published_same_as_draft": true
+}

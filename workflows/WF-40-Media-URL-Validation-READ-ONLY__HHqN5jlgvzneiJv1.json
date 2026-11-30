@@ -1,0 +1,72 @@
+{
+  "id": "HHqN5jlgvzneiJv1",
+  "name": "WF-40 — Media URL Validation (READ ONLY)",
+  "description": "Manual-only GET for a validated media asset; no rendering or publishing.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "41b984d4-a262-4ad7-94cf-95ca81e1e352",
+  "activeVersionId": null,
+  "createdAt": "2026-11-13T19:22:13.678Z",
+  "updatedAt": "2026-11-13T19:22:13.678Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "e44f0fe3-88b8-4481-9f3f-f80c9b571206",
+      "name": "Manual Media URL Check",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "d3b0a5e0-d9ee-46ea-96b0-75d09ff1aa40",
+      "name": "Verify Image URL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset=BLOB_MEDIA_IMAGE_DRAFT_2947_V1_37fa2fc226040c081041fb5940ec5e0cd66e80151ff964e0d67a5764102c3dd8",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Media URL Check": {
+      "main": [
+        [
+          {
+            "node": "Verify Image URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

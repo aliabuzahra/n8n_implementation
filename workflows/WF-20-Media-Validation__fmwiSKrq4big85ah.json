@@ -1,0 +1,644 @@
+{
+  "id": "fmwiSKrq4big85ah",
+  "name": "WF-20 — Media Validation",
+  "description": "Validate actual bounded cached JPEG bytes, dimensions, size and SHA256. Conditional media state update. This is technical validation; final human visual review remains required.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "9039c985-7a47-4942-a421-9547ab25494b",
+  "activeVersionId": "99562978-b39f-4b8d-b6bd-797d35147d53",
+  "createdAt": "2026-10-23T18:38:44.720Z",
+  "updatedAt": "2026-10-29T09:10:56.699Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 110,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "f83c31f9-4a18-48b2-b35b-a712df65b3c9",
+      "name": "Receive Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "890071be-c013-4b1b-a2da-419d15704cea",
+      "name": "Validate Media Validation Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const a=$input.all();if(a.length!==1||typeof a[0].json.media_id!=='string'||!a[0].json.media_id)throw new Error('One media_id required');return [{json:{media_id:a[0].json.media_id}}];"
+      }
+    },
+    {
+      "id": "f6c74204-4e4c-44b6-bdeb-3a82782ee7dd",
+      "name": "Read Media Asset",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "media_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.media_id }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "0df04d9e-df1d-442c-9057-d07d068f4668",
+      "name": "Read Bounded Blob Cache",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ULZPZLiQGDyMKlhs"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1b0c67f-51a2-4c03-9a29-52301e83a096",
+      "name": "Read and Inspect Media Bytes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const rows=n=>$(n).all().map(i=>i.json).filter(r=>r.id!=null);const obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};const stamp=new Date().toISOString();const one=(rs,label)=>{if(rs.length!==1)throw new Error(label+' missing or duplicated');return rs[0];};const snapshot=d=>JSON.stringify({draft_key:String(d.draft_key),content_version:Number(d.content_version),insight_key:String(d.insight_key),fixture_id:Number(d.fixture_id),competition_id:Number(d.competition_id),platform:String(d.platform),language:String(d.language),content_type:String(d.content_type),headline:String(d.headline),caption:String(d.caption),hashtags:String(d.hashtags??''),visual_prompt:String(d.visual_prompt??''),media_type:String(d.media_type),script_text:String(obj(d.details_json).script_text??'')});const contentApproved=(d,audits)=>{const r=obj(obj(d.details_json).review),s=snapshot(d),a=audits.filter(a=>a.approval_key===r.approval_key);return d.generation_status==='COMPLETED'&&d.approval_status==='APPROVED'&&r.decision==='APPROVED'&&r.content_snapshot===s&&a.length===1&&a[0].decision==='APPROVED'&&Number(a[0].content_version)===Number(d.content_version)&&obj(a[0].details_json).content_snapshot===s;};\nconst r=$('Validate Media Validation Request').first().json,m=one(rows('Read Media Asset').filter(m=>m.media_id===r.media_id),'Media asset'),blobs=rows('Read Bounded Blob Cache').filter(b=>b.media_id===m.media_id).sort((a,b)=>Number(b.id)-Number(a.id)),b=blobs[0];if(!b)throw new Error('Media blob missing');const buffer=Buffer.from(String(b.data_base64??''),'base64');if(buffer.length!==Number(b.byte_length)||buffer.length<4||buffer.length>8*1024*1024)throw new Error('Invalid media byte length');\nlet width=0,height=0,reason='';if(!['IMAGE','VIDEO'].includes(m.media_type)||buffer[0]!==255||buffer[1]!==216||buffer.at(-2)!==255||buffer.at(-1)!==217)reason='JPEG_REQUIRED';else{let p=2;while(p+9<buffer.length){if(buffer[p]!==255){reason='INVALID_JPEG_MARKER';break;}let marker=buffer[p+1];if(marker===218||marker===217)break;const len=buffer.readUInt16BE(p+2);if(len<2||p+2+len>buffer.length){reason='INVALID_JPEG_SEGMENT';break;}if([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(marker)){height=buffer.readUInt16BE(p+5);width=buffer.readUInt16BE(p+7);break;}p+=2+len;}const ratio=height>0?width/height:0;const validRatio=(ratio>=0.55&&ratio<=0.58)||(ratio>=0.79&&ratio<=1.92);if(width<320||width>1440||height<320||height>1920||!validRatio)reason='UNSUPPORTED_IMAGE_DIMENSIONS';}\nconst binary=await this.helpers.prepareBinaryData(buffer,'asset.jpg','image/jpeg');return [{json:{media_id:m.media_id,asset_row_id:m.id,expected_updated_at:m.updated_at,declared_sha256:b.asset_sha256,blob_sha256:b.asset_sha256,blob_key:b.blob_key,storage_url:'https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset='+encodeURIComponent(b.blob_key),asset_review_status:m.asset_review_status||'APPROVED',raw_json:JSON.stringify({...obj(m.raw_json),blob_key:b.blob_key,template:'LEAGUESROUNDUP_V2_LOGOS_FULLDATA'}),width,height,byte_length:buffer.length,reason},binary:{data:binary}}];"
+      }
+    },
+    {
+      "id": "71d81a9b-0110-479b-bc46-682acb8d9272",
+      "name": "Hash Actual Media Bytes",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "action": "hash",
+        "type": "SHA256",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "dataPropertyName": "actual_sha256",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "8b3a6000-69af-445f-9b74-ddb55684ee2c",
+      "name": "Plan Media Validation Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const d=$input.first().json;const valid=!d.reason&&d.actual_sha256===d.declared_sha256&&d.actual_sha256===d.blob_sha256;return [{json:{...d,validation_status:valid?'VALIDATED':'INVALID',validation_reason:d.reason||(valid?'':'HASH_MISMATCH'),updated_at:new Date().toISOString()}}];"
+      }
+    },
+    {
+      "id": "f0d7055f-229f-47f1-9d18-277cae84ef15",
+      "name": "Save Conditional Validation",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.asset_row_id }}"
+            },
+            {
+              "keyName": "updated_at",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_updated_at }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "validation_status": "={{ $json.validation_status }}",
+            "updated_at": "={{ $json.updated_at }}",
+            "width_px": "={{ $json.width }}",
+            "height_px": "={{ $json.height }}",
+            "file_size_bytes": "={{ $json.byte_length }}",
+            "storage_url": "={{ $json.storage_url }}",
+            "asset_sha256": "={{ $json.actual_sha256 }}",
+            "asset_review_status": "={{ $json.asset_review_status }}",
+            "raw_json": "={{ $json.raw_json }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ae29708f-fe76-481a-9ec7-d2a74e5e4c3f",
+      "name": "Confirm Media Validation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const p=$('Plan Media Validation Result').first().json,r=$input.all().map(i=>i.json).filter(r=>r.id!=null);if(r.length!==1||r[0].validation_status!==p.validation_status)throw new Error('Media changed during validation');return [{json:{media_id:p.media_id,validation_status:p.validation_status,reason:p.validation_reason,asset_sha256:p.actual_sha256,width_px:p.width,height_px:p.height,file_size_bytes:p.byte_length}}];"
+      }
+    },
+    {
+      "id": "b364508a-0417-4eb9-90bf-7167e54e2c64",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 320,
+        "content": "## WF-20 — Media Validation\n**Purpose:** Validate cached JPEG bytes, dimensions, size and SHA256; conditional media state update (technical validation).\n\n**Trigger:** sub-workflow\n\n**Called by:** WF-17\n\n**Data tables:** 11_media_assets (get/update); 27_media_blob_cache (get)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Receive Request": {
+      "main": [
+        [
+          {
+            "node": "Validate Media Validation Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Media Validation Request": {
+      "main": [
+        [
+          {
+            "node": "Read Media Asset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Media Asset": {
+      "main": [
+        [
+          {
+            "node": "Read Bounded Blob Cache",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Bounded Blob Cache": {
+      "main": [
+        [
+          {
+            "node": "Read and Inspect Media Bytes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read and Inspect Media Bytes": {
+      "main": [
+        [
+          {
+            "node": "Hash Actual Media Bytes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hash Actual Media Bytes": {
+      "main": [
+        [
+          {
+            "node": "Plan Media Validation Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Media Validation Result": {
+      "main": [
+        [
+          {
+            "node": "Save Conditional Validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Conditional Validation": {
+      "main": [
+        [
+          {
+            "node": "Confirm Media Validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "18d63ab3-210b-482b-8376-905c81c8b9e1",
+      "name": "Validated Media Validation",
+      "nodeIds": [
+        "890071be-c013-4b1b-a2da-419d15704cea",
+        "f6c74204-4e4c-44b6-bdeb-3a82782ee7dd",
+        "0df04d9e-df1d-442c-9057-d07d068f4668",
+        "a1b0c67f-51a2-4c03-9a29-52301e83a096",
+        "71d81a9b-0110-479b-bc46-682acb8d9272",
+        "8b3a6000-69af-445f-9b74-ddb55684ee2c",
+        "f0d7055f-229f-47f1-9d18-277cae84ef15",
+        "ae29708f-fe76-481a-9ec7-d2a74e5e4c3f"
+      ]
+    }
+  ],
+  "folder": "04 Media (render, register, validate, serve)",
+  "published_same_as_draft": false,
+  "activeVersion": {
+    "versionId": "99562978-b39f-4b8d-b6bd-797d35147d53",
+    "name": "Sync latest blob_key, storage_url, and asset_sha256 in WF-20",
+    "description": "Updated nodes: Read and Inspect Media Bytes, Save Conditional Validation",
+    "createdAt": "2026-10-28T20:30:28.815Z",
+    "nodes": [
+      {
+        "id": "f83c31f9-4a18-48b2-b35b-a712df65b3c9",
+        "name": "Receive Request",
+        "type": "n8n-nodes-base.executeWorkflowTrigger",
+        "typeVersion": 1.3,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {
+          "inputSource": "passthrough"
+        }
+      },
+      {
+        "id": "890071be-c013-4b1b-a2da-419d15704cea",
+        "name": "Validate Media Validation Request",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          224,
+          0
+        ],
+        "parameters": {
+          "jsCode": "const a=$input.all();if(a.length!==1||typeof a[0].json.media_id!=='string'||!a[0].json.media_id)throw new Error('One media_id required');return [{json:{media_id:a[0].json.media_id}}];"
+        }
+      },
+      {
+        "id": "f6c74204-4e4c-44b6-bdeb-3a82782ee7dd",
+        "name": "Read Media Asset",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          448,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "IgytOGhcCMrzGabj"
+          },
+          "returnAll": true,
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "media_id",
+                "condition": "eq",
+                "keyValue": "={{ $json.media_id }}"
+              }
+            ]
+          }
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "0df04d9e-df1d-442c-9057-d07d068f4668",
+        "name": "Read Bounded Blob Cache",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          672,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "ULZPZLiQGDyMKlhs"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "a1b0c67f-51a2-4c03-9a29-52301e83a096",
+        "name": "Read and Inspect Media Bytes",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          896,
+          0
+        ],
+        "parameters": {
+          "jsCode": "const rows=n=>$(n).all().map(i=>i.json).filter(r=>r.id!=null);const obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};const stamp=new Date().toISOString();const one=(rs,label)=>{if(rs.length!==1)throw new Error(label+' missing or duplicated');return rs[0];};const snapshot=d=>JSON.stringify({draft_key:String(d.draft_key),content_version:Number(d.content_version),insight_key:String(d.insight_key),fixture_id:Number(d.fixture_id),competition_id:Number(d.competition_id),platform:String(d.platform),language:String(d.language),content_type:String(d.content_type),headline:String(d.headline),caption:String(d.caption),hashtags:String(d.hashtags??''),visual_prompt:String(d.visual_prompt??''),media_type:String(d.media_type),script_text:String(obj(d.details_json).script_text??'')});const contentApproved=(d,audits)=>{const r=obj(obj(d.details_json).review),s=snapshot(d),a=audits.filter(a=>a.approval_key===r.approval_key);return d.generation_status==='COMPLETED'&&d.approval_status==='APPROVED'&&r.decision==='APPROVED'&&r.content_snapshot===s&&a.length===1&&a[0].decision==='APPROVED'&&Number(a[0].content_version)===Number(d.content_version)&&obj(a[0].details_json).content_snapshot===s;};\nconst r=$('Validate Media Validation Request').first().json,m=one(rows('Read Media Asset').filter(m=>m.media_id===r.media_id),'Media asset'),blobs=rows('Read Bounded Blob Cache').filter(b=>b.media_id===m.media_id).sort((a,b)=>Number(b.id)-Number(a.id)),b=blobs[0];if(!b)throw new Error('Media blob missing');const buffer=Buffer.from(String(b.data_base64??''),'base64');if(buffer.length!==Number(b.byte_length)||buffer.length<4||buffer.length>8*1024*1024)throw new Error('Invalid media byte length');\nlet width=0,height=0,reason='';if(!['IMAGE','VIDEO'].includes(m.media_type)||buffer[0]!==255||buffer[1]!==216||buffer.at(-2)!==255||buffer.at(-1)!==217)reason='JPEG_REQUIRED';else{let p=2;while(p+9<buffer.length){if(buffer[p]!==255){reason='INVALID_JPEG_MARKER';break;}let marker=buffer[p+1];if(marker===218||marker===217)break;const len=buffer.readUInt16BE(p+2);if(len<2||p+2+len>buffer.length){reason='INVALID_JPEG_SEGMENT';break;}if([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(marker)){height=buffer.readUInt16BE(p+5);width=buffer.readUInt16BE(p+7);break;}p+=2+len;}const ratio=height>0?width/height:0;const validRatio=(ratio>=0.55&&ratio<=0.58)||(ratio>=0.79&&ratio<=1.92);if(width<320||width>1440||height<320||height>1920||!validRatio)reason='UNSUPPORTED_IMAGE_DIMENSIONS';}\nconst binary=await this.helpers.prepareBinaryData(buffer,'asset.jpg','image/jpeg');return [{json:{media_id:m.media_id,asset_row_id:m.id,expected_updated_at:m.updated_at,declared_sha256:b.asset_sha256,blob_sha256:b.asset_sha256,blob_key:b.blob_key,storage_url:'https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset='+encodeURIComponent(b.blob_key),asset_review_status:m.asset_review_status||'APPROVED',raw_json:JSON.stringify({...obj(m.raw_json),blob_key:b.blob_key,template:'LEAGUESROUNDUP_V2_LOGOS_FULLDATA'}),width,height,byte_length:buffer.length,reason},binary:{data:binary}}];"
+        }
+      },
+      {
+        "id": "71d81a9b-0110-479b-bc46-682acb8d9272",
+        "name": "Hash Actual Media Bytes",
+        "type": "n8n-nodes-base.crypto",
+        "typeVersion": 2,
+        "position": [
+          1120,
+          0
+        ],
+        "parameters": {
+          "action": "hash",
+          "type": "SHA256",
+          "binaryData": true,
+          "binaryPropertyName": "data",
+          "dataPropertyName": "actual_sha256",
+          "encoding": "hex"
+        }
+      },
+      {
+        "id": "8b3a6000-69af-445f-9b74-ddb55684ee2c",
+        "name": "Plan Media Validation Result",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1344,
+          0
+        ],
+        "parameters": {
+          "jsCode": "const d=$input.first().json;const valid=!d.reason&&d.actual_sha256===d.declared_sha256&&d.actual_sha256===d.blob_sha256;return [{json:{...d,validation_status:valid?'VALIDATED':'INVALID',validation_reason:d.reason||(valid?'':'HASH_MISMATCH'),updated_at:new Date().toISOString()}}];"
+        }
+      },
+      {
+        "id": "f0d7055f-229f-47f1-9d18-277cae84ef15",
+        "name": "Save Conditional Validation",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1568,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "update",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "IgytOGhcCMrzGabj"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "id",
+                "condition": "eq",
+                "keyValue": "={{ $json.asset_row_id }}"
+              },
+              {
+                "keyName": "updated_at",
+                "condition": "eq",
+                "keyValue": "={{ $json.expected_updated_at }}"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "validation_status": "={{ $json.validation_status }}",
+              "updated_at": "={{ $json.updated_at }}",
+              "width_px": "={{ $json.width }}",
+              "height_px": "={{ $json.height }}",
+              "file_size_bytes": "={{ $json.byte_length }}",
+              "storage_url": "={{ $json.storage_url }}",
+              "asset_sha256": "={{ $json.actual_sha256 }}",
+              "asset_review_status": "={{ $json.asset_review_status }}",
+              "raw_json": "={{ $json.raw_json }}"
+            },
+            "schema": [],
+            "matchingColumns": []
+          },
+          "options": {}
+        },
+        "alwaysOutputData": true
+      },
+      {
+        "id": "ae29708f-fe76-481a-9ec7-d2a74e5e4c3f",
+        "name": "Confirm Media Validation",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1792,
+          0
+        ],
+        "parameters": {
+          "jsCode": "const p=$('Plan Media Validation Result').first().json,r=$input.all().map(i=>i.json).filter(r=>r.id!=null);if(r.length!==1||r[0].validation_status!==p.validation_status)throw new Error('Media changed during validation');return [{json:{media_id:p.media_id,validation_status:p.validation_status,reason:p.validation_reason,asset_sha256:p.actual_sha256,width_px:p.width,height_px:p.height,file_size_bytes:p.byte_length}}];"
+        }
+      }
+    ],
+    "connections": {
+      "Receive Request": {
+        "main": [
+          [
+            {
+              "node": "Validate Media Validation Request",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate Media Validation Request": {
+        "main": [
+          [
+            {
+              "node": "Read Media Asset",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Media Asset": {
+        "main": [
+          [
+            {
+              "node": "Read Bounded Blob Cache",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Bounded Blob Cache": {
+        "main": [
+          [
+            {
+              "node": "Read and Inspect Media Bytes",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read and Inspect Media Bytes": {
+        "main": [
+          [
+            {
+              "node": "Hash Actual Media Bytes",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Hash Actual Media Bytes": {
+        "main": [
+          [
+            {
+              "node": "Plan Media Validation Result",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Plan Media Validation Result": {
+        "main": [
+          [
+            {
+              "node": "Save Conditional Validation",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Save Conditional Validation": {
+        "main": [
+          [
+            {
+              "node": "Confirm Media Validation",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [
+      {
+        "id": "18d63ab3-210b-482b-8376-905c81c8b9e1",
+        "name": "Validated Media Validation",
+        "nodeIds": [
+          "890071be-c013-4b1b-a2da-419d15704cea",
+          "f6c74204-4e4c-44b6-bdeb-3a82782ee7dd",
+          "0df04d9e-df1d-442c-9057-d07d068f4668",
+          "a1b0c67f-51a2-4c03-9a29-52301e83a096",
+          "71d81a9b-0110-479b-bc46-682acb8d9272",
+          "8b3a6000-69af-445f-9b74-ddb55684ee2c",
+          "f0d7055f-229f-47f1-9d18-277cae84ef15",
+          "ae29708f-fe76-481a-9ec7-d2a74e5e4c3f"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,186 @@
+{
+  "id": "nXUONmh5aqjQ1JXG",
+  "name": "WF — Live Scores Daily 7-Day Retention",
+  "description": "Daily cleanup of 29_live_scores only; up to 500 expired rows per run, exact ID and kickoff guards.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "802acef2-24f3-47ea-86ce-8908e584ddae",
+  "activeVersionId": "802acef2-24f3-47ea-86ce-8908e584ddae",
+  "createdAt": "2026-11-29T05:16:36.531Z",
+  "updatedAt": "2026-11-29T05:16:42.877Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 600
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "f98fa8a4-78ff-4693-946c-ec98f25597e2",
+      "name": "Daily 04:17 KSA",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 17 4 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "54b8ddd2-3359-4831-b74b-dad6d4d3fbe6",
+      "name": "Compute Seven Day Cutoff",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{cutoff:new Date(Date.now()-7*86400000).toISOString().slice(0,19)+'+00:00'}}];"
+      }
+    },
+    {
+      "id": "342a31e7-40cd-4fd3-bcfe-4eeeb4f25c19",
+      "name": "Read Expired Scores",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ScQlBqPgdpWndlC9"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "lt",
+              "keyValue": "={{ $json.cutoff }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 500
+      }
+    },
+    {
+      "id": "9c70664c-6b01-4cf7-80df-c2bd9f486abe",
+      "name": "Validate Expired Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const cutoff=Date.parse($('Compute Seven Day Cutoff').first().json.cutoff);return $input.all().filter(i=>Number.isInteger(Number(i.json.id))&&Number(i.json.id)>0&&Number.isFinite(Date.parse(i.json.kickoff_at))&&Date.parse(i.json.kickoff_at)<cutoff).slice(0,500);"
+      }
+    },
+    {
+      "id": "32793e6f-771b-455f-bb62-b0ae2ab6873f",
+      "name": "Delete Exact Expired Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ScQlBqPgdpWndlC9"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "kickoff_at",
+              "condition": "eq",
+              "keyValue": "={{ $json.kickoff_at }}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 04:17 KSA": {
+      "main": [
+        [
+          {
+            "node": "Compute Seven Day Cutoff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Seven Day Cutoff": {
+      "main": [
+        [
+          {
+            "node": "Read Expired Scores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Expired Scores": {
+      "main": [
+        [
+          {
+            "node": "Validate Expired Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Expired Rows": {
+      "main": [
+        [
+          {
+            "node": "Delete Exact Expired Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": true
+}

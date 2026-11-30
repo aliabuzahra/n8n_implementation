@@ -1,0 +1,364 @@
+{
+  "id": "lcmYhCJgOVBbX8qn",
+  "name": "TMP — Build FA Cup results carousel (no publish)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "af963e15-fe51-46b1-b340-ce4610c68542",
+  "activeVersionId": null,
+  "createdAt": "2026-11-08T04:32:54.423Z",
+  "updatedAt": "2026-11-08T04:36:09.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "80f91763-fa9f-400b-9f37-4c66afd0043f",
+      "name": "Run Build",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "206660a2-e4f2-437e-a6ff-738090987945",
+      "name": "List Slides",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const B = 'https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset=BLOB_MEDIA_IMAGE_DRAFT_';\nconst S = [\n  [1646800,'2167','cabb8f875ceae840bb678c50cdd1a74cb32067c7af6f3ca92e2ff13685b9bfa2','Dover 2-0 Wealdstone'],\n  [1646801,'2168','836213a2e803b66335e3c18f094748b70e9358d7a073d4973b2874f8fc1fba0e','Eastleigh 1-2 Shrewsbury'],\n  [1646805,'2169','df7e3aeaf5fbb583d89267fd4b176974e59bec7fe1dd4eb2bf602f6acaee7860','Huddersfield 1-2 Exeter City'],\n  [1646806,'2170','e7d8ae4a8bac80e29816cb39e82f7e7c8a19f73e15a33ef1a215ea1eaff171e9','Kidderminster Harriers 3-0 Doncaster'],\n  [1646807,'2171','7b3c4023e2bfe3f1a7c57732e7bdcd069fa7f483d43fecf8205c5c147c83a6a9','Leyton Orient 5-1 Harborough Town'],\n  [1646808,'2172','b211323d4baa6815f5226c341e37d937eb10ce8249e26a562beecb3d891c0c9c','Milton Keynes Dons 2-1 Swindon Town'],\n  [1646809,'2173','0254c67591b5549fd10630f166fdb6ebda741b804da5f60e10cd928d68fee030','Newport County 3-1 Walsall'],\n  [1646812,'2174','554a079e19a813b76579381d1f4e1059e59c11dbce0ba9bd91ee26fe2f5601e6','Oxford United 0-1 Stevenage'],\n  [1646815,'2175','be02d0a7e7d6f4285a27435c8a9c08b1b9d70525ed74258c517475011a9e94d2','Port Vale 4-2 Scunthorpe'],\n  [1646816,'2176','3c8b0c8022c308870105f0368e64bef06509f702d343600dd35af9ba477d9638','Salisbury 6-0 Sholing'],\n  [1646818,'2177','df4755c1fe1cf007b413cc1aa2a7637c0275d9b7cad285acaf9c35ce147f0bd9','York 4-0 Northampton']\n];\nreturn S.map(([f, m, h, line], i) => ({ json: { slide: i + 1, fixture_id: f, line, image_url: B + m + '_V1_' + h } }));"
+      }
+    },
+    {
+      "id": "57f7bf1b-9c9b-4e3d-9e07-781f12967d91",
+      "name": "Create Child Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.instagram.com/v26.0/17841423534836858/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "image_url",
+              "value": "={{ $json.image_url }}"
+            },
+            {
+              "name": "is_carousel_item",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1500
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    },
+    {
+      "id": "8483459d-70a4-4ec8-951c-3992df642f2f",
+      "name": "Wait For Children",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 15,
+        "unit": "seconds"
+      },
+      "webhookId": "838e61ce-1b76-4791-903a-ef6ab2e6d1e0"
+    },
+    {
+      "id": "e15573ec-c87e-452c-b29f-cc52d0d86968",
+      "name": "Check Child Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://graph.instagram.com/v26.0/' + $json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,status_code,status"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    },
+    {
+      "id": "6682e946-8021-479c-a6f3-fcf250351c2b",
+      "name": "Plan Carousel",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const slides = $('List Slides').all().map(i => i.json);\nconst made = $('Create Child Container').all().map(i => i.json);\nconst checks = $input.all().map(i => i.json);\nconst kids = slides.map((s, i) => ({ ...s, container_id: String(made[i] && made[i].id || ''), create_error: made[i] && made[i].error || null, status_code: checks[i] && checks[i].status_code || null }));\nconst ok = kids.filter(k => k.container_id && k.status_code === 'FINISHED');\nconst caption = [\n  '🏆 FA Cup • 1/128-finals',\n  '🏁🔥 FULL-TIME RESULTS — ' + ok.length + ' matches (swipe 👉)',\n  '',\n  ...ok.map(k => '🏁 ' + k.line),\n  '',\n  '📊 Swipe through the cards: final score, half-time score, goalscorers and key match stats.',\n  '',\n  '#FACup #FullTime #FootballResults #LeaguesRoundup'\n].join('\\n');\nreturn [{ json: { all_ok: ok.length === kids.length, ok_count: ok.length, kids, children: ok.map(k => k.container_id).join(','), caption } }];"
+      }
+    },
+    {
+      "id": "934785a7-45dd-402d-8641-7bdedc86945f",
+      "name": "Create Carousel Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.instagram.com/v26.0/17841423534836858/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "media_type",
+              "value": "CAROUSEL"
+            },
+            {
+              "name": "children",
+              "value": "={{ $json.children }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $json.caption }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    },
+    {
+      "id": "e00289b1-0b51-4cc9-84a6-361cef20b5d6",
+      "name": "Wait For Carousel",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 10,
+        "unit": "seconds"
+      },
+      "webhookId": "2fc23ff9-6204-4874-9da2-92cfb2f3e743"
+    },
+    {
+      "id": "d8dae87c-908a-4fd4-ba9f-bb0aa2404348",
+      "name": "Check Carousel Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://graph.instagram.com/v26.0/' + $json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,status_code,status"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Run Build": {
+      "main": [
+        [
+          {
+            "node": "List Slides",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Slides": {
+      "main": [
+        [
+          {
+            "node": "Create Child Container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Child Container": {
+      "main": [
+        [
+          {
+            "node": "Wait For Children",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait For Children": {
+      "main": [
+        [
+          {
+            "node": "Check Child Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Child Status": {
+      "main": [
+        [
+          {
+            "node": "Plan Carousel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Carousel": {
+      "main": [
+        [
+          {
+            "node": "Create Carousel Container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Carousel Container": {
+      "main": [
+        [
+          {
+            "node": "Wait For Carousel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait For Carousel": {
+      "main": [
+        [
+          {
+            "node": "Check Carousel Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

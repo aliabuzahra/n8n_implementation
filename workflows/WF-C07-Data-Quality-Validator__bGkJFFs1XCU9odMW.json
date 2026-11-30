@@ -1,0 +1,94 @@
+{
+  "id": "bGkJFFs1XCU9odMW",
+  "name": "WF-C07 — Data Quality Validator",
+  "description": "Required fields, within-call duplicate keys, and nonnegative integer match values. strict/report modes; no cross-run uniqueness guarantee.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "61c9088d-4689-480a-b726-49c96f0a3c85",
+  "activeVersionId": "61c9088d-4689-480a-b726-49c96f0a3c85",
+  "createdAt": "2026-10-23T11:56:49.472Z",
+  "updatedAt": "2026-10-29T09:07:09.020Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 60,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "672f047a-dbc8-41a1-92d5-9cba6a2410b2",
+      "name": "Receive Validation Requests",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "4e56dd90-fc38-4eb9-bfea-40132382ade3",
+      "name": "Validate Required Fields and Values",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const seen=new Set();const read=(obj,path)=>path.split('.').reduce((v,k)=>v&&typeof v==='object'&&Object.prototype.hasOwnProperty.call(v,k)?v[k]:undefined,obj);const missing=v=>v===undefined||v===null||typeof v==='string'&&!v.trim();return $input.all().map((item,i)=>{const d=item.json;const p=d.payload??d;if(!p||typeof p!=='object'||Array.isArray(p))throw new Error('payload must be an object');const required=d.required_fields;if(!Array.isArray(required)||!required.length||required.some(k=>typeof k!=='string'||!k.trim()||k.split('.').some(x=>!x||['__proto__','constructor','prototype'].includes(x))))throw new Error('required_fields must contain valid field paths');const mode=d.validation_mode??'strict';if(!['strict','report'].includes(mode))throw new Error('validation_mode must be strict or report');const errors=[];for(const k of required)if(missing(read(p,k)))errors.push('Missing '+k);if(d.key_field!==undefined){if(typeof d.key_field!=='string'||!d.key_field.trim())throw new Error('key_field must be a field path');const key=read(p,d.key_field);if(missing(key)||!['string','number'].includes(typeof key))errors.push('Invalid '+d.key_field);else{const value=d.key_field+':'+String(key);if(seen.has(value))errors.push('Duplicate '+d.key_field);seen.add(value);}}for(const k of ['home_goals','away_goals','elapsed_minutes','match_minute','added_time_minutes']){const value=p[k];if(value===undefined||value===null)continue;if(typeof value==='boolean'||typeof value==='string'&&!value.trim()||!Number.isFinite(Number(value))||Number(value)<0||!Number.isInteger(Number(value)))errors.push('Invalid '+k);}if(errors.length&&mode==='strict')throw new Error('Data quality: '+errors.join('; '));return {json:{...d,validation:{valid:errors.length===0,errors,checked_at:new Date().toISOString()}},pairedItem:{item:i}};});"
+      }
+    },
+    {
+      "id": "5dc69f5a-6fe4-4401-85bd-8b45a0630667",
+      "name": "Service Contract and Limits",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        64,
+        128
+      ],
+      "parameters": {
+        "content": "## WF-C07 — Data Quality Validator\nReviewed callable service; no schedule.\nInput per item: required_fields[], payload (optional), key_field (optional), validation_mode=strict|report. Duplicate check is limited to this call."
+      }
+    }
+  ],
+  "connections": {
+    "Receive Validation Requests": {
+      "main": [
+        [
+          {
+            "node": "Validate Required Fields and Values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "69b77218-8d56-4165-9c5f-748bacf39b70",
+      "name": "Common Service",
+      "nodeIds": [
+        "4e56dd90-fc38-4eb9-bfea-40132382ade3"
+      ],
+      "description": "Data Quality Validator"
+    }
+  ],
+  "folder": "06 Core Services (WF-C)",
+  "published_same_as_draft": true
+}

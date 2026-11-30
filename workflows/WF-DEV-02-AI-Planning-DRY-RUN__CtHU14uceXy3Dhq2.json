@@ -1,0 +1,159 @@
+{
+  "id": "CtHU14uceXy3Dhq2",
+  "name": "WF-DEV-02 — AI Planning — DRY RUN",
+  "description": "Inactive manual-trigger simulation only; no external I/O, no production writes.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "1db53754-caff-41ba-a8a1-44b6baa1f2ef",
+  "activeVersionId": null,
+  "createdAt": "2026-11-16T11:27:40.603Z",
+  "updatedAt": "2026-11-16T11:41:49.539Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "saveManualExecutions": true,
+    "executionTimeout": 60
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "01f49482-d4fd-46c4-9296-aa0129ba42fb",
+      "name": "Manual Dry Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c00f07b0-6937-45a2-b0e4-9e994d7df913",
+      "name": "Safety Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dry",
+              "name": "dryRun",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "stage",
+              "name": "stage",
+              "value": "plan_generation",
+              "type": "string"
+            },
+            {
+              "id": "input",
+              "name": "simulatedInput",
+              "value": "LOW_RISK",
+              "type": "string"
+            },
+            {
+              "id": "writes",
+              "name": "externalWritesEnabled",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e82c458c-0500-47f3-ab09-fddce3563a59",
+      "name": "Simulated Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "value": "PLAN_SIMULATED",
+              "type": "string"
+            },
+            {
+              "id": "note",
+              "name": "note",
+              "value": "No Trello, GitHub, runner, database, or production calls are made. Replace simulation only after separate approval.",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "4babee8a-13db-403d-b41f-2ac792081fa7",
+      "name": "Phase 2 Domain Simulation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const plan={taskId:'DRYRUN-001',steps:['Inspect README','Create dedicated branch','Apply minimal change','Run tests','Open PR after gate'],risk:'low',requiresHumanMerge:true};return [{json:{stage:'planning',plan,status:'PLAN_READY_SIMULATED',dryRun:true,externalWritesEnabled:false}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Dry Run": {
+      "main": [
+        [
+          {
+            "node": "Safety Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Safety Configuration": {
+      "main": [
+        [
+          {
+            "node": "Phase 2 Domain Simulation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Phase 2 Domain Simulation": {
+      "main": [
+        [
+          {
+            "node": "Simulated Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

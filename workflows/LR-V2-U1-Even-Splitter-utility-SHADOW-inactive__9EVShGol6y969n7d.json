@@ -1,0 +1,112 @@
+{
+  "id": "9EVShGol6y969n7d",
+  "name": "LR V2-U1 — Even Splitter utility (SHADOW, inactive)",
+  "description": "SHADOW sub-workflow (inactive). Generic even splitter: ceil(n/max) parts, max from V2_settings (results_max_per_post=19). Reads settings only, writes nothing. No HTTP.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "27b37254-4470-45b2-aecb-ce93c9577cea",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T12:51:28.383Z",
+  "updatedAt": "2026-11-10T13:19:58.558Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "ccffe62c-146e-4b6a-8df6-13a3153053ca",
+      "name": "Receive Split Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "64f331a9-09f4-4db0-853c-10b8d695a998",
+      "name": "Read V2 Settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bl0jvgb6SXRemPcx",
+          "cachedResultName": "V2_settings"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "a9b80c69-4c55-4b35-8121-7aa2b24ddf48",
+      "name": "Split Evenly",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const req = $('Receive Split Request').first().json || {};\nconst settings = {};\nfor (const it of $input.all()) { const r = it.json || {}; if (r.setting_key) settings[String(r.setting_key)] = r.setting_value; }\nif (req.max_setting_key && String(req.max_setting_key) !== 'max_slides') throw new Error('SPLIT: max_setting_key must be max_slides (got ' + req.max_setting_key + ')');\nconst key = 'max_slides';\nif (!(key in settings)) throw new Error('SPLIT: setting max_slides missing in V2_settings (fail closed)');\nconst max = Number(settings[key]);\nif (!Number.isInteger(max) || max < 1 || max > 20) throw new Error('SPLIT: max_slides must be an integer 1..20, got ' + settings[key]);\nconst list = Array.isArray(req.items) ? req.items : [];\nconst style = String(req.suffix_style || 'agg');\nif (!['agg', 'p'].includes(style)) throw new Error('SPLIT: suffix_style must be agg or p');\nconst n = list.length;\nif (n === 0) return [{ json: { n: 0, max, max_setting_key: key, parts_total: 0, sizes: [], parts: [] } }];\nconst partsTotal = Math.ceil(n / max);\nconst base = Math.floor(n / partsTotal), extra = n % partsTotal;\nconst parts = [];\nlet pos = 0;\nfor (let k = 0; k < partsTotal; k++) {\n  const size = base + (k < extra ? 1 : 0);\n  const no = k + 1;\n  const sub = style === 'agg' ? (no === 1 ? 'agg' : 'agg' + no) : (no === 1 ? '' : 'p' + no);\n  parts.push({ part_no: no, parts_total: partsTotal, sub, size, items: list.slice(pos, pos + size) });\n  pos += size;\n}\nreturn [{ json: { n, max, max_setting_key: key, parts_total: partsTotal, sizes: parts.map(p => p.size), parts } }];\n"
+      }
+    },
+    {
+      "id": "258e8d8f-1302-4727-abf1-1b43c50f8c92",
+      "name": "Sticky Note d97393a2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        192
+      ],
+      "parameters": {
+        "content": "## LR V2-U1 Even Splitter (SHADOW, inactive)\nGeneric even-split utility (sub-workflow, no schedule, no HTTP).\nparts = ceil(n / max_slides); sizes differ by at most 1 (21→11+10, 39→13+13+13).\nALWAYS reads V2_settings.max_slides only (current 20). Other keys including DEPRECATED results_max_per_post are rejected.\nMissing or invalid max_slides (not an integer 1..20) = throw, fail closed.\nsuffix_style: agg → agg / agg2 / agg3 (a single part still uses sub=agg); p → (none) / p2 / p3 (single part has empty sub).\nReads settings only; writes nothing.\n",
+        "color": 4
+      }
+    }
+  ],
+  "connections": {
+    "Receive Split Request": {
+      "main": [
+        [
+          {
+            "node": "Read V2 Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read V2 Settings": {
+      "main": [
+        [
+          {
+            "node": "Split Evenly",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "LR V2 (shadow)",
+  "published_same_as_draft": false
+}

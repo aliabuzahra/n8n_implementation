@@ -1,0 +1,336 @@
+{
+  "id": "nkG9CfZF47jjbmCm",
+  "name": "WF-C21 — Live Scores Sync (dashboard)",
+  "description": "Every 2 min: sync changed live scores for today's and tomorrow's fixtures (KSA). Retention cleanup is isolated from the sync path.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "2cc522ca-7f16-43b1-831a-f3e7a952a446",
+  "activeVersionId": "2cc522ca-7f16-43b1-831a-f3e7a952a446",
+  "createdAt": "2026-11-07T14:15:19.784Z",
+  "updatedAt": "2026-11-29T05:14:30.953Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 90,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "7d4cb06f-31f0-4789-a7af-51b92a276378",
+      "name": "Every 2 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "40 */2 * * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "31cb8c49-3c82-4429-887e-41bdddd30cb7",
+      "name": "Compute Today Window (KSA)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Today's and tomorrow's matches in Saudi time (UTC+3), plus late games from yesterday still running.\n// 2026-11-09: tomorrow included and rows kept 30 days, so the dashboard can show any recent day's plan.\n// kickoff_at is stored with mixed offsets (+00:00 and +03:00), so the table read uses a 3h-wider text\n// window and 'Plan Changed Scores' filters on the real instant (from_ms/to_ms).\nconst H = 3600000, now = Date.now();\nconst k = new Date(now + 3 * H);\nconst ksaMidnightUtc = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - 3 * H;\nconst iso = ms => new Date(ms).toISOString().slice(0, 19) + '+00:00';\nconst fromMs = ksaMidnightUtc - 4 * H, toMs = ksaMidnightUtc + 48 * H;\nreturn [{ json: { from_ms: fromMs, to_ms: toMs, from_iso: iso(fromMs - 3 * H), to_iso: iso(toMs + 3 * H), purge_before_iso: iso(now - 30 * 24 * H) } }];"
+      }
+    },
+    {
+      "id": "089d658c-61e1-43cb-bd28-41389599dd06",
+      "name": "Read Today Fixtures",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Aj3qo0erZYZh5cEF",
+          "cachedResultName": "04_fixtures"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "gte",
+              "keyValue": "={{ $('Compute Today Window (KSA)').first().json.from_iso }}"
+            },
+            {
+              "keyName": "kickoff_at",
+              "condition": "lt",
+              "keyValue": "={{ $('Compute Today Window (KSA)').first().json.to_iso }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "39f6a4a7-66bb-4b94-9819-5f7e436d96f2",
+      "name": "Read Live Scores",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ScQlBqPgdpWndlC9",
+          "cachedResultName": "29_live_scores"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "gte",
+              "keyValue": "={{ $('Compute Today Window (KSA)').first().json.from_iso }}"
+            },
+            {
+              "keyName": "kickoff_at",
+              "condition": "lt",
+              "keyValue": "={{ $('Compute Today Window (KSA)').first().json.to_iso }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7225689c-a893-4d00-a4cc-48f73d1e0ef2",
+      "name": "Plan Changed Scores",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = n => $(n).all().map(i => i.json).filter(r => r && r.id != null);\nconst obj = v => { try { return typeof v === 'string' ? JSON.parse(v || '{}') : (v ?? {}); } catch { return {}; } };\nconst num = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) ? null : Number(v);\nconst w = $('Compute Today Window (KSA)').first().json;\nconst existing = new Map(rows('Read Live Scores').map(r => [String(r.fixture_id), r]));\nconst KEYS = ['competition_id','home_team','away_team','kickoff_at','status_short','status_long','elapsed','extra','home_goals','away_goals','ht_home','ht_away','pen_home','pen_away'];\nconst stamp = new Date().toISOString();\nconst out = [];\nfor (const f of rows('Read Today Fixtures')) {\n  const t = Date.parse(f.kickoff_at);\n  if (!Number.isFinite(t) || t < w.from_ms || t >= w.to_ms) continue; // exact window on the real instant\n  const raw = obj(f.raw_json);\n  const st = (raw.fixture && raw.fixture.status) || {};\n  const sc = raw.score || {};\n  const r = {\n    fixture_id: String(f.fixture_id),\n    competition_id: String(f.competition_id ?? ''),\n    home_team: String(f.home_team_name ?? ''),\n    away_team: String(f.away_team_name ?? ''),\n    kickoff_at: new Date(t).toISOString().slice(0, 19) + '+00:00',\n    status_short: String(f.match_status || st.short || 'NS').toUpperCase(),\n    status_long: String(st.long || ''),\n    elapsed: num(f.elapsed_minutes ?? st.elapsed),\n    extra: num(st.extra),\n    home_goals: num(f.home_goals),\n    away_goals: num(f.away_goals),\n    ht_home: num(sc.halftime && sc.halftime.home),\n    ht_away: num(sc.halftime && sc.halftime.away),\n    pen_home: num(sc.penalty && sc.penalty.home),\n    pen_away: num(sc.penalty && sc.penalty.away),\n    source_synced_at: String(f.last_synced_at ?? ''),\n    updated_at: stamp\n  };\n  const old = existing.get(r.fixture_id);\n  const changed = !old || KEYS.some(k => String(old[k] ?? '') !== String(r[k] ?? ''));\n  if (changed) out.push({ json: r });\n}\nreturn out.length ? out : [{ json: { _no_changes: true } }];"
+      }
+    },
+    {
+      "id": "51efbc67-dd46-4ced-adc1-5182a4510e85",
+      "name": "Any Changes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json._no_changes !== true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "d1f84a0d-4d84-4465-941d-094b2a97ca03",
+      "name": "Upsert Live Score",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ScQlBqPgdpWndlC9",
+          "cachedResultName": "29_live_scores"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.fixture_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "fixture_id": "={{ $json.fixture_id }}",
+            "competition_id": "={{ $json.competition_id }}",
+            "home_team": "={{ $json.home_team }}",
+            "away_team": "={{ $json.away_team }}",
+            "kickoff_at": "={{ $json.kickoff_at }}",
+            "status_short": "={{ $json.status_short }}",
+            "status_long": "={{ $json.status_long }}",
+            "elapsed": "={{ $json.elapsed }}",
+            "extra": "={{ $json.extra }}",
+            "home_goals": "={{ $json.home_goals }}",
+            "away_goals": "={{ $json.away_goals }}",
+            "ht_home": "={{ $json.ht_home }}",
+            "ht_away": "={{ $json.ht_away }}",
+            "pen_home": "={{ $json.pen_home }}",
+            "pen_away": "={{ $json.pen_away }}",
+            "source_synced_at": "={{ $json.source_synced_at }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2f320e2b-cd9a-4ab2-bea3-1f05d74d9ece",
+      "name": "Sticky Note bf62fc7c",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        592,
+        192
+      ],
+      "parameters": {
+        "content": "## WF-C21 — Live Scores Sync\nEvery 2 minutes: sync changed scores for today and tomorrow (KSA). Retention is separate; no deletion in this workflow.",
+        "width": 480,
+        "height": 300
+      }
+    }
+  ],
+  "connections": {
+    "Every 2 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Compute Today Window (KSA)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Today Fixtures": {
+      "main": [
+        [
+          {
+            "node": "Read Live Scores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Live Scores": {
+      "main": [
+        [
+          {
+            "node": "Plan Changed Scores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Changed Scores": {
+      "main": [
+        [
+          {
+            "node": "Any Changes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Changes?": {
+      "main": [
+        [
+          {
+            "node": "Upsert Live Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Today Window (KSA)": {
+      "main": [
+        [
+          {
+            "node": "Read Today Fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "d647bb2a-1435-4f5f-a189-f5a2d7879a31",
+      "name": "Sync today's live scores",
+      "nodeIds": [
+        "31cb8c49-3c82-4429-887e-41bdddd30cb7",
+        "089d658c-61e1-43cb-bd28-41389599dd06",
+        "39f6a4a7-66bb-4b94-9819-5f7e436d96f2",
+        "7225689c-a893-4d00-a4cc-48f73d1e0ef2",
+        "51efbc67-dd46-4ced-adc1-5182a4510e85",
+        "d1f84a0d-4d84-4465-941d-094b2a97ca03"
+      ],
+      "description": "Purge old rows, read today's fixtures, write only changed status/minute/score rows"
+    }
+  ],
+  "folder": "06 Core Services (WF-C)",
+  "published_same_as_draft": true
+}

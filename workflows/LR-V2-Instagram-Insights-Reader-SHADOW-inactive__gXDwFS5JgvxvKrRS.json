@@ -1,0 +1,275 @@
+{
+  "id": "gXDwFS5JgvxvKrRS",
+  "name": "LR V2 — Instagram Insights Reader (SHADOW, inactive)",
+  "description": "Manual-only read-only Instagram profile, daily reach and recent media. No writes to V1/V2 tables; no publishing.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "c935203b-022c-4360-8094-73aec1d97b50",
+  "activeVersionId": null,
+  "createdAt": "2026-11-13T19:35:09.064Z",
+  "updatedAt": "2026-11-13T19:37:32.786Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "10124ffa-2acc-427f-be29-d69e68d38644",
+      "name": "Manual V2 Audit Only",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "822c6ffe-a171-41c4-aa27-cb002b200be2",
+      "name": "V2 Read Instagram Account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://graph.instagram.com/me",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,user_id,username,account_type,media_count,followers_count,follows_count"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    },
+    {
+      "id": "dce435fb-673e-41c6-87f3-827bed8928b0",
+      "name": "V2 Read Daily Reach",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://graph.instagram.com/17841423534836858/insights",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "metric",
+              "value": "reach"
+            },
+            {
+              "name": "period",
+              "value": "day"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    },
+    {
+      "id": "3348b60e-4f0f-49f8-a24f-461cc61a23cd",
+      "name": "V2 Read Latest Media",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://graph.instagram.com/17841423534836858/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,media_type,media_product_type,timestamp,permalink,like_count,comments_count"
+            },
+            {
+              "name": "limit",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    },
+    {
+      "id": "499a8b34-8387-4964-ba03-b90a75ac0727",
+      "name": "V2 Select Recent Media IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1050,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const data=$input.first().json.data||[];return data.filter(m=>m.id&&m.media_type!=='STORY').slice(0,25).map(m=>({json:{media_id:m.id,media_type:m.media_type,media_product_type:m.media_product_type,timestamp:m.timestamp,permalink:m.permalink,likes:m.like_count??null,comments:m.comments_count??null}}));"
+      }
+    },
+    {
+      "id": "f0b6ba3f-81bf-46bb-b587-25cc864dab25",
+      "name": "V2 Read Per-Media Insights",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1270,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://graph.instagram.com/'+$json.media_id+'/insights' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "metric",
+              "value": "reach,saved,shares,views"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual V2 Audit Only": {
+      "main": [
+        [
+          {
+            "node": "V2 Read Instagram Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "V2 Read Instagram Account": {
+      "main": [
+        [
+          {
+            "node": "V2 Read Daily Reach",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "V2 Read Daily Reach": {
+      "main": [
+        [
+          {
+            "node": "V2 Read Latest Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "V2 Read Latest Media": {
+      "main": [
+        [
+          {
+            "node": "V2 Select Recent Media IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "V2 Select Recent Media IDs": {
+      "main": [
+        [
+          {
+            "node": "V2 Read Per-Media Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

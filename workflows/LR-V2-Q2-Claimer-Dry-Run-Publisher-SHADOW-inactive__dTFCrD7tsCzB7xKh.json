@@ -1,0 +1,2095 @@
+{
+  "id": "dTFCrD7tsCzB7xKh",
+  "name": "LR V2-Q2 — Claimer / Dry-Run Publisher (SHADOW, inactive)",
+  "description": "SHADOW. QUEUED->PUBLISHING (CAS+verify) -> Q4 dry-run adapter -> DRY_RUN_DONE; postponed ledger insert-if-missing. No HTTP. Inactive. Owner Majed.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "3280d21d-a023-4006-ae37-991029637737",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T12:59:09.608Z",
+  "updatedAt": "2026-11-12T07:41:06.386Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "1b8ad03c-0267-434d-9d37-14ce08a63034",
+      "name": "Every 1 min (inactive)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "81ab4f3f-3c34-4c4b-86a3-00b058a49f1b",
+      "name": "Read V2 Settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bl0jvgb6SXRemPcx",
+          "cachedResultName": "V2_settings"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "a438fcb0-4704-4774-bf13-8f365bbf1a38",
+      "name": "Guard Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const S = {};\nfor (const it of $input.all()) { const r = it.json || {}; if (r.setting_key) S[String(r.setting_key)] = String(r.setting_value ?? ''); }\nconst need = ['mode', 'publish_enabled', 'ig_daily_cap', 'safety_margin', 'upcoming_batch_max', 'cap_cut_order', 'league_priority', 'max_slides'];\nconst missing = need.filter(k => !(k in S) || S[k] === '');\nif (missing.length) throw new Error('GUARD: V2_settings missing ' + missing.join(',') + ' - fail closed, nothing processed');\nif (S.mode !== 'SHADOW' || S.publish_enabled !== 'false') throw new Error('GUARD: requires mode=SHADOW and publish_enabled=false (got ' + S.mode + '/' + S.publish_enabled + ')');\nconst list = v => { const t = String(v).trim(); if (t.startsWith('[')) return JSON.parse(t).map(String); return t.split(',').map(x => x.trim()).filter(Boolean); };\nlet lp = {};\ntry { lp = S.league_priority.trim() ? JSON.parse(S.league_priority) : {}; } catch (e) { throw new Error('GUARD: league_priority is not valid JSON'); }\nconst cap = Number(S.ig_daily_cap), margin = Number(S.safety_margin), batchMax = Number(S.upcoming_batch_max), maxSlides = Number(S.max_slides);\nif (![cap, margin, batchMax, maxSlides].every(Number.isFinite)) throw new Error('GUARD: numeric settings invalid');\nreturn [{ json: { effective_cap: cap - margin, ig_daily_cap: cap, safety_margin: margin, upcoming_batch_max: batchMax, max_slides: maxSlides, cap_cut_order: list(S.cap_cut_order), league_priority: lp, cap_count_scope: 'v2_only', checked_at: new Date().toISOString() } }];\n"
+      }
+    },
+    {
+      "id": "f7d52fab-c135-44b6-a308-bd8b53ee0f42",
+      "name": "Build Lease Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { lock_key: 'QUEUE_CLAIMER_instagram', action: 'ACQUIRE', ttl_seconds: 300 } }];\n"
+      }
+    },
+    {
+      "id": "26fcfffd-cea0-4d79-b7cd-9dcbde8bee8a",
+      "name": "Acquire Lease",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        896,
+        96
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "cRBv2t0VxxgqxTix",
+          "cachedResultName": "LR V2-Q0 — Queue Lease Coordinator"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "1c78e7de-2e5c-4dbb-b8b6-68e859ebee40",
+      "name": "Lease Acquired?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.acquired }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "b97e653b-f09e-44e9-975b-41f4aaa9be59",
+      "name": "Read Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "826eb226-8faa-4712-95fe-8936e223b304",
+      "name": "Plan Claims",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const KEY_APPROVED = /^(upcoming|results|standings|postponed|cancelled|news):(\\d+|all):\\d{4}-\\d{2}-\\d{2}:(post|story|reel)(:(\\d+|agg\\d*|p\\d+))?(:r\\d+)?$/;\nconst keyOk = k => KEY_APPROVED.test(String(k || ''));\nconst ms = v => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : NaN; };\nconst ctype = r => String(r.content_type || '').toUpperCase();\nconst fmt = r => String(r.format || '').toUpperCase();\nconst isIG = r => String(r.platform || '').toLowerCase() === 'instagram';\nconst payloadOf = r => { try { return typeof r.payload_json === 'string' ? JSON.parse(r.payload_json || '{}') : (r.payload_json || {}); } catch (e) { return {}; } };\nconst ksaToMs = s => { const m = String(s || '').match(/^(\\d{4}-\\d{2}-\\d{2})[ T](\\d{2}:\\d{2})/); return m ? Date.parse(m[1] + 'T' + m[2] + ':00+03:00') : NaN; };\nfunction validUntil(r) {\n  const p = payloadOf(r);\n  if (p.valid_until && Number.isFinite(ms(p.valid_until))) return ms(p.valid_until);\n  const ct = ctype(r);\n  if (ct === 'UPCOMING') { const ks = [].concat(p.slides || [], p.rows || []).map(x => ksaToMs(x && x.kickoff_ksa)).filter(Number.isFinite); if (ks.length) return Math.min(...ks); }\n  if (ct === 'UPCOMING' || ct === 'POSTPONED' || ct === 'STANDINGS') { const s = ms(r.scheduled_at); if (Number.isFinite(s)) return s + 24 * 3600000; }\n  return Infinity;\n}\nfunction groupOf(r) {\n  const ct = ctype(r), f = fmt(r);\n  if (ct === 'POSTPONED') return 'postponed_post';\n  if (f === 'STORY') return 'league_story';\n  if (['UPCOMING', 'RESULTS', 'STANDINGS'].includes(ct)) return 'league_post';\n  return ct.toLowerCase() + '_post';\n}\nfunction rankKey(r, cfg) {\n  const order = cfg.cap_cut_order || [];\n  const gi = order.indexOf(groupOf(r)); const g = gi === -1 ? order.length : gi;\n  const lp = cfg.league_priority || {};\n  const lr = lp[String(r.league_id)] ?? (Number.isFinite(Number(r.priority)) ? Number(r.priority) : 99);\n  return [g, Number(lr), ms(r.scheduled_at) || 0, Number(r.id)];\n}\nconst byRank = cfg => (a, b) => { const x = rankKey(a, cfg), y = rankKey(b, cfg); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };\nconst cfg = $('Guard Settings').first().json;\nconst rows = $('Read Queue').all().map(i => i.json).filter(r => r && r.id != null);\nconst now = Date.now(), nowIso = new Date(now).toISOString();\nconst holder = String($workflow.id) + ':' + String($execution.id);\nconst cands = rows.filter(isIG).filter(r => r.status === 'QUEUED' && r.dry_run === true && keyOk(r.publish_key)\n  && Number.isFinite(ms(r.scheduled_at)) && ms(r.scheduled_at) <= now\n  && (!r.next_retry_at || ms(r.next_retry_at) <= now) && !r.claim_token && validUntil(r) > now).sort(byRank(cfg)).slice(0, 10);\nif (!cands.length) return [{ json: { op: 'none', holder } }];\nreturn cands.map(r => ({ json: { op: 'claim', id: r.id, publish_key: r.publish_key, holder, status: 'PUBLISHING',\n  claim_token: holder + ':' + r.id + ':' + Math.random().toString(36).slice(2, 10), claimed_by: holder, claimed_at: nowIso,\n  lease_expires_at: new Date(now + 300000).toISOString(), publishing_started_at: nowIso,\n  attempt_count: (Number(r.attempt_count) || 0) + 1, updated_at: nowIso } }));\n"
+      }
+    },
+    {
+      "id": "b4d1f52e-8214-4b58-bfe1-4cc1152a2a1f",
+      "name": "Has Claims?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "claim",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "1efb7062-9f13-4357-bf0a-ebc2e24f8ba0",
+      "name": "Claim Row (CAS QUEUED->PUBLISHING)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "QUEUED"
+            },
+            {
+              "keyName": "claim_token",
+              "condition": "isEmpty"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.status }}",
+            "claim_token": "={{ $json.claim_token }}",
+            "claimed_by": "={{ $json.claimed_by }}",
+            "claimed_at": "={{ $json.claimed_at }}",
+            "lease_expires_at": "={{ $json.lease_expires_at }}",
+            "publishing_started_at": "={{ $json.publishing_started_at }}",
+            "attempt_count": "={{ $json.attempt_count }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": []
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "0c5d1131-5469-4c9c-bbcf-a054a75e5e7d",
+      "name": "Re-read Claimed Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "cc299cfc-68e5-40df-b2e0-bd9061dd1503",
+      "name": "Verify Claims",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const plan = $('Plan Claims').all().map(i => i.json).filter(p => p.op === 'claim');\nconst rows = $input.all().map(i => i.json).filter(r => r && r.id != null);\nconst byId = Object.fromEntries(rows.map(r => [String(r.id), r]));\nconst won = plan.filter(p => byId[String(p.id)] && byId[String(p.id)].claim_token === p.claim_token && byId[String(p.id)].status === 'PUBLISHING');\nif (!won.length) return [{ json: { op: 'none', lost: plan.map(p => p.publish_key) } }];\nreturn won.map(p => ({ json: { op: 'won', queue_row_id: p.id, claim_token: p.claim_token, publish_key: p.publish_key } }));\n"
+      }
+    },
+    {
+      "id": "73aa3a5f-dc1f-4be9-822d-4f931d6d42f0",
+      "name": "Build Release Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a = $('Acquire Lease').first().json;\nreturn [{ json: { lock_key: a.lock_key, action: 'RELEASE', claim_token: a.claim_token } }];\n"
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6a610ae2-9183-4b6e-9eba-2605b2cf4df3",
+      "name": "Build Release Request (idle)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a = $('Acquire Lease').first().json;\nreturn [{ json: { lock_key: a.lock_key, action: 'RELEASE', claim_token: a.claim_token } }];\n"
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ea4cb313-231b-4b9b-909e-e256ac35a3d8",
+      "name": "Release Lease (idle)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2240,
+        192
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "cRBv2t0VxxgqxTix",
+          "cachedResultName": "LR V2-Q0 — Queue Lease Coordinator"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "17b9c19f-9545-4012-95a8-7ab2e88c247a",
+      "name": "Release Lease",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2912,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "cRBv2t0VxxgqxTix",
+          "cachedResultName": "LR V2-Q0 — Queue Lease Coordinator"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "34204cdc-2cad-4e46-aca7-a3211c9baa73",
+      "name": "Restore Claimed Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3136,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const won = $('Verify Claims').all().map(i => i.json).filter(x => x.op === 'won');\nif (!won.length) return [{ json: { op: 'none' } }];\nreturn won.map(x => ({ json: { queue_row_id: x.queue_row_id, claim_token: x.claim_token } }));\n"
+      }
+    },
+    {
+      "id": "bae264fa-6204-4454-86bc-0539284b009c",
+      "name": "Any Claim Won?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3360,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.queue_row_id }}",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "e0e3170c-95da-4fd9-809f-fc3d9417d241",
+      "name": "IG Dry-Run Adapter",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3584,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "BlUuGLXQigTJoR0P",
+          "cachedResultName": "LR V2-Q4 — IG Dry-Run Adapter"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "20d80a8c-e7df-45bb-9ef6-fcfea9b595a0",
+      "name": "Plan Finalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3808,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const sent = $('Restore Claimed Items').all().map(i => i.json);\nconst resItems = $input.all();\nconst nowIso = new Date().toISOString();\nconst out = [];\nconst adapter_errors = [];\nsent.forEach((s, i) => {\n  if (!s || s.op === 'none' || s.queue_row_id == null) return;\n  const item = resItems[i] || {};\n  const r = item.json || {};\n  const outer = item.error;\n  const outerMsg = outer == null || outer === '' ? '' : String((outer && outer.message) || outer);\n  if (r.written === true && Number(r.queue_row_id) === Number(s.queue_row_id)) {\n    out.push({ op: 'finalize', id: s.queue_row_id, claim_token: s.claim_token, status: 'DRY_RUN_DONE', status_reason: String(r.verdict || 'DRY_RUN_DONE'), lease_expires_at: null, updated_at: nowIso });\n    return;\n  }\n  adapter_errors.push({\n    queue_row_id: s.queue_row_id,\n    error: outerMsg || String(r.error || r.reason || r.message || 'adapter_rejected')\n  });\n});\nif (!out.length) return [{ json: { op: 'none', adapter_results: resItems.length, adapter_errors } }];\nout[0] = Object.assign({}, out[0], { adapter_errors });\nreturn out.map(o => ({ json: o }));\n"
+      }
+    },
+    {
+      "id": "1708a44d-a2cc-44cd-80ee-718fc146e646",
+      "name": "Has Finalize?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4032,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "finalize",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "de067a95-805a-435f-8ea8-d80f596d226c",
+      "name": "Mark DRY_RUN_DONE (CAS)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4256,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "claim_token",
+              "condition": "eq",
+              "keyValue": "={{ $json.claim_token }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "PUBLISHING"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.status }}",
+            "status_reason": "={{ $json.status_reason }}",
+            "lease_expires_at": "={{ $json.lease_expires_at }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": []
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c8a4914f-8124-4580-9087-1a13ff7bacc0",
+      "name": "Read Postponed Ledger",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4480,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ZUDyNI4dVOS9OGTa",
+          "cachedResultName": "V2_postponed_ledger"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b7517a2c-6794-4eb8-ab5f-09ad867fc6f6",
+      "name": "Plan Ledger Inserts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4704,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const ctype = r => String(r.content_type || '').toUpperCase();\nconst payloadOf = r => { try { return typeof r.payload_json === 'string' ? JSON.parse(r.payload_json || '{}') : (r.payload_json || {}); } catch (e) { return {}; } };\nfunction isEmptyItem(x) {\n  if (x == null || typeof x !== 'object') return true;\n  return Object.keys(x).every(k => x[k] == null || x[k] === '');\n}\nfunction ledgerReadFailed(items) {\n  const list = items || [];\n  if (list.some(i => i && i.error != null && i.error !== '')) return 'ledger_read_failed';\n  const rows = list.map(i => (i && i.json) || {});\n  // J32: 'Ledger Read Gate' feeds Read Postponed Ledger a constant sentinel. A failed\n  // read (continueRegularOutput) echoes its input, so the sentinel coming back means\n  // the read failed, even with no outer error field. A real empty read yields {}.\n  if (rows.some(r => r && r.gate === 'ledger_read')) return 'ledger_read_failed';\n  if (!rows.length) return null;\n  if (rows.length === 1 && isEmptyItem(rows[0])) return null;\n  if (rows.every(r => r && r.fixture_id != null && String(r.fixture_id) !== '')) return null;\n  return 'ledger_read_failed';\n}\nfunction rowsWithId(name) {\n  try { return $(name).all().map(i => i.json).filter(r => r && r.id != null); } catch (e) { return []; }\n}\nlet confirm = {};\ntry { confirm = $('Confirm Finalize Re-read').first().json || {}; } catch (e) { confirm = {}; }\nconst confirmedDone = Array.isArray(confirm.confirmed) ? confirm.confirmed.filter(d => d && d.id != null) : [];\nconst ledgerFail = ledgerReadFailed($input.all());\nif (ledgerFail) return [{ json: { op: 'error', error: ledgerFail, confirmed_count: confirmedDone.length } }];\nconst after = [...rowsWithId('Re-read Queue After Finalize'), ...rowsWithId('Re-read Queue After Finalize (retry)')];\nconst q = Object.fromEntries(after.filter(r => r && r.status === 'DRY_RUN_DONE').map(r => [String(r.id), r]));\nconst ledger = $input.all().map(i => i.json).filter(r => r && r.fixture_id != null);\nconst have = new Set(ledger.map(l => String(l.fixture_id) + '|' + String(l.original_kickoff_riyadh || '') + '|' + String(l.is_test === true)));\nconst nowIso = new Date().toISOString();\nconst ins = [];\nfor (const d of confirmedDone) {\n  const r = q[String(d.id)];\n  if (!r || ctype(r) !== 'POSTPONED') continue;\n  const p = payloadOf(r);\n  for (const s of [].concat(p.slides || [], p.rows || [])) {\n    if (!s || s.fixture_id == null) continue;\n    const m = String(s.kickoff_ksa || '').match(/^(\\d{4}-\\d{2}-\\d{2})[ T](\\d{2}:\\d{2})/);\n    const ko = m ? m[1] + 'T' + m[2] + ':00+03:00' : '';\n    const isTest = r.is_test === true;\n    const k = String(s.fixture_id) + '|' + ko + '|' + String(isTest);\n    if (have.has(k)) continue;\n    have.add(k);\n    const leagueId = String(s.league_id ?? s.competition_id ?? (r.league_id && r.league_id !== '0' ? r.league_id : '') ?? '');\n    ins.push({ fixture_id: String(s.fixture_id), league_id: leagueId, first_posted_date_riyadh: String(r.slot_date_riyadh || ''), publish_key: String(r.publish_key), detected_status: 'PST', original_kickoff_riyadh: ko, is_test: isTest, created_at: nowIso });\n  }\n}\nif (!ins.length) return [{ json: { op: 'none', skipped: confirm.error || null, confirmed_count: confirmedDone.length } }];\nreturn ins.map(x => ({ json: { op: 'insert', ...x } }));\n"
+      }
+    },
+    {
+      "id": "1a3e6e51-db6f-43a8-8a68-622dc9a702cd",
+      "name": "Has Ledger Inserts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4928,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "insert",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "df2c6884-cc8c-4883-a135-bb462f13f0a1",
+      "name": "Insert Ledger Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5152,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ZUDyNI4dVOS9OGTa",
+          "cachedResultName": "V2_postponed_ledger"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "fixture_id": "={{ $json.fixture_id }}",
+            "league_id": "={{ $json.league_id }}",
+            "first_posted_date_riyadh": "={{ $json.first_posted_date_riyadh }}",
+            "publish_key": "={{ $json.publish_key }}",
+            "detected_status": "={{ $json.detected_status }}",
+            "original_kickoff_riyadh": "={{ $json.original_kickoff_riyadh }}",
+            "is_test": "={{ $json.is_test }}",
+            "created_at": "={{ $json.created_at }}"
+          },
+          "schema": []
+        }
+      }
+    },
+    {
+      "id": "6f0c9052-3d56-42d8-911e-2e34a6e4308a",
+      "name": "Sticky Note 6fb6d0b9",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2512,
+        192
+      ],
+      "parameters": {
+        "content": "## LR V2-Q2 Claimer / Publisher (SHADOW, inactive)\nQUEUED (due, dry_run=true) -> PUBLISHING via CAS (id+status+empty claim_token), verify by re-read, release lease, then call Q4 adapter per row.\nAdapter wrote result -> DRY_RUN_DONE (CAS on claim_token+PUBLISHING). Adapter error -> row stays PUBLISHING; Q3 Reaper requeues after lease.\nPOSTPONED done -> V2_postponed_ledger insert-if-missing (fixture_id+original kickoff).\nNo cap check here (cap is taken at QUEUED). No HTTP. Owner: Majed.",
+        "color": 4
+      }
+    },
+    {
+      "id": "2ab05b29-d775-4989-a5ab-b8188f0a7229",
+      "name": "Re-read Queue After Finalize",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4368,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "98ada494-c885-43e3-8d70-9221ef23aa49",
+      "name": "Log Tables Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        240
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: {\n  v2_runs_table_id: '6iHNKrmxmeTjKWIv',\n  v2_state_transitions_table_id: 'WQ9IX7oTdOOWJjjt',\n  v2_publish_queue_table_id: '4uFYDFxF5nOptshQ',\n  v2_queue_locks_table_id: 'rADCPy4y0qXbcSY5',\n  v2_settings_table_id: 'bl0jvgb6SXRemPcx',\n  v2_postponed_ledger_table_id: 'ZUDyNI4dVOS9OGTa'\n} }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "bb1319cd-089e-4c6a-b284-52c8fc3bb3b4",
+      "name": "Build Logs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5488,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const nowIso = new Date().toISOString();\nconst runId = 'Q2_' + nowIso.replace(/[-:TZ.]/g, '').slice(0, 15) + '_' + String($execution.id);\nconst actor = 'LR V2-Q2 Claimer / Dry-Run Publisher';\nfunction itemList(name) {\n  try { return $(name).all(); } catch (e) { return []; }\n}\nfunction rowsOf(name) {\n  return itemList(name).map(i => (i && i.json) || {});\n}\nfunction isEmptyItem(x) {\n  if (x == null || typeof x !== 'object') return true;\n  return Object.keys(x).every(k => x[k] == null || x[k] === '');\n}\nfunction isErrorItem(x) {\n  return !!(x && (x.op === 'error' || (x.error && !x.op)));\n}\nfunction queueReadFailed(items) {\n  const list = items || [];\n  if (list.some(i => i && i.error != null && i.error !== '')) return true;\n  const rows = list.map(i => (i && i.json) || {});\n  if (rows.some(isErrorItem)) return true;\n  if (!rows.length) return false;\n  if (rows.length === 1 && isEmptyItem(rows[0])) return false;\n  return !rows.every(r => r && r.publish_key);\n}\nfunction rowsWithId(name) {\n  return rowsOf(name).filter(r => r && r.id != null);\n}\nfunction releaseInfo() {\n  for (const name of ['Release Lease', 'Release Lease (idle)']) {\n    const rows = rowsOf(name);\n    if (!rows.length) continue;\n    const x = rows[0] || {};\n    return { name, released: x.released, reason: x.reason || x.error || null };\n  }\n  return null;\n}\nfunction payloadOf(r) {\n  try { return typeof r.payload_json === 'string' ? JSON.parse(r.payload_json || '{}') : (r.payload_json || {}); } catch (e) { return {}; }\n}\nconst trans = [];\nconst errors = [];\nfunction add(publishKey, from, to, reason, details) {\n  trans.push({\n    kind: 'transition',\n    transition_key: String(publishKey) + '|' + from + '>' + to + '|' + runId,\n    publish_key: String(publishKey || ''),\n    from_status: from,\n    to_status: to,\n    actor,\n    reason,\n    run_id: runId,\n    at: nowIso,\n    details_json: JSON.stringify(details || {})\n  });\n}\nif (queueReadFailed(itemList('Read Queue'))) {\n  errors.push({ where: 'Read Queue', error: 'read_queue_failed' });\n}\nconst claimsPlanned = rowsOf('Plan Claims').filter(x => x.op === 'claim');\nconst won = rowsOf('Verify Claims').filter(x => x.op === 'won');\nconst claimsLost = Math.max(0, claimsPlanned.length - won.length);\nif (won.length > 0 && rowsWithId('Re-read Claimed Rows').length === 0) {\n  errors.push({ where: 'Re-read Claimed Rows', error: 'reread_empty_or_failed' });\n}\nconst claimed = rowsOf('Re-read Claimed Rows');\nconst byId = Object.fromEntries(claimed.filter(r => r && r.id != null).map(r => [String(r.id), r]));\nfor (const w of won) {\n  const r = byId[String(w.queue_row_id)];\n  if (r && r.status === 'PUBLISHING' && r.claim_token === w.claim_token) {\n    add(w.publish_key || r.publish_key, 'QUEUED', 'PUBLISHING', 'CLAIM_WON', { queue_row_id: w.queue_row_id });\n  }\n}\nconst finalized = rowsOf('Plan Finalize').filter(x => x.op === 'finalize');\nconst adapterErrs = [];\nfor (const x of rowsOf('Plan Finalize')) {\n  if (Array.isArray(x.adapter_errors)) {\n    for (const e of x.adapter_errors) adapterErrs.push(e);\n  }\n}\nfor (const e of adapterErrs) {\n  errors.push({ where: 'IG Dry-Run Adapter', error: String(e.error || 'adapter_rejected'), queue_row_id: e.queue_row_id });\n}\nconst confirm = rowsOf('Confirm Finalize Re-read')[0] || {};\nconst confirmedDone = Array.isArray(confirm.confirmed) ? confirm.confirmed : [];\nconst missingDone = Array.isArray(confirm.missing) ? confirm.missing : [];\nconst after = [...rowsWithId('Re-read Queue After Finalize'), ...rowsWithId('Re-read Queue After Finalize (retry)')];\nconst afterById = Object.fromEntries(after.map(r => [String(r.id), r]));\nif (confirm.error || (finalized.length > 0 && confirmedDone.length === 0 && after.length === 0)) {\n  errors.push({\n    where: 'Re-read Queue After Finalize',\n    error: confirm.error || 'finalize_reread_failed',\n    done_count: finalized.length,\n    confirmed_count: confirmedDone.length,\n    missing_count: missingDone.length\n  });\n} else if (missingDone.length) {\n  errors.push({\n    where: 'Re-read Queue After Finalize',\n    error: 'finalize_not_confirmed',\n    done_count: finalized.length,\n    confirmed_count: confirmedDone.length,\n    missing_count: missingDone.length,\n    ids: missingDone.map(d => d.id)\n  });\n}\nfor (const f of confirmedDone) {\n  const r = afterById[String(f.id)] || {};\n  const publishKey = r.publish_key || f.publish_key;\n  const p = payloadOf(r);\n  add(publishKey, 'PUBLISHING', 'DRY_RUN_DONE', f.status_reason || 'DRY_RUN_DONE', {\n    queue_row_id: f.id,\n    inclusion_reason: p.inclusion_reason || null\n  });\n}\nconst pendingPlanned = rowsOf('Emit LEDGER_PENDING').filter(x => x.op === 'mark_pending');\n// LR-007 A: pending_marked = rows Mark LEDGER_PENDING (CAS) actually updated (CAS matched), not Emit's plan.\n// A Data Table update returns the updated rows; 0 matches -> alwaysOutputData {} (no id); a failure with\n// onError=continueRegularOutput echoes the Emit item (op:'mark_pending') with the error outside json.\nconst pendingIds = new Set(pendingPlanned.map(x => String(x.id)));\nconst markItems = itemList('Mark LEDGER_PENDING (CAS)');\nconst markFailed = markItems.filter(i => i && ((i.error != null && i.error !== '') || isErrorItem((i && i.json) || {})));\nconst markedIds = new Set(markItems\n  .filter(i => i && (i.error == null || i.error === ''))\n  .map(i => (i && i.json) || {})\n  .filter(r => r && r.id != null && r.op == null && pendingIds.has(String(r.id)) && String(r.status_reason || '') === 'LEDGER_PENDING')\n  .map(r => String(r.id)));\nif (pendingPlanned.length > 0 && markFailed.length > 0) {\n  errors.push({ where: 'Mark LEDGER_PENDING (CAS)', error: 'mark_pending_failed', planned: pendingPlanned.length, marked: markedIds.size, failed: markFailed.length });\n}\nconst ledgerIns = rowsOf('Plan Ledger Inserts').filter(x => x.op === 'insert' || x.fixture_id);\nfor (const e of rowsOf('Plan Ledger Inserts').filter(isErrorItem)) {\n  errors.push({ where: 'Plan Ledger Inserts', error: String(e.error || 'ledger_read_failed') });\n}\nconst reconcileIns = rowsOf('Plan Reconcile Ledger').filter(x => x.op === 'insert');\nconst reconcileErr = rowsOf('Plan Reconcile Ledger').filter(isErrorItem);\nfor (const e of reconcileErr) {\n  errors.push({ where: 'Plan Reconcile Ledger', error: String(e.error || 'ledger_read_failed') });\n}\n\nconst pendingCleared = rowsOf('Plan Clear LEDGER_PENDING').filter(x => x.op === 'clear_pending');\nconst rel = releaseInfo();\nif (rel && rel.released !== true) {\n  errors.push({ where: rel.name, error: 'release_not_confirmed', released: rel.released ?? null, reason: rel.reason });\n}\nconst planned = trans.filter(t => t.to_status === 'DRY_RUN_DONE').length;\nconst run = {\n  kind: 'run',\n  run_id: runId,\n  workflow: actor,\n  mode: 'SHADOW',\n  started_at: nowIso,\n  finished_at: nowIso,\n  planned_count: planned,\n  skipped_count: 0,\n  cap_remaining: null,\n  summary_json: JSON.stringify({\n    run_id: runId,\n    claims_won: won.length,\n    claims_planned: claimsPlanned.length,\n    claims_lost: claimsLost,\n    finalized: planned,\n    ledger_planned: ledgerIns.length,\n    transitions: trans.length,\n    errors,\n    release: rel ? { released: rel.released === true, reason: rel.reason } : null,\n    finalize: {\n      confirmed: confirmedDone.length,\n      missing: missingDone.length,\n      pending_marked: markedIds.size,\n      pending_mark_planned: pendingPlanned.length,\n      reread_retry_used: confirm.reread_retry_used === true\n    },\n    reconciliation: {\n      ledger_planned: reconcileIns.length,\n      pending_cleared: pendingCleared.length,\n      inserted_keys: reconcileIns.map(x => String(x.fixture_id) + '|' + String(x.original_kickoff_riyadh || ''))\n    }\n  })\n};\nconst hasWork = won.length > 0 || planned > 0 || ledgerIns.length > 0 || claimsPlanned.length > 0 || errors.length > 0 || reconcileIns.length > 0 || pendingCleared.length > 0 || pendingPlanned.length > 0;\n// LR-005 / J30: do not dampen a reconcile-only ledger_read_failed into a skip on its FIRST occurrence.\n// A skip item has no summary_json, so ledger_read_failed would not be recorded in\n// summary_json.errors (J26 and Adel's acceptance).\n// LR-007 B: damping of REPEATED reconcile-only failures (pending present, ledger read failing every minute).\n//   Applies only when the run's sole error is Plan Reconcile Ledger ledger_read_failed and there is no other work.\n//   State: workflow static data (global).q2_reconcile_fail = { sig, first_at, last_logged_at, suppressed }.\n//   - first failure (no state, or different sig) -> write the run row (error in summary_json.errors), store state.\n//   - same sig within DAMP_MS (60 min) of last_logged_at -> kind:'skip' (no v2_runs row), suppressed += 1.\n//   - same sig after DAMP_MS -> write the run row again with damping.suppressed_since_last_log, reset the window.\n//   - any other run (success, other work, other errors) -> clear the state, so the next failure logs at once.\n//   Fail-open: if static data is unavailable (manual/test runs do not persist it) every failure is logged.\n//   The reconcile is still attempted every run; only the logging is damped. No table reads or writes added.\nconst DAMP_MS = 60 * 60 * 1000;\nlet damp = null;\ntry { damp = typeof $getWorkflowStaticData === 'function' ? $getWorkflowStaticData('global') : null; } catch (e) { damp = null; }\nconst reconcileOnlyFail = reconcileErr.length > 0 && errors.length > 0\n  && errors.every(e => e.where === 'Plan Reconcile Ledger' && e.error === 'ledger_read_failed')\n  && trans.length === 0 && won.length === 0 && planned === 0 && ledgerIns.length === 0 && claimsPlanned.length === 0\n  && reconcileIns.length === 0 && pendingCleared.length === 0 && pendingPlanned.length === 0 && finalized.length === 0;\nif (damp && typeof damp === 'object') {\n  const nowMs = Date.parse(nowIso);\n  if (reconcileOnlyFail) {\n    const e0 = reconcileErr[0] || {};\n    const sig = 'ledger_read_failed|pending=' + String(e0.pending ?? '') + '|published=' + String(e0.published ?? '');\n    const st = damp.q2_reconcile_fail;\n    if (st && st.sig === sig && Number.isFinite(Number(st.last_logged_at)) && nowMs - Number(st.last_logged_at) < DAMP_MS) {\n      st.suppressed = Number(st.suppressed || 0) + 1;\n      return [{ json: { kind: 'skip', skipped_reason: 'reconcile_read_failed_damped', suppressed: st.suppressed } }];\n    }\n    const suppressed = st && st.sig === sig ? Number(st.suppressed || 0) : 0;\n    const firstAt = st && st.sig === sig ? st.first_at : nowIso;\n    damp.q2_reconcile_fail = { sig, first_at: firstAt, last_logged_at: nowMs, suppressed: 0 };\n    const sj = JSON.parse(run.summary_json);\n    sj.damping = { policy: 'reconcile_ledger_read_failed_1_per_60min', window_min: 60, first_failure_at: firstAt, suppressed_since_last_log: suppressed };\n    run.summary_json = JSON.stringify(sj);\n  } else if (damp.q2_reconcile_fail) {\n    delete damp.q2_reconcile_fail;\n  }\n}\nif (!hasWork && trans.length === 0) return [{ json: { kind: 'skip' } }];\nconst out = trans.filter(x => String(x.from_status || '') !== String(x.to_status || ''));\nif (hasWork) out.push(run);\nif (!out.length) return [{ json: { kind: 'skip' } }];\nreturn out.map(x => ({ json: x }));\n"
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "a96d1cbe-44b3-40e5-9ce4-49af4b88f646",
+      "name": "Has Transitions?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5712,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "transition",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "ae075b00-f93f-4f4c-a5aa-3307935ae6fc",
+      "name": "Insert State Transitions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5936,
+        16
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WQ9IX7oTdOOWJjjt",
+          "cachedResultName": "v2_state_transitions"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "transition_key": "={{ $json.transition_key }}",
+            "publish_key": "={{ $json.publish_key }}",
+            "from_status": "={{ $json.from_status }}",
+            "to_status": "={{ $json.to_status }}",
+            "actor": "={{ $json.actor }}",
+            "reason": "={{ $json.reason }}",
+            "run_id": "={{ $json.run_id }}",
+            "at": "={{ $json.at }}",
+            "details_json": "={{ $json.details_json }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "12241353-cae4-4025-a4fa-44198f02a6a6",
+      "name": "Build Run Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6160,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $('Build Logs').all().map(i => i.json);\nconst run = items.find(x => x.kind === 'run');\nif (!run) throw new Error('LOG: missing v2_runs row from Build Logs');\nconst row = Object.assign({}, run);\ndelete row.kind;\nreturn [{ json: row }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "62dfb19f-2740-45ce-8a2e-3c83845022ad",
+      "name": "Insert v2_runs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        6384,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "6iHNKrmxmeTjKWIv",
+          "cachedResultName": "v2_runs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "run_id": "={{ $json.run_id }}",
+            "workflow": "={{ $json.workflow }}",
+            "mode": "={{ $json.mode }}",
+            "started_at": "={{ $json.started_at }}",
+            "finished_at": "={{ $json.finished_at }}",
+            "planned_count": "={{ $json.planned_count }}",
+            "skipped_count": "={{ $json.skipped_count }}",
+            "cap_remaining": "={{ $json.cap_remaining }}",
+            "summary_json": "={{ $json.summary_json }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "2aca69e9-c63c-4f0b-9806-1d36a63677e1",
+      "name": "Build Lease Busy Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        280
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const nowIso = new Date().toISOString();\nconst a = $('Acquire Lease').first().json || {};\nconst req = $('Build Lease Request').first().json || {};\nconst key = String(a.lock_key || req.lock_key || '');\nconst map = {\n  QUEUE_ENQUEUER: { prefix: 'Q1', actor: 'LR V2-Q1 Queue Step' },\n  QUEUE_CLAIMER_instagram: { prefix: 'Q2', actor: 'LR V2-Q2 Claimer / Dry-Run Publisher' },\n  QUEUE_REAPER: { prefix: 'Q3', actor: 'LR V2-Q3 Reaper' }\n};\nconst m = map[key] || { prefix: 'Q', actor: 'LR V2' };\nconst runId = m.prefix + '_' + nowIso.replace(/[-:TZ.]/g, '').slice(0, 15) + '_' + String($execution.id);\nreturn [{ json: {\n  run_id: runId,\n  workflow: m.actor,\n  mode: 'SHADOW',\n  started_at: nowIso,\n  finished_at: nowIso,\n  planned_count: 0,\n  skipped_count: 1,\n  cap_remaining: null,\n  summary_json: JSON.stringify({ run_id: runId, reason: 'LEASE_BUSY', acquired: false, lock_key: key, detail: a.reason || a.message || 'BUSY' })\n} }];\n"
+      }
+    },
+    {
+      "id": "4e0d4f42-0fd6-41ca-96e6-22376e9aa499",
+      "name": "Insert v2_runs (LEASE_BUSY)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        280
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "6iHNKrmxmeTjKWIv",
+          "cachedResultName": "v2_runs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "run_id": "={{ $json.run_id }}",
+            "workflow": "={{ $json.workflow }}",
+            "mode": "={{ $json.mode }}",
+            "started_at": "={{ $json.started_at }}",
+            "finished_at": "={{ $json.finished_at }}",
+            "planned_count": "={{ $json.planned_count }}",
+            "skipped_count": "={{ $json.skipped_count }}",
+            "cap_remaining": "={{ $json.cap_remaining }}",
+            "summary_json": "={{ $json.summary_json }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "ad5cf23e-15dc-4b6c-8737-ddf8a7377b5b",
+      "name": "Run Summary (LEASE_BUSY)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        280
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { run: String($workflow.id) + ':' + String($execution.id), reason: 'LEASE_BUSY', log: $input.first().json } }];"
+      }
+    },
+    {
+      "id": "79a8a39a-edb5-4f1d-a9ba-2f5b3a7a3baf",
+      "name": "Has Run To Log?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6160,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "run",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "2373c2f1-faf8-4c20-ba91-a2e2e217aa6f",
+      "name": "Build Run Row (no trans)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6384,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $('Build Logs').all().map(i => i.json);\nif (items.some(x => x.kind === 'transition')) return [];\nconst run = items.find(x => x.kind === 'run');\nif (!run) return [];\nconst row = Object.assign({}, run);\ndelete row.kind;\nreturn [{ json: row }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "4f9c276e-aeee-4763-9cdb-85ef97c36a84",
+      "name": "Insert v2_runs (no trans)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        6608,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "6iHNKrmxmeTjKWIv",
+          "cachedResultName": "v2_runs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "run_id": "={{ $json.run_id }}",
+            "workflow": "={{ $json.workflow }}",
+            "mode": "={{ $json.mode }}",
+            "started_at": "={{ $json.started_at }}",
+            "finished_at": "={{ $json.finished_at }}",
+            "planned_count": "={{ $json.planned_count }}",
+            "skipped_count": "={{ $json.skipped_count }}",
+            "cap_remaining": "={{ $json.cap_remaining }}",
+            "summary_json": "={{ $json.summary_json }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "7650bd84-b597-41c1-997a-dc9f2c0e95d0",
+      "name": "No Run To Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6384,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { logged: false, reason: 'empty_run_skipped' } }];"
+      }
+    },
+    {
+      "id": "0c87cf34-d571-4474-be49-170a62619d1b",
+      "name": "Re-read Queue After Finalize (retry)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4480,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "f4108029-b346-4f45-9da0-4049650951a0",
+      "name": "Confirm Finalize Re-read",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4592,
+        80
+      ],
+      "parameters": {
+        "jsCode": "function rowsWithId(name) {\n  try { return $(name).all().map(i => i.json).filter(r => r && r.id != null); } catch (e) { return []; }\n}\nlet done = [];\ntry { done = $('Plan Finalize').all().map(i => i.json).filter(x => x.op === 'finalize'); } catch (e) { done = []; }\nconst a = rowsWithId('Re-read Queue After Finalize');\nconst b = rowsWithId('Re-read Queue After Finalize (retry)');\nconst byId = Object.fromEntries([...a, ...b].map(r => [String(r.id), r]));\nconst confirmed = done.filter(d => {\n  const r = byId[String(d.id)];\n  return !!(r && r.status === 'DRY_RUN_DONE');\n});\nconst missing = done.filter(d => !confirmed.some(c => String(c.id) === String(d.id)));\nif (!done.length) return [{ json: { op: 'none', confirmed: [], missing: [], confirmed_count: 0, missing_count: 0, done_count: 0 } }];\nlet op = 'ok';\nlet error = null;\nif (!a.length && !b.length) { op = 'error'; error = 'finalize_reread_failed'; }\nelse if (missing.length && confirmed.length) { op = 'partial'; error = 'finalize_not_confirmed'; }\nelse if (missing.length) { op = 'error'; error = 'finalize_not_confirmed'; }\nreturn [{ json: { op, error, done_count: done.length, confirmed_count: confirmed.length, missing_count: missing.length, confirmed, missing, reread_retry_used: b.length > 0 } }];\n",
+        "mode": "runOnceForAllItems"
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "23120dd9-6637-4013-b23b-b03913cc3073",
+      "name": "Read Postponed Ledger (start)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        280
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ZUDyNI4dVOS9OGTa",
+          "cachedResultName": "V2_postponed_ledger"
+        },
+        "returnAll": true
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "4a43c0a4-becd-46e1-be9a-ae34b276d6a5",
+      "name": "Plan Reconcile Ledger",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        280
+      ],
+      "parameters": {
+        "jsCode": "const ctype = r => String(r.content_type || '').toUpperCase();\nconst payloadOf = r => { try { return typeof r.payload_json === 'string' ? JSON.parse(r.payload_json || '{}') : (r.payload_json || {}); } catch (e) { return {}; } };\nfunction isEmptyItem(x) {\n  if (x == null || typeof x !== 'object') return true;\n  return Object.keys(x).every(k => x[k] == null || x[k] === '');\n}\nfunction itemList(name) {\n  try { return $(name).all(); } catch (e) {\n    return [{ json: { op: 'error', error: 'no run data ' + name + ': ' + String((e && e.message) || e) }, error: e }];\n  }\n}\nfunction ledgerReadFailed(items) {\n  const list = items || [];\n  if (list.some(i => i && i.error != null && i.error !== '')) return 'ledger_read_failed';\n  const rows = list.map(i => (i && i.json) || {});\n  if (!rows.length) return null;\n  if (rows.length === 1 && isEmptyItem(rows[0])) return null;\n  if (rows.every(r => r && r.fixture_id != null && String(r.fixture_id) !== '')) return null;\n  return 'ledger_read_failed';\n}\nfunction rowsWithId(name) {\n  return itemList(name).map(i => (i && i.json) || {}).filter(r => r && r.id != null);\n}\nfunction fixtureLines(r) {\n  const p = payloadOf(r);\n  const out = [];\n  for (const s of [].concat(p.slides || [], p.rows || [])) {\n    if (!s || s.fixture_id == null) continue;\n    const m = String(s.kickoff_ksa || '').match(/^(\\d{4}-\\d{2}-\\d{2})[ T](\\d{2}:\\d{2})/);\n    const ko = m ? m[1] + 'T' + m[2] + ':00+03:00' : '';\n    const isTest = r.is_test === true;\n    const k = String(s.fixture_id) + '|' + ko + '|' + String(isTest);\n    const leagueId = String(s.league_id ?? s.competition_id ?? (r.league_id && r.league_id !== '0' ? r.league_id : '') ?? '');\n    out.push({ k, fixture_id: String(s.fixture_id), league_id: leagueId, ko, isTest });\n  }\n  return out;\n}\nconst queue = rowsWithId('Read Queue');\nconst pending = queue.filter(r => ctype(r) === 'POSTPONED' && String(r.status || '') === 'DRY_RUN_DONE' && String(r.status_reason || '') === 'LEDGER_PENDING');\nconst published = queue.filter(r => ctype(r) === 'POSTPONED' && String(r.status || '') === 'PUBLISHED');\nconst targets = pending.concat(published);\nif (!targets.length) return [{ json: { op: 'none', scanned: 0, pending: 0, published: 0 } }];\nconst ledgerItems = itemList('Read Postponed Ledger (start)');\nconst ledgerFail = ledgerReadFailed(ledgerItems);\nif (ledgerFail) {\n  return [{ json: { op: 'error', error: ledgerFail, pending: pending.length, published: published.length } }];\n}\nconst ledger = ledgerItems.map(i => (i && i.json) || {}).filter(r => r && r.fixture_id != null);\nconst have = new Set(ledger.map(l => String(l.fixture_id) + '|' + String(l.original_kickoff_riyadh || '') + '|' + String(l.is_test === true)));\nconst nowIso = new Date().toISOString();\nconst ins = [];\nfor (const r of targets) {\n  for (const s of fixtureLines(r)) {\n    if (have.has(s.k)) continue;\n    have.add(s.k);\n    ins.push({\n      op: 'insert',\n      queue_row_id: r.id,\n      fixture_id: s.fixture_id,\n      league_id: s.league_id,\n      first_posted_date_riyadh: String(r.slot_date_riyadh || ''),\n      publish_key: String(r.publish_key),\n      detected_status: 'PST',\n      original_kickoff_riyadh: s.ko,\n      is_test: s.isTest,\n      created_at: nowIso\n    });\n  }\n}\nif (!ins.length) return [{ json: { op: 'none', scanned: targets.length, pending: pending.length, published: published.length } }];\nreturn ins.map(x => ({ json: x }));\n",
+        "mode": "runOnceForAllItems"
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "46370f48-4f6f-4532-b8f6-e419ec146aec",
+      "name": "Has Reconcile Inserts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "insert",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "de828d1e-2175-44a1-a5d9-428ba7e7bbba",
+      "name": "Insert Ledger (Reconcile)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ZUDyNI4dVOS9OGTa",
+          "cachedResultName": "V2_postponed_ledger"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "fixture_id": "={{ $json.fixture_id }}",
+            "league_id": "={{ $json.league_id }}",
+            "first_posted_date_riyadh": "={{ $json.first_posted_date_riyadh }}",
+            "publish_key": "={{ $json.publish_key }}",
+            "detected_status": "={{ $json.detected_status }}",
+            "original_kickoff_riyadh": "={{ $json.original_kickoff_riyadh }}",
+            "is_test": "={{ $json.is_test }}",
+            "created_at": "={{ $json.created_at }}"
+          },
+          "schema": []
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "26c3fcfa-697f-40b3-a688-260236da09e3",
+      "name": "Re-read Ledger After Reconcile",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ZUDyNI4dVOS9OGTa",
+          "cachedResultName": "V2_postponed_ledger"
+        },
+        "returnAll": true
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "788bd4d6-1c01-4f3a-96fb-36bf7e6a8dda",
+      "name": "Plan Clear LEDGER_PENDING",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        280
+      ],
+      "parameters": {
+        "jsCode": "const ctype = r => String(r.content_type || '').toUpperCase();\nconst payloadOf = r => { try { return typeof r.payload_json === 'string' ? JSON.parse(r.payload_json || '{}') : (r.payload_json || {}); } catch (e) { return {}; } };\nfunction rowsOf(name) {\n  try { return $(name).all().map(i => i.json); } catch (e) { return []; }\n}\nfunction rowsWithId(name) {\n  return rowsOf(name).filter(r => r && r.id != null);\n}\nfunction ledgerKey(fixture_id, ko, isTest) {\n  return String(fixture_id) + '|' + String(ko || '') + '|' + String(isTest === true);\n}\nlet ledger = rowsOf('Re-read Ledger After Reconcile').filter(r => r && r.fixture_id != null);\nif (!ledger.length) ledger = rowsOf('Read Postponed Ledger (start)').filter(r => r && r.fixture_id != null);\nconst have = new Set(ledger.map(l => ledgerKey(l.fixture_id, l.original_kickoff_riyadh, l.is_test === true)));\nconst nowIso = new Date().toISOString();\nconst out = [];\nfor (const r of rowsWithId('Read Queue')) {\n  if (ctype(r) !== 'POSTPONED' || String(r.status || '') !== 'DRY_RUN_DONE') continue;\n  if (String(r.status_reason || '') !== 'LEDGER_PENDING') continue;\n  const p = payloadOf(r);\n  const keys = [];\n  for (const s of [].concat(p.slides || [], p.rows || [])) {\n    if (!s || s.fixture_id == null) continue;\n    const m = String(s.kickoff_ksa || '').match(/^(\\d{4}-\\d{2}-\\d{2})[ T](\\d{2}:\\d{2})/);\n    const ko = m ? m[1] + 'T' + m[2] + ':00+03:00' : '';\n    keys.push(ledgerKey(s.fixture_id, ko, r.is_test === true));\n  }\n  if (!keys.length || !keys.every(k => have.has(k))) continue;\n  out.push({ op: 'clear_pending', id: r.id, status: 'DRY_RUN_DONE', old_reason: 'LEDGER_PENDING', status_reason: 'DRY_RUN_DONE', updated_at: nowIso });\n}\nif (!out.length) return [{ json: { op: 'none' } }];\nreturn out.map(x => ({ json: x }));\n",
+        "mode": "runOnceForAllItems"
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "2d6ef806-c91b-4a51-aecc-8f5dab2845b8",
+      "name": "Has Clear Pending?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2464,
+        280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "clear_pending",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "6fbeda76-41e6-45cf-80da-a932047ee54d",
+      "name": "Clear LEDGER_PENDING (CAS)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "DRY_RUN_DONE"
+            },
+            {
+              "keyName": "status_reason",
+              "condition": "eq",
+              "keyValue": "LEDGER_PENDING"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status_reason": "={{ $json.status_reason }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": []
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "bcc8f812-659a-45b7-a6ce-295fdc3574f1",
+      "name": "Route Finalize Re-read",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4480,
+        80
+      ],
+      "parameters": {
+        "jsCode": "function rowsWithId() {\n  return $input.all().map(i => i.json).filter(r => r && r.id != null);\n}\nconst rows = rowsWithId();\nreturn [{ json: { op: rows.length ? 'ok' : 'retry', count: rows.length } }];\n",
+        "mode": "runOnceForAllItems"
+      },
+      "alwaysOutputData": true,
+      "executeOnce": false
+    },
+    {
+      "id": "06525023-07eb-4b54-8cd4-1f14bf278401",
+      "name": "Has First Re-read?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4592,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "ok",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "19e9ab75-ab33-41e0-9e34-6d8a219b094d",
+      "name": "Wait Before Finalize Re-read",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4480,
+        200
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "webhookId": "da6bb0e5-7fec-45e9-80e8-23425baea54e"
+    },
+    {
+      "id": "8c776ea5-99a3-41de-848a-00f923455985",
+      "name": "Emit LEDGER_PENDING",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4928,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const c = $input.first() ? $input.first().json : {};\nconst list = Array.isArray(c.missing) ? c.missing : [];\nconst nowIso = new Date().toISOString();\nif (!list.length) return [{ json: { op: 'none' } }];\nreturn list.map(d => ({ json: {\n  op: 'mark_pending',\n  id: d.id,\n  claim_token: d.claim_token,\n  status_reason: 'LEDGER_PENDING',\n  updated_at: nowIso\n} }));\n",
+        "mode": "runOnceForAllItems"
+      },
+      "alwaysOutputData": true,
+      "executeOnce": false
+    },
+    {
+      "id": "bc028c13-6bd5-48e0-8dbe-0bae4b712d20",
+      "name": "Has Pending Marks?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5152,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "mark_pending",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "46701947-c19b-4412-8f96-6e809376b55c",
+      "name": "Mark LEDGER_PENDING (CAS)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5376,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "claim_token",
+              "condition": "eq",
+              "keyValue": "={{ $json.claim_token }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "DRY_RUN_DONE"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status_reason": "={{ $json.status_reason }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": []
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c81bb127-9c9c-4971-9c7e-fc8b464ae2da",
+      "name": "Ledger Read Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4368,
+        -128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// J32 gate (finalize path only). Emits one constant sentinel in front of\n// 'Read Postponed Ledger'. That Data Table get uses onError=continueRegularOutput,\n// which echoes its INPUT item on failure. Without this gate the input could be\n// Mark LEDGER_PENDING (CAS)'s {} (0 rows matched + alwaysOutputData), and a failed\n// read with no outer error field looked like an empty ledger -> duplicate inserts.\n// 'Plan Ledger Inserts' treats { gate: 'ledger_read' } coming back as ledger_read_failed.\nreturn [{ json: { gate: 'ledger_read' } }];\n"
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Every 1 min (inactive)": {
+      "main": [
+        [
+          {
+            "node": "Read V2 Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read V2 Settings": {
+      "main": [
+        [
+          {
+            "node": "Guard Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Lease Request": {
+      "main": [
+        [
+          {
+            "node": "Acquire Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acquire Lease": {
+      "main": [
+        [
+          {
+            "node": "Lease Acquired?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lease Acquired?": {
+      "main": [
+        [
+          {
+            "node": "Read Queue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Lease Busy Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Claims": {
+      "main": [
+        [
+          {
+            "node": "Has Claims?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Claims?": {
+      "main": [
+        [
+          {
+            "node": "Claim Row (CAS QUEUED->PUBLISHING)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Release Request (idle)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Row (CAS QUEUED->PUBLISHING)": {
+      "main": [
+        [
+          {
+            "node": "Re-read Claimed Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read Claimed Rows": {
+      "main": [
+        [
+          {
+            "node": "Verify Claims",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Claims": {
+      "main": [
+        [
+          {
+            "node": "Build Release Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Release Request": {
+      "main": [
+        [
+          {
+            "node": "Release Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Release Request (idle)": {
+      "main": [
+        [
+          {
+            "node": "Release Lease (idle)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release Lease": {
+      "main": [
+        [
+          {
+            "node": "Restore Claimed Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore Claimed Items": {
+      "main": [
+        [
+          {
+            "node": "Any Claim Won?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Claim Won?": {
+      "main": [
+        [
+          {
+            "node": "IG Dry-Run Adapter",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Dry-Run Adapter": {
+      "main": [
+        [
+          {
+            "node": "Plan Finalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Finalize": {
+      "main": [
+        [
+          {
+            "node": "Has Finalize?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Finalize?": {
+      "main": [
+        [
+          {
+            "node": "Mark DRY_RUN_DONE (CAS)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Postponed Ledger": {
+      "main": [
+        [
+          {
+            "node": "Plan Ledger Inserts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Ledger Inserts": {
+      "main": [
+        [
+          {
+            "node": "Has Ledger Inserts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Ledger Inserts?": {
+      "main": [
+        [
+          {
+            "node": "Insert Ledger Rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark DRY_RUN_DONE (CAS)": {
+      "main": [
+        [
+          {
+            "node": "Re-read Queue After Finalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guard Settings": {
+      "main": [
+        [
+          {
+            "node": "Log Tables Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Tables Config": {
+      "main": [
+        [
+          {
+            "node": "Build Lease Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Ledger Rows": {
+      "main": [
+        [
+          {
+            "node": "Build Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release Lease (idle)": {
+      "main": [
+        [
+          {
+            "node": "Build Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Logs": {
+      "main": [
+        [
+          {
+            "node": "Has Transitions?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Transitions?": {
+      "main": [
+        [
+          {
+            "node": "Insert State Transitions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Has Run To Log?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert State Transitions": {
+      "main": [
+        [
+          {
+            "node": "Build Run Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Run Row": {
+      "main": [
+        [
+          {
+            "node": "Insert v2_runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Run To Log?": {
+      "main": [
+        [
+          {
+            "node": "Build Run Row (no trans)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Run To Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Run Row (no trans)": {
+      "main": [
+        [
+          {
+            "node": "Insert v2_runs (no trans)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Lease Busy Run": {
+      "main": [
+        [
+          {
+            "node": "Insert v2_runs (LEASE_BUSY)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert v2_runs (LEASE_BUSY)": {
+      "main": [
+        [
+          {
+            "node": "Run Summary (LEASE_BUSY)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue": {
+      "main": [
+        [
+          {
+            "node": "Read Postponed Ledger (start)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Postponed Ledger (start)": {
+      "main": [
+        [
+          {
+            "node": "Plan Reconcile Ledger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Reconcile Ledger": {
+      "main": [
+        [
+          {
+            "node": "Has Reconcile Inserts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Reconcile Inserts?": {
+      "main": [
+        [
+          {
+            "node": "Insert Ledger (Reconcile)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Plan Clear LEDGER_PENDING",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Ledger (Reconcile)": {
+      "main": [
+        [
+          {
+            "node": "Re-read Ledger After Reconcile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read Ledger After Reconcile": {
+      "main": [
+        [
+          {
+            "node": "Plan Clear LEDGER_PENDING",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Clear LEDGER_PENDING": {
+      "main": [
+        [
+          {
+            "node": "Has Clear Pending?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Clear Pending?": {
+      "main": [
+        [
+          {
+            "node": "Clear LEDGER_PENDING (CAS)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Plan Claims",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear LEDGER_PENDING (CAS)": {
+      "main": [
+        [
+          {
+            "node": "Plan Claims",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read Queue After Finalize": {
+      "main": [
+        [
+          {
+            "node": "Route Finalize Re-read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Finalize Re-read": {
+      "main": [
+        [
+          {
+            "node": "Has First Re-read?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has First Re-read?": {
+      "main": [
+        [
+          {
+            "node": "Confirm Finalize Re-read",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Before Finalize Re-read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Before Finalize Re-read": {
+      "main": [
+        [
+          {
+            "node": "Re-read Queue After Finalize (retry)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read Queue After Finalize (retry)": {
+      "main": [
+        [
+          {
+            "node": "Confirm Finalize Re-read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Finalize Re-read": {
+      "main": [
+        [
+          {
+            "node": "Emit LEDGER_PENDING",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit LEDGER_PENDING": {
+      "main": [
+        [
+          {
+            "node": "Has Pending Marks?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Pending Marks?": {
+      "main": [
+        [
+          {
+            "node": "Mark LEDGER_PENDING (CAS)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ledger Read Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark LEDGER_PENDING (CAS)": {
+      "main": [
+        [
+          {
+            "node": "Ledger Read Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ledger Read Gate": {
+      "main": [
+        [
+          {
+            "node": "Read Postponed Ledger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "LR V2 (shadow)",
+  "published_same_as_draft": false
+}

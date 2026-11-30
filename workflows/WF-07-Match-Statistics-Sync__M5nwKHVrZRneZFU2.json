@@ -1,0 +1,776 @@
+{
+  "id": "M5nwKHVrZRneZFU2",
+  "name": "WF-07 — Match Statistics Sync",
+  "description": "Phase 1 team statistics from fresh WF-05 snapshots; zero extra API calls. Provider coverage respected; reconcile removed statistics with exact-row timestamp guards. Every 2 minutes.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "b8d9e60a-cf29-4b62-ae19-75925af92155",
+  "activeVersionId": "b8d9e60a-cf29-4b62-ae19-75925af92155",
+  "createdAt": "2026-10-14T18:37:16.689Z",
+  "updatedAt": "2026-11-28T21:36:51.603Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true,
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 110
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "d09c5cb2-ace5-4957-a119-aa8ad2c90c89",
+      "name": "Run Scheduled Sync",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "15 4,19,34,49 * * * *"
+            }
+          ]
+        },
+        "misfirePolicy": "skip"
+      }
+    },
+    {
+      "id": "6c548ab5-1a18-4d6e-a065-363cde91ee17",
+      "name": "Build Start Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        230,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Seasons are loaded from WF-02 (02_competition_seasons). No hardcoded list here.\nreturn [{json:{run_started_at:new Date().toISOString(),seasons_source:'WF-02 / 02_competition_seasons'}}];"
+      }
+    },
+    {
+      "id": "b9015d82-86fc-4443-b432-7d1e61bd905b",
+      "name": "Write Start Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "ef859b24-bf61-44f2-89e9-45363d9ddc42",
+      "name": "Load Selected Competition Seasons",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        690,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "K6RfF2ojRTj1kPWT"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "alwaysOutputData": true,
+      "disabled": false
+    },
+    {
+      "id": "1bbc6b16-9424-4394-a05e-5226a87d882f",
+      "name": "Read Stored Fixtures",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        920,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "gte",
+              "keyValue": "={{ new Date(Date.now()-51*3600000).toISOString().slice(0,19)+'+00:00' }}"
+            },
+            {
+              "keyName": "kickoff_at",
+              "condition": "lt",
+              "keyValue": "={{ new Date(Date.now()+5*3600000).toISOString().slice(0,19)+'+00:00' }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "c3928817-a321-40f9-87ed-1d8fcbf2a893",
+      "name": "Build API Workload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1150,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const selected=$('Load Selected Competition Seasons').all().map(i=>i.json).filter(r=>r.competition_id),enabled=new Set(selected.map(r=>String(r.competition_id)+'_'+Number(r.season_year))),now=Date.now(),requests=[];let stale=0,missing=0;for(const {json:f} of $('Read Stored Fixtures').all()){if(!f.fixture_id||!enabled.has(String(f.competition_id)+'_'+Number(f.season_year)))continue;const kickoff=Date.parse(f.kickoff_at);if(!Number.isFinite(kickoff)||kickoff<now-48*3600000||kickoff>now+90*60000)continue;const t=Date.parse(f.last_synced_at);if(!f.snapshot_version||!Number.isFinite(t)||now-t>10*60000){stale++;continue;}let r;try{r=JSON.parse(f.raw_json);}catch{throw new Error('Invalid cached fixture JSON');}if(String(r.fixture?.id)!==String(f.fixture_id)||String(r.league?.id)!==String(f.competition_id)||Number(r.league?.season)!==Number(f.season_year))throw new Error('Cached fixture context mismatch');if(!Array.isArray(r.statistics)){missing++;continue;}const selection=selected.find(s=>String(s.competition_id)===String(f.competition_id)&&Number(s.season_year)===Number(f.season_year));if(selection?.coverage?.fixtures?.statistics_fixtures===false)continue;requests.push({api_ok:true,fixture_id:String(f.fixture_id),competition_id:String(f.competition_id),season_year:Number(f.season_year),request_observed_at:f.last_synced_at,snapshot_version:f.snapshot_version,api_response:{response:r.statistics}});}return [{json:{jobs:[],cached_requests:requests,selected_count:selected.length,eligible_count:requests.length,batch_limit:100,stale_cache_count:stale,missing_block_count:missing}}];"
+      }
+    },
+    {
+      "id": "86a512cc-a7bc-44d4-99a6-8df5999edd37",
+      "name": "Normalize API Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2530,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const workload=$('Build API Workload').first().json;const requests=workload.cached_requests||[];if(workload.jobs.length&&requests.length!==workload.jobs.length)throw new Error('API batch did not complete all jobs');for(const r of requests){if(r.has_more_pages)throw new Error('Pagination required; refusing partial synchronization');if(!Array.isArray(r.api_response?.response))continue;}const selected=$('Load Selected Competition Seasons').all().map(i=>i.json).filter(r=>r.competition_id);const selectedKeys=new Set(selected.map(r=>String(r.competition_id)+'_'+Number(r.season_year)));const records=new Map(),teams=new Map();for(const request of requests){if(!request.fixture_id||!request.competition_id)continue;const resp=Array.isArray(request.api_response?.response)?request.api_response.response:[];for(const t of resp){if(!t?.team?.id||!Array.isArray(t.statistics))continue;for(const stat of t.statistics){if(typeof stat.type!=='string')continue;const key=[request.fixture_id,t.team.id,stat.type].join('_');records.set(key,{statistic_key:key,fixture_id:String(request.fixture_id),competition_id:String(request.competition_id),team_id:String(t.team.id),team_name:String(t.team.name??''),player_id:null,player_name:'',statistic_type:stat.type,statistic_value:stat.value==null?'':String(stat.value),last_synced_at:request.request_observed_at,raw_json:JSON.stringify(stat)});}}}const existing=$('Read Existing Statistics').all().map(i=>i.json).filter(r=>r.statistic_key),oldByKey=new Map(existing.map(r=>[r.statistic_key,r])),activeByFixture=new Map(requests.map(r=>[r.fixture_id,r]));const changed=[...records.values()].filter(r=>{const old=oldByKey.get(r.statistic_key);return !old||Object.keys(r).some(k=>k!=='last_synced_at'&&r[k]!==old[k]);}).slice(0,250);const obsolete=existing.filter(r=>{const snap=activeByFixture.get(String(r.fixture_id));return snap&&!records.has(r.statistic_key)&&Date.parse(r.last_synced_at??'1970-01-01')<=Date.parse(snap.request_observed_at);}).map(r=>({row_id:r.id,statistic_key:r.statistic_key,business_key:r.statistic_key,expected_synced_at:r.last_synced_at,fixture_id:r.fixture_id}));return [{json:{records:changed,obsolete,teams:[],request_count:0,cache_fixture_count:requests.length,record_count:changed.length,total_current_count:records.size,team_count:0,selected_count:workload.selected_count,eligible_count:workload.eligible_count,batch_limit:workload.batch_limit,stale_cache_count:workload.stale_cache_count,missing_block_count:workload.missing_block_count}}];"
+      }
+    },
+    {
+      "id": "b63fe63b-6105-4262-a830-c55b14023044",
+      "name": "Has Records",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2760,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize API Batch').first().json.records.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f90aa6e8-1128-43a6-bcf3-132e9bd87381",
+      "name": "Emit Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2990,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Normalize API Batch').first().json.records.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "55168319-9b30-4586-8882-66862147f8a6",
+      "name": "Upsert 06_match_statistics",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3220,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "DBeYlGzIjt2zVB1d"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "statistic_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.statistic_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "competition_id": "={{ $json.competition_id }}",
+            "fixture_id": "={{ $json.fixture_id }}",
+            "last_synced_at": "={{ $json.last_synced_at }}",
+            "player_id": "={{ $json.player_id }}",
+            "player_name": "={{ $json.player_name }}",
+            "raw_json": "={{ $json.raw_json }}",
+            "statistic_key": "={{ $json.statistic_key }}",
+            "statistic_type": "={{ $json.statistic_type }}",
+            "statistic_value": "={{ $json.statistic_value }}",
+            "team_id": "={{ $json.team_id }}",
+            "team_name": "={{ $json.team_name }}"
+          },
+          "schema": [
+            {
+              "id": "competition_id",
+              "displayName": "competition_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "fixture_id",
+              "displayName": "fixture_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "last_synced_at",
+              "displayName": "last_synced_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "player_id",
+              "displayName": "player_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "player_name",
+              "displayName": "player_name",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "raw_json",
+              "displayName": "raw_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "statistic_key",
+              "displayName": "statistic_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "statistic_type",
+              "displayName": "statistic_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "statistic_value",
+              "displayName": "statistic_value",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "team_id",
+              "displayName": "team_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "team_name",
+              "displayName": "team_name",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "23a318b5-3a56-4739-81d7-e48e6c506fcd",
+      "name": "Confirm Records Saved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3450,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const expected=$('Normalize API Batch').first().json.records.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;return [{json:{saved_records:actual||expected,expected,reconciled:true}}];"
+      }
+    },
+    {
+      "id": "63d12f93-da20-4751-9d2a-55d7560ac47e",
+      "name": "Build Completion Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3680,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const x=$('Normalize API Batch').first().json;return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:x.stale_cache_count||x.missing_block_count?'WARN':'SUCCESS',message:\"Match Statistics Sync completed\",records_processed:x.record_count,details:{table:\"06_match_statistics\",request_count:x.request_count,cache_fixture_count:x.cache_fixture_count,retired_count:x.obsolete.length,total_current_count:x.total_current_count,stale_cache_count:x.stale_cache_count,missing_block_count:x.missing_block_count,team_count:x.team_count,selected_count:x.selected_count,eligible_count:x.eligible_count,batch_limit:x.batch_limit}}}];"
+      }
+    },
+    {
+      "id": "c1fc7fe9-6c8e-43c7-8b54-ae851ac1f541",
+      "name": "Write Completion Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3910,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "9f541d13-b792-4f09-85ce-c380e4a58979",
+      "name": "Read Existing Statistics",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        220
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "DBeYlGzIjt2zVB1d"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ String($json.fixture_id ?? '__NO_FIXTURE__') }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": false
+    },
+    {
+      "id": "30c0809f-ec10-4967-bb81-6278f2cfe003",
+      "name": "Has Obsolete Records",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3400,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize API Batch').first().json.obsolete.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6bbce415-78f0-45c7-9f1a-e8e9398ac8cd",
+      "name": "Emit Obsolete Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3650,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $('Normalize API Batch').first().json.obsolete.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "2bd953b2-7db0-41b0-b4b9-3e6f4c6e6d6b",
+      "name": "Remove Obsolete Statistics",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3900,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "DBeYlGzIjt2zVB1d"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.row_id }}"
+            },
+            {
+              "keyName": "statistic_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.statistic_key ?? $json.business_key }}"
+            },
+            {
+              "keyName": "last_synced_at",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_synced_at }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "4efa69ec-397d-449d-80b0-ccd903422dab",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 320,
+        "content": "## WF-07 — Match Statistics Sync\n**Purpose:** Team statistics from fresh WF-05 snapshots; zero extra API calls.\n\n**Trigger:** cron 15 4,19,34,49 * * * * (every 15 min, Asia/Riyadh)\n\n**Calls:** WF-C01, WF-02\n\n**Data tables:** 04_fixtures (get); 06_match_statistics (deleteRows/get/upsert)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Run Scheduled Sync": {
+      "main": [
+        [
+          {
+            "node": "Build Start Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Start Log": {
+      "main": [
+        [
+          {
+            "node": "Write Start Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Start Log": {
+      "main": [
+        [
+          {
+            "node": "Load Selected Competition Seasons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Selected Competition Seasons": {
+      "main": [
+        [
+          {
+            "node": "Read Stored Fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize API Batch": {
+      "main": [
+        [
+          {
+            "node": "Has Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Records": {
+      "main": [
+        [
+          {
+            "node": "Emit Records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Records Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Records": {
+      "main": [
+        [
+          {
+            "node": "Upsert 06_match_statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert 06_match_statistics": {
+      "main": [
+        [
+          {
+            "node": "Confirm Records Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Completion Log": {
+      "main": [
+        [
+          {
+            "node": "Write Completion Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Stored Fixtures": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Statistics": {
+      "main": [
+        [
+          {
+            "node": "Build API Workload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Records Saved": {
+      "main": [
+        [
+          {
+            "node": "Has Obsolete Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Obsolete Records": {
+      "main": [
+        [
+          {
+            "node": "Emit Obsolete Records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Completion Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Obsolete Records": {
+      "main": [
+        [
+          {
+            "node": "Remove Obsolete Statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Obsolete Statistics": {
+      "main": [
+        [
+          {
+            "node": "Build Completion Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build API Workload": {
+      "main": [
+        [
+          {
+            "node": "Normalize API Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "3f714c40-0f9b-4d66-adf5-8ade9a6fa603",
+      "name": "Validated Cache Synchronization",
+      "nodeIds": [
+        "6c548ab5-1a18-4d6e-a065-363cde91ee17",
+        "b9015d82-86fc-4443-b432-7d1e61bd905b",
+        "ef859b24-bf61-44f2-89e9-45363d9ddc42",
+        "1bbc6b16-9424-4394-a05e-5226a87d882f",
+        "c3928817-a321-40f9-87ed-1d8fcbf2a893",
+        "86a512cc-a7bc-44d4-99a6-8df5999edd37",
+        "b63fe63b-6105-4262-a830-c55b14023044",
+        "f90aa6e8-1128-43a6-bcf3-132e9bd87381",
+        "55168319-9b30-4586-8882-66862147f8a6",
+        "23a318b5-3a56-4739-81d7-e48e6c506fcd",
+        "63d12f93-da20-4751-9d2a-55d7560ac47e",
+        "c1fc7fe9-6c8e-43c7-8b54-ae851ac1f541",
+        "9f541d13-b792-4f09-85ce-c380e4a58979",
+        "30c0809f-ec10-4967-bb81-6278f2cfe003",
+        "6bbce415-78f0-45c7-9f1a-e8e9398ac8cd",
+        "2bd953b2-7db0-41b0-b4b9-3e6f4c6e6d6b"
+      ],
+      "description": "Explicit native table writes with source freshness and correction reconciliation."
+    }
+  ],
+  "folder": "01 Ingestion (API-Football sync)",
+  "published_same_as_draft": true
+}

@@ -1,0 +1,120 @@
+{
+  "id": "5ziOVxfVsoUhgM1F",
+  "name": "WF-40 — Snapchat Reservation Safety Audit (Manual / No Writes)",
+  "description": "Manual-only Snapchat reservation safety audit with duplicate, expired-lease and UNKNOWN-state fail-closed classification. No reservation writes or publishing.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "a10635f4-7fd8-4923-8c58-7fe68d94bc56",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T15:02:10.528Z",
+  "updatedAt": "2026-11-10T13:08:36.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "2f3ef8c4-4b76-45c4-8c09-ddac842b5933",
+      "name": "Manual Reservation Safety Audit",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "94ba7bc0-7186-4267-a599-c020ecd22125",
+      "name": "Read Isolated Reservation Table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "onWNLTemE3pTkoEn",
+          "mode": "id"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "da066a21-60b8-470d-9263-1b3416f3c9a3",
+      "name": "Fail-Closed Reservation Audit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().map(i=>i.json).filter(x=>x.snap_key);const byKey=new Map();for(const x of rows){const key=String(x.profile_id)+'|'+String(x.snap_key);byKey.set(key,(byKey.get(key)||0)+1);}const duplicates=[...byKey].filter(([key,n])=>n>1).map(([key,count])=>({key,count}));const unknown=rows.filter(x=>!['DRY_RUN_TEST','RESERVED','PROCESSING','COMPLETED','FAILED','UNKNOWN'].includes(String(x.state||'')));return [{json:{status:duplicates.length||unknown.length?'BLOCKED_DUPLICATE_OR_UNKNOWN':'AUDIT_CLEAN_READ_ONLY',records:rows.length,duplicates,unknown_state_count:unknown.length,claim_enabled:false,serialization_enforced:false,uploads:0,writes:0,published:0}}];"
+      }
+    },
+    {
+      "id": "987c46ae-3e2e-4427-af81-2bc95254eb90",
+      "name": "Classify Leases and Recovery (No Writes)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$('Read Isolated Reservation Table').all().map(i=>i.json).filter(x=>x.snap_key);const now=Date.now();const groups=new Map();const allowed=new Set(['DRY_RUN_TEST','RESERVED','PROCESSING','COMPLETED','FAILED','UNKNOWN']);for(const r of rows){const key=String(r.profile_id||'')+'|'+String(r.snap_key||'');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}const checks=[];for(const [key,items] of groups){const reasons=[];if(items.length!==1)reasons.push('DUPLICATE_CLAIMS');for(const r of items){const state=String(r.state||'');if(!allowed.has(state))reasons.push('UNKNOWN_STATE');if(!r.profile_id||!r.snap_key||!r.claim_token)reasons.push('MISSING_REQUIRED_FIELDS');const expires=Date.parse(String(r.expires_at||''));if(['RESERVED','PROCESSING'].includes(state)&&(!Number.isFinite(expires)||expires<=now))reasons.push('EXPIRED_OR_INVALID_LEASE_REQUIRES_MANUAL_RECONCILIATION');if(state==='UNKNOWN')reasons.push('UNKNOWN_OUTCOME_REQUIRES_RECONCILIATION');if(state==='DRY_RUN_TEST')reasons.push('TEST_RECORD_NOT_ELIGIBLE_FOR_PRODUCTION');}checks.push({key,rows:items.length,status:reasons.length?'BLOCKED':'AUDIT_ONLY_NO_CLAIM',reasons:[...new Set(reasons)]});}const blocking=checks.filter(c=>c.status==='BLOCKED');return [{json:{status:blocking.length?'FAIL_CLOSED':'AUDIT_ONLY_CLEAR',rows_checked:rows.length,unique_keys:groups.size,blocked_keys:blocking.length,checks,claim_insert_enabled:false,claim_update_enabled:false,automatic_recovery_enabled:false,serialization_enforced:false,publication_gate:'LOCKED',uploads:0,writes:0,published:0}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Reservation Safety Audit": {
+      "main": [
+        [
+          {
+            "node": "Read Isolated Reservation Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Isolated Reservation Table": {
+      "main": [
+        [
+          {
+            "node": "Fail-Closed Reservation Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fail-Closed Reservation Audit": {
+      "main": [
+        [
+          {
+            "node": "Classify Leases and Recovery (No Writes)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

@@ -1,0 +1,185 @@
+{
+  "id": "sjSreZSBW1fwje7d",
+  "name": "WF-C03 — API-Football Gateway",
+  "description": "GET allowlisted API-Football endpoints; preserve input; return api_response and paging metadata. Callers handle next_page.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "c174b098-bdfd-4050-9406-75b1e604c333",
+  "activeVersionId": "c174b098-bdfd-4050-9406-75b1e604c333",
+  "createdAt": "2026-10-23T11:56:43.636Z",
+  "updatedAt": "2026-10-30T00:25:11.288Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 360,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "89bbaba7-6411-4520-b433-c7baedb1f502",
+      "name": "Receive API Requests",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "90cbf14c-de2c-45d4-a787-131100baf720",
+      "name": "Validate API Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items=$input.all();if(items.length>10)throw new Error('Maximum 10 API requests per call');return items.map((item,i)=>{const d=item.json;const allowed=['leagues','fixtures','fixtures/events','fixtures/statistics','fixtures/lineups','fixtures/headtohead','standings','teams','status'];if(typeof d.endpoint!=='string')throw new Error('endpoint must be a string');const endpoint=d.endpoint.trim().replace(/^\\//,'');if(!allowed.includes(endpoint))throw new Error('Unsupported API-Football endpoint');const query=d.query??{};if(!query||typeof query!=='object'||Array.isArray(query))throw new Error('query must be an object');for(const [key,value] of Object.entries(query)){if(/^(?:api[_-]?key|token|access[_-]?token|authorization|secret|password)$/i.test(key))throw new Error('Authentication belongs in Credentials');if(!['string','number','boolean'].includes(typeof value)||typeof value==='number'&&!Number.isFinite(value))throw new Error('Query values must be finite scalar values');}return {json:{...d,endpoint,query,request_observed_at:new Date().toISOString(),gateway_request_id:String($execution.id)+'_'+i},pairedItem:{item:i}};});"
+      }
+    },
+    {
+      "id": "75c59ec5-a98e-4748-b6fb-aeddc4aa4094",
+      "name": "GET API-Football",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://v3.football.api-sports.io/' + $json.endpoint }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.query) }}",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1100
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "responseContainsNextURL",
+              "nextURL": "={{ 'https://v3.football.api-sports.io/' + $('Validate API Request').all()[$itemIndex].json.endpoint + '?' + Object.entries({...$('Validate API Request').all()[$itemIndex].json.query, page:Number($response.body.paging.current)+1}).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&') }}",
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.paging || Number($response.body.paging.current) >= Number($response.body.paging.total) || ($response.body.errors && Object.keys($response.body.errors).length > 0) }}",
+              "limitPagesFetched": true,
+              "maxRequests": 10,
+              "requestInterval": 1100
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "hJDbkndz14EUzCuO",
+          "name": "API-Football"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "ff38357f-6fe5-4556-b9e6-a25bda8eb31c",
+      "name": "Validate and Return API Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const input=$input.all(),groups=new Map();for(let i=0;i<input.length;i++){const full=input[i].json,r=full.body??full,original=$('Validate API Request').itemMatching(i).json,status=Number(full.statusCode??200);if(status<200||status>=300)throw new Error('API-Football HTTP '+status);if(!r||typeof r!=='object'||!Object.hasOwn(r,'response'))throw new Error('Missing API response');if(r.errors&&Object.keys(r.errors).length)throw new Error('API provider errors: '+JSON.stringify(r.errors));if(original.endpoint==='status'){if(!r.response||typeof r.response!=='object'||Array.isArray(r.response))throw new Error('Invalid status response');}else if(!Array.isArray(r.response))throw new Error('Expected response array');const key=original.gateway_request_id;let g=groups.get(key);if(!g){g={original,pages:[],response:[]};groups.set(key,g);}const current=Number(r.paging?.current??1),total=Number(r.paging?.total??1);if(!Number.isInteger(current)||!Number.isInteger(total)||current<1||total<1||current>total)throw new Error('Invalid paging');g.pages.push({current,total});if(Array.isArray(r.response))g.response.push(...r.response);else g.response=r.response;}\nreturn [...groups.values()].map(g=>{const pages=g.pages.sort((a,b)=>a.current-b.current),total=pages[0].total,start=Number(g.original.query.page??1);if(total-start+1!==pages.length||pages.some((p,i)=>p.current!==start+i||p.total!==total))throw new Error('Incomplete or inconsistent API pagination (limit 10 pages)');return {json:{...g.original,api_response:{response:g.response,errors:[],results:Array.isArray(g.response)?g.response.length:1,paging:{current:1,total:1}},api_ok:true,pagination:{current:1,total:1},pages_fetched:pages.length,has_more_pages:false,next_page:null}};});"
+      }
+    },
+    {
+      "id": "92e27e1c-d336-4522-85bf-251afb8721e3",
+      "name": "Service Contract and Limits",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        288,
+        128
+      ],
+      "parameters": {
+        "content": "## WF-C03 — API-Football Gateway\nReviewed callable service; no schedule.\nInput: endpoint, query object. Output: original fields + api_response, api_ok, pagination, has_more_pages, next_page. Paging is caller-managed."
+      }
+    }
+  ],
+  "connections": {
+    "Receive API Requests": {
+      "main": [
+        [
+          {
+            "node": "Validate API Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate API Request": {
+      "main": [
+        [
+          {
+            "node": "GET API-Football",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET API-Football": {
+      "main": [
+        [
+          {
+            "node": "Validate and Return API Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "cd6e1186-aa65-4e27-a4a1-1a3dcafd5a9c",
+      "name": "Common Service",
+      "nodeIds": [
+        "90cbf14c-de2c-45d4-a787-131100baf720",
+        "75c59ec5-a98e-4748-b6fb-aeddc4aa4094",
+        "ff38357f-6fe5-4556-b9e6-a25bda8eb31c"
+      ],
+      "description": "API-Football Gateway"
+    }
+  ],
+  "folder": "06 Core Services (WF-C)",
+  "published_same_as_draft": true
+}

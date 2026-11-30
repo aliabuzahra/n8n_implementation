@@ -1,0 +1,71 @@
+{
+  "id": "0ufhDCXzQIA06zBJ",
+  "name": "WF-26 — Hourly Two-Post Auto-Publisher (Upcoming & Results)",
+  "description": "Hourly automated publishing orchestrator (0 * * * * Asia/Riyadh): publishes up to 2 Instagram posts per hour — (1) Upcoming matches kicking off within the next 1 hour and (2) Results of matches finished within the last 1 hour.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "ac1efe5d-2db6-4b56-a0dd-2be695f7d532",
+  "activeVersionId": null,
+  "createdAt": "2026-10-28T16:05:32.499Z",
+  "updatedAt": "2026-10-28T16:08:44.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "27e43323-a3bc-4d2d-8f5d-d87ffb5162ce",
+      "name": "Hourly Cron Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 * * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f38b1edc-a071-47d8-999a-3064fbe2ca83",
+      "name": "Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { ok: true } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Hourly Cron Trigger": {
+      "main": [
+        [
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

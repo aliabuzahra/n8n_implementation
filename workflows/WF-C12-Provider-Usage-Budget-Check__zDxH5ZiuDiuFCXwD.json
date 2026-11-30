@@ -1,0 +1,557 @@
+{
+  "id": "zDxH5ZiuDiuFCXwD",
+  "name": "WF-C12 — Provider Usage & Budget Check",
+  "description": "Record provider usage and return a USD UTC-day budget snapshot. Advisory only: no atomic reservation or hard spending enforcement.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "a48200a1-6962-4f19-8fa3-fa86d079f53d",
+  "activeVersionId": "a48200a1-6962-4f19-8fa3-fa86d079f53d",
+  "createdAt": "2026-10-23T12:42:54.324Z",
+  "updatedAt": "2026-10-29T09:07:10.937Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 60,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "5501adad-a0df-44a2-a877-a3f825d275e6",
+      "name": "Receive Usage Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "b25ceaa8-a957-4f16-b651-85a00f692cd0",
+      "name": "Validate Usage Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items=$input.all();if(items.length!==1)throw new Error('One usage request per call');const d=items[0].json;const action=String(d.action??'CHECK').toUpperCase();if(!['CHECK','RECORD'].includes(action))throw new Error('action must be CHECK or RECORD');if(d.currency!==undefined&&d.currency!=='USD')throw new Error('Only USD accounting is configured');const cost=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0;if(action==='CHECK'&&!cost(d.expected_cost))throw new Error('CHECK requires nonnegative numeric expected_cost');if(action==='RECORD'){if(typeof d.usage_key!=='string'||!d.usage_key.trim()||d.usage_key.length>250)throw new Error('usage_key required, max 250 characters');if(typeof d.provider!=='string'||!d.provider.trim())throw new Error('provider required');if(!cost(d.actual_cost)&&!cost(d.estimated_cost))throw new Error('RECORD requires actual_cost or estimated_cost');for(const k of ['actual_cost','estimated_cost'])if(d[k]!==undefined&&d[k]!==null&&!cost(d[k]))throw new Error('Invalid '+k);for(const k of ['attempt_number','request_count','input_tokens','output_tokens','media_units'])if(d[k]!==undefined&&(!Number.isInteger(d[k])||d[k]<0))throw new Error('Invalid '+k);}const at=action==='CHECK'?new Date().toISOString():(d.occurred_at??new Date().toISOString());if(!Number.isFinite(Date.parse(at))||Date.parse(at)>Date.now()+300000)throw new Error('Invalid occurred_at');const start=new Date(at);start.setUTCHours(0,0,0,0);return [{json:{...d,action,usage_key:action==='RECORD'?d.usage_key.trim():'__CHECK_ONLY__',currency:'USD',occurred_at:new Date(at).toISOString(),period_start:start.toISOString(),period_end:new Date(start.getTime()+86400000).toISOString()},pairedItem:{item:0}}];"
+      }
+    },
+    {
+      "id": "c53b9bd1-dbde-4b8d-ab0e-c29e58c1c64c",
+      "name": "Read Existing Usage Key",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "EKgkMOaTX8UP7kKO",
+          "cachedResultName": "25_provider_usage"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "usage_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.usage_key }}"
+            }
+          ]
+        },
+        "limit": 2
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "12959ee5-6b7e-42c4-bb9a-78a53aff471f",
+      "name": "Read USD Usage for UTC Day",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "EKgkMOaTX8UP7kKO",
+          "cachedResultName": "25_provider_usage"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "currency",
+              "condition": "eq",
+              "keyValue": "USD"
+            },
+            {
+              "keyName": "occurred_at",
+              "condition": "gte",
+              "keyValue": "={{ $('Validate Usage Request').first().json.period_start }}"
+            },
+            {
+              "keyName": "occurred_at",
+              "condition": "lt",
+              "keyValue": "={{ $('Validate Usage Request').first().json.period_end }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a01c311f-f309-42a1-975a-2ddaa7e5391c",
+      "name": "Evaluate Usage and Budget",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const DAILY_BUDGET_USD=0;const d=$('Validate Usage Request').first().json;const existing=$('Read Existing Usage Key').all().map(i=>i.json).filter(r=>r.usage_key===d.usage_key);if(d.action==='RECORD'&&existing.length>1)throw new Error('Duplicate usage_key requires reconciliation');const rows=$input.all().map(i=>i.json).filter(r=>r.usage_key&&r.currency==='USD');const unique=new Map();let duplicateKeys=false,unknownCost=false,total=0;for(const r of rows){if(unique.has(r.usage_key)){duplicateKeys=true;continue;}unique.set(r.usage_key,r);const value=typeof r.actual_cost==='number'?r.actual_cost:r.estimated_cost;if(typeof value!=='number'||!Number.isFinite(value)||value<0)unknownCost=true;else total+=value;}let action='RETURN',outcome='CHECKED',usage=null,increment=d.action==='CHECK'?d.expected_cost:0;const now=d.occurred_at;if(d.action==='RECORD'){if(existing.length){const r=existing[0];if(r.provider!==d.provider||r.actual_cost!==(d.actual_cost??null)||r.estimated_cost!==(d.estimated_cost??null))throw new Error('usage_key already recorded with different provider or costs');outcome='ALREADY_RECORDED';usage=r;}else{action='INSERT';outcome='RECORDED';increment=d.actual_cost??d.estimated_cost;usage={usage_key:d.usage_key,provider:d.provider.trim(),service:String(d.service??''),model:String(d.model??''),operation:String(d.operation??''),job_key:String(d.job_key??''),execution_id:String(d.execution_id??$execution.id),provider_request_id:String(d.provider_request_id??''),usage_status:d.actual_cost!==undefined&&d.actual_cost!==null?'ACTUAL':'ESTIMATED',currency:'USD',details_json:JSON.stringify(d.details??{}),attempt_number:d.attempt_number??1,request_count:d.request_count??1,input_tokens:d.input_tokens??0,output_tokens:d.output_tokens??0,media_units:d.media_units??0,estimated_cost:d.estimated_cost??null,actual_cost:d.actual_cost??null,occurred_at:now};}}const projected=total+increment;const allowed=!unknownCost&&!duplicateKeys&&projected<=DAILY_BUDGET_USD;return [{json:{write_action:action,usage_record:usage,outcome,budget_result:{currency:'USD',daily_budget:DAILY_BUDGET_USD,period_start:d.period_start,period_end:d.period_end,period_timezone:'UTC',recorded_cost:total,incremental_cost:increment,projected_cost:projected,remaining_budget:Math.max(0,DAILY_BUDGET_USD-projected),allowed,reason:unknownCost?'UNKNOWN_COST':duplicateKeys?'DUPLICATE_USAGE_KEYS':allowed?'WITHIN_BUDGET':'BUDGET_EXCEEDED',enforcement:'ADVISORY_SNAPSHOT',reservation_created:false}},pairedItem:{item:0}}];"
+      }
+    },
+    {
+      "id": "d2e516a1-c70b-4304-8763-b4321d5b5a61",
+      "name": "Insert Usage Record?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        800,
+        208
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.write_action }}",
+              "rightValue": "INSERT",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8e729ba5-e458-42e5-af22-bccd0e050dae",
+      "name": "Insert Provider Usage Record",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1024,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "EKgkMOaTX8UP7kKO",
+          "cachedResultName": "25_provider_usage"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "actual_cost": "={{ $json.usage_record.actual_cost }}",
+            "attempt_number": "={{ $json.usage_record.attempt_number }}",
+            "currency": "={{ $json.usage_record.currency }}",
+            "details_json": "={{ $json.usage_record.details_json }}",
+            "estimated_cost": "={{ $json.usage_record.estimated_cost }}",
+            "execution_id": "={{ $json.usage_record.execution_id }}",
+            "input_tokens": "={{ $json.usage_record.input_tokens }}",
+            "job_key": "={{ $json.usage_record.job_key }}",
+            "media_units": "={{ $json.usage_record.media_units }}",
+            "model": "={{ $json.usage_record.model }}",
+            "occurred_at": "={{ $json.usage_record.occurred_at }}",
+            "operation": "={{ $json.usage_record.operation }}",
+            "output_tokens": "={{ $json.usage_record.output_tokens }}",
+            "provider": "={{ $json.usage_record.provider }}",
+            "provider_request_id": "={{ $json.usage_record.provider_request_id }}",
+            "request_count": "={{ $json.usage_record.request_count }}",
+            "service": "={{ $json.usage_record.service }}",
+            "usage_key": "={{ $json.usage_record.usage_key }}",
+            "usage_status": "={{ $json.usage_record.usage_status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "actual_cost",
+              "displayName": "actual_cost",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "attempt_number",
+              "displayName": "attempt_number",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "currency",
+              "displayName": "currency",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "details_json",
+              "displayName": "details_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "estimated_cost",
+              "displayName": "estimated_cost",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "input_tokens",
+              "displayName": "input_tokens",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "media_units",
+              "displayName": "media_units",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "model",
+              "displayName": "model",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "occurred_at",
+              "displayName": "occurred_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "operation",
+              "displayName": "operation",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "output_tokens",
+              "displayName": "output_tokens",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "provider",
+              "displayName": "provider",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "provider_request_id",
+              "displayName": "provider_request_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "request_count",
+              "displayName": "request_count",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "service",
+              "displayName": "service",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "usage_key",
+              "displayName": "usage_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "usage_status",
+              "displayName": "usage_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "optimizeBulk": false
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7e0a2a2c-4d2f-4177-9471-40a2451ec147",
+      "name": "Return Usage and Budget Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1248,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const original=$('Receive Usage Request').first().json;const plan=$('Evaluate Usage and Budget').first().json;let outcome=plan.outcome,usage=plan.usage_record;if(plan.write_action==='INSERT'){const rows=$input.all().map(i=>i.json).filter(r=>r.usage_key===plan.usage_record.usage_key);if(rows.length!==1)throw new Error('Usage insertion not verified');usage=rows[0];}return [{json:{...original,usage_result:{outcome,record:usage,registration_requires_serialization:true},budget_result:plan.budget_result},pairedItem:{item:0}}];"
+      }
+    },
+    {
+      "id": "db876e81-9f3d-47ad-bfb7-c9af0b6ce283",
+      "name": "Sticky Note d7fb26b8",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        560,
+        208
+      ],
+      "parameters": {
+        "content": "## Provider Usage and Budget Check\nOne request per call. CHECK requires numeric expected_cost; RECORD requires usage_key, provider and actual_cost or estimated_cost. Currency USD; budget period UTC calendar day. DAILY_BUDGET_USD=0 is directly configured in Evaluate Usage and Budget. RECORD always accounts for incurred usage even when over budget. Repeated usage keys return ALREADY_RECORDED if costs/provider match. Serialize RECORD per usage_key. Budget checks are ADVISORY_SNAPSHOT: no atomic reservation and no provider call interception; never treat allowed=true as guaranteed spending authorization under concurrency. No 16_settings and no paid API calls. Default budget is zero: positive estimated spending is not allowed by this advisory check until the owner changes the budget in this node."
+      }
+    }
+  ],
+  "connections": {
+    "Receive Usage Request": {
+      "main": [
+        [
+          {
+            "node": "Validate Usage Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Usage Request": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Usage Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Usage Key": {
+      "main": [
+        [
+          {
+            "node": "Read USD Usage for UTC Day",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read USD Usage for UTC Day": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Usage and Budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Usage and Budget": {
+      "main": [
+        [
+          {
+            "node": "Insert Usage Record?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Usage Record?": {
+      "main": [
+        [
+          {
+            "node": "Insert Provider Usage Record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Usage and Budget Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Provider Usage Record": {
+      "main": [
+        [
+          {
+            "node": "Return Usage and Budget Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "19981de0-d2fa-45db-b41f-60cf753d8936",
+      "name": "Validate and Load Accounting",
+      "nodeIds": [
+        "b25ceaa8-a957-4f16-b651-85a00f692cd0",
+        "c53b9bd1-dbde-4b8d-ab0e-c29e58c1c64c",
+        "12959ee5-6b7e-42c4-bb9a-78a53aff471f",
+        "a01c311f-f309-42a1-975a-2ddaa7e5391c"
+      ],
+      "description": "Validate input, look up replay keys, and calculate a UTC-day USD budget snapshot."
+    },
+    {
+      "id": "1280a664-b402-4005-a400-2fc2799da771",
+      "name": "Record and Return Usage",
+      "nodeIds": [
+        "d2e516a1-c70b-4304-8763-b4321d5b5a61",
+        "8e729ba5-e458-42e5-af22-bccd0e050dae",
+        "7e0a2a2c-4d2f-4177-9471-40a2451ec147"
+      ],
+      "description": "Insert new usage once per serialized key, preserve caller fields, and return the budget result."
+    }
+  ],
+  "folder": "06 Core Services (WF-C)",
+  "published_same_as_draft": true
+}

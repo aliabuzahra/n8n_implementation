@@ -1,0 +1,622 @@
+{
+  "id": "7rs6TsfMgDOfSxZ1",
+  "name": "[ARCHIVED] Maintenance — Phase 0 Job and Usage Smoke Test",
+  "description": "Manual smoke test for C11 and C12. Uses zero-cost labelled rows and deletes only its own test keys. No provider calls.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "c294f1fe-ca90-4988-88e5-4f7883609c1f",
+  "activeVersionId": null,
+  "createdAt": "2026-10-23T12:43:49.533Z",
+  "updatedAt": "2026-11-10T13:09:35.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "093acdb7-499a-4d6d-a13a-0e0bcd79d185",
+      "name": "Run Job and Usage Smoke Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ec89fb9d-934d-408c-9776-fc10d069b01f",
+      "name": "Prepare Job Registration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{action:'REGISTER',job_key:'PHASE0_SMOKE_JOB_'+$execution.id,job_type:'SMOKE_TEST',provider:'SMOKE_TEST',max_attempts:2,job_input:{test:true}}}];"
+      }
+    },
+    {
+      "id": "9816cfa5-184a-4d68-9f3c-09a917e9b5ec",
+      "name": "Register Test Job",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "PXUzNM3S6Q25lnKL"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "e4446fc7-fccf-43e7-9dff-1cbdd41b97fd",
+      "name": "Assert Registration and Prepare Start",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$input.first().json;if(d.job_result?.outcome!=='REGISTERED'||d.job_result.record.job_status!=='PENDING')throw new Error('REGISTER failed');return [{json:{action:'START',job_key:d.job_key,lease_seconds:300}}];"
+      }
+    },
+    {
+      "id": "d0077aae-d526-4096-8b1d-5e76262c9da2",
+      "name": "Start Test Job",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        944,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "PXUzNM3S6Q25lnKL"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "c1cd1e13-02c2-40fe-bde3-ae8e6478a440",
+      "name": "Assert Start and Prepare Complete",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1168,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$input.first().json;if(d.job_result?.outcome!=='STARTED'||!d.job_result.record.claim_token||d.job_result.record.attempt_count!==1)throw new Error('START failed');return [{json:{action:'COMPLETE',job_key:d.job_key,claim_token:d.job_result.record.claim_token,result:{test_passed:true}}}];"
+      }
+    },
+    {
+      "id": "d2932f1c-23af-4c4a-9755-f903618b1054",
+      "name": "Complete Test Job",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1392,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "PXUzNM3S6Q25lnKL"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "ae883716-19e2-4993-a609-f0e5cce7b9cf",
+      "name": "Assert Complete and Prepare Replay",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$input.first().json;if(d.job_result?.outcome!=='COMPLETED')throw new Error('COMPLETE failed');return [{json:{action:'REGISTER',job_key:d.job_key,job_type:'SMOKE_TEST'}}];"
+      }
+    },
+    {
+      "id": "34e94345-c16e-46f4-ac18-efea78112dd5",
+      "name": "Replay Job Registration",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1840,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "PXUzNM3S6Q25lnKL"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "7572117a-f5b1-4164-b837-e608d4dbaf77",
+      "name": "Prepare Usage Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2064,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$input.first().json;if(d.job_result?.outcome!=='EXISTS'||d.job_result.record.job_status!=='COMPLETED')throw new Error('Registration replay overwrote job');return [{json:{action:'RECORD',usage_key:'PHASE0_SMOKE_USAGE_'+$execution.id,provider:'SMOKE_TEST',service:'TEST',actual_cost:0,request_count:0,details:{test:true}}}];"
+      }
+    },
+    {
+      "id": "403e2ecf-8f0b-432f-bccf-802fbab8dfd2",
+      "name": "Record Zero-Cost Test Usage",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2288,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "zDxH5ZiuDiuFCXwD"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "7db4b0d5-4f30-4715-8d5b-b4552eb64bfc",
+      "name": "Assert Usage and Prepare Replay",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2512,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$input.first().json;if(d.usage_result?.outcome!=='RECORDED')throw new Error('Usage recording failed');return [{json:{action:'RECORD',usage_key:d.usage_key,provider:'SMOKE_TEST',actual_cost:0,request_count:0}}];"
+      }
+    },
+    {
+      "id": "e2ad458e-c40e-4ad2-97cf-27083cbf8cc9",
+      "name": "Replay Zero-Cost Test Usage",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2736,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "zDxH5ZiuDiuFCXwD"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "22ce268f-a571-47d5-939c-6dd8134a141d",
+      "name": "Assert Replay and Prepare Budget Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2960,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "if($input.first().json.usage_result?.outcome!=='ALREADY_RECORDED')throw new Error('Usage replay created another row');return [{json:{action:'CHECK',expected_cost:2}}];"
+      }
+    },
+    {
+      "id": "12764873-ca49-4dc8-9307-a00d7f5fffcd",
+      "name": "Check Over-Budget Request",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3184,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "zDxH5ZiuDiuFCXwD"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "49bfd013-cd2a-478e-842f-06534d17bc23",
+      "name": "Assert Advisory Budget Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3408,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$input.first().json;if(d.budget_result?.allowed!==false||d.budget_result?.reason!=='BUDGET_EXCEEDED'||d.budget_result?.enforcement!=='ADVISORY_SNAPSHOT')throw new Error('Budget check failed');return [{json:{test_status:'PASSED'}}];"
+      }
+    },
+    {
+      "id": "e33ad878-2174-4fec-bc74-c9b41b6ef961",
+      "name": "Remove Labelled Test Job",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3632,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "HLGQz63GOnHMpFIm",
+          "cachedResultName": "22_processing_jobs"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "job_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Prepare Job Registration').first().json.job_key }}"
+            },
+            {
+              "keyName": "job_type",
+              "condition": "eq",
+              "keyValue": "SMOKE_TEST"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "23be6959-62e2-4ef1-97e4-7f7eb801e9bc",
+      "name": "Remove Labelled Test Usage",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3856,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "EKgkMOaTX8UP7kKO",
+          "cachedResultName": "25_provider_usage"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "usage_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Prepare Usage Record').first().json.usage_key }}"
+            },
+            {
+              "keyName": "provider",
+              "condition": "eq",
+              "keyValue": "SMOKE_TEST"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b327dfd1-a89b-40bf-8cfd-ecff15f50931",
+      "name": "Return Smoke Test Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4080,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{test_suite:'phase0_job_usage',status:'PASSED',job_lifecycle:'REGISTER_START_COMPLETE_REPLAY',usage:'RECORD_REPLAY',budget:'OVER_LIMIT_BLOCKED_ADVISORY',paid_api_calls:0,test_rows_removed:true}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Run Job and Usage Smoke Test": {
+      "main": [
+        [
+          {
+            "node": "Prepare Job Registration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Job Registration": {
+      "main": [
+        [
+          {
+            "node": "Register Test Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Register Test Job": {
+      "main": [
+        [
+          {
+            "node": "Assert Registration and Prepare Start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert Registration and Prepare Start": {
+      "main": [
+        [
+          {
+            "node": "Start Test Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Test Job": {
+      "main": [
+        [
+          {
+            "node": "Assert Start and Prepare Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert Start and Prepare Complete": {
+      "main": [
+        [
+          {
+            "node": "Complete Test Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Complete Test Job": {
+      "main": [
+        [
+          {
+            "node": "Assert Complete and Prepare Replay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert Complete and Prepare Replay": {
+      "main": [
+        [
+          {
+            "node": "Replay Job Registration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replay Job Registration": {
+      "main": [
+        [
+          {
+            "node": "Prepare Usage Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Usage Record": {
+      "main": [
+        [
+          {
+            "node": "Record Zero-Cost Test Usage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Zero-Cost Test Usage": {
+      "main": [
+        [
+          {
+            "node": "Assert Usage and Prepare Replay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert Usage and Prepare Replay": {
+      "main": [
+        [
+          {
+            "node": "Replay Zero-Cost Test Usage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replay Zero-Cost Test Usage": {
+      "main": [
+        [
+          {
+            "node": "Assert Replay and Prepare Budget Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert Replay and Prepare Budget Check": {
+      "main": [
+        [
+          {
+            "node": "Check Over-Budget Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Over-Budget Request": {
+      "main": [
+        [
+          {
+            "node": "Assert Advisory Budget Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert Advisory Budget Decision": {
+      "main": [
+        [
+          {
+            "node": "Remove Labelled Test Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Labelled Test Job": {
+      "main": [
+        [
+          {
+            "node": "Remove Labelled Test Usage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Labelled Test Usage": {
+      "main": [
+        [
+          {
+            "node": "Return Smoke Test Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "c8e5001c-3e2b-4183-bdbe-36616da5c767",
+      "name": "Test and Clean Labelled Records",
+      "nodeIds": [
+        "ec89fb9d-934d-408c-9776-fc10d069b01f",
+        "9816cfa5-184a-4d68-9f3c-09a917e9b5ec",
+        "e4446fc7-fccf-43e7-9dff-1cbdd41b97fd",
+        "d0077aae-d526-4096-8b1d-5e76262c9da2",
+        "c1cd1e13-02c2-40fe-bde3-ae8e6478a440",
+        "d2932f1c-23af-4c4a-9755-f903618b1054",
+        "ae883716-19e2-4993-a609-f0e5cce7b9cf",
+        "34e94345-c16e-46f4-ac18-efea78112dd5",
+        "7572117a-f5b1-4164-b837-e608d4dbaf77",
+        "403e2ecf-8f0b-432f-bccf-802fbab8dfd2",
+        "7db4b0d5-4f30-4715-8d5b-b4552eb64bfc",
+        "e2ad458e-c40e-4ad2-97cf-27083cbf8cc9",
+        "22ce268f-a571-47d5-939c-6dd8134a141d",
+        "12764873-ca49-4dc8-9307-a00d7f5fffcd",
+        "49bfd013-cd2a-478e-842f-06534d17bc23",
+        "e33ad878-2174-4fec-bc74-c9b41b6ef961",
+        "23be6959-62e2-4ef1-97e4-7f7eb801e9bc",
+        "b327dfd1-a89b-40bf-8cfd-ecff15f50931"
+      ],
+      "description": "Exercises persistent job and usage contracts without paid API calls, then deletes only its own labelled test rows."
+    }
+  ],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

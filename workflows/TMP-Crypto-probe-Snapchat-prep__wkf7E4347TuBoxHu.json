@@ -1,0 +1,63 @@
+{
+  "id": "wkf7E4347TuBoxHu",
+  "name": "TMP — Crypto probe (Snapchat prep)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "3ba6d074-89d0-4b1a-ac8e-5f03df32dbca",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T13:50:50.803Z",
+  "updatedAt": "2026-11-10T13:09:03.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "4f5f7b9d-610f-4800-bbed-992d2b0ea630",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a7e73bad-59b7-4eb0-b7bc-354bb463d52f",
+      "name": "Crypto Probe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "let out = {};\nconst wc = (typeof globalThis !== 'undefined' && globalThis.crypto) || (typeof crypto !== 'undefined' ? crypto : null);\nout.has_global = !!wc; out.has_subtle = !!(wc && wc.subtle);\ntry { const key = wc.getRandomValues(new Uint8Array(32)), iv = wc.getRandomValues(new Uint8Array(16)); const k = await wc.subtle.importKey('raw', key, { name: 'AES-CBC' }, false, ['encrypt']); const enc = await wc.subtle.encrypt({ name: 'AES-CBC', iv }, k, new TextEncoder().encode('hello')); out.subtle = 'ok ' + enc.byteLength; } catch (e) { out.subtle = 'ERR ' + e.message; }\nreturn [{ json: out }];"
+      }
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Crypto Probe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}
