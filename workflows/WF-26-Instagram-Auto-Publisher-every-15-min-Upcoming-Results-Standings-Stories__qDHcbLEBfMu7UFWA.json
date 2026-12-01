@@ -4,10 +4,10 @@
   "description": "Every 15 min (run lock in 16_settings): daily per-competition previews up to 4h before first kickoff, results for matches finished in the last hour, standings stories on change. Fails closed on bad kickoff/score.",
   "active": true,
   "isArchived": false,
-  "versionId": "677ac86d-0428-4f91-9a7f-2bbbccffed43",
-  "activeVersionId": "677ac86d-0428-4f91-9a7f-2bbbccffed43",
+  "versionId": "49aa9cca-fb30-4178-8517-698cb81a9f26",
+  "activeVersionId": "49aa9cca-fb30-4178-8517-698cb81a9f26",
   "createdAt": "2026-10-28T16:09:39.329Z",
-  "updatedAt": "2026-11-30T03:49:17.931Z",
+  "updatedAt": "2026-12-01T06:32:21.496Z",
   "tags": [],
   "settings": {
     "executionOrder": "v1",
@@ -49,6 +49,8 @@
       "name": "Read Stored Fixtures",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         1120,
         100
@@ -77,104 +79,7 @@
             }
           ]
         }
-      },
-      "executeOnce": true,
-      "alwaysOutputData": true
-    },
-    {
-      "id": "82ee4b79-0f68-426a-98ee-6a72b44931f8",
-      "name": "Read AI Content Drafts",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        1340,
-        100
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "get",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "list",
-          "value": "yhmyXTcpK2hvrAej"
-        },
-        "matchType": "allConditions",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "platform",
-              "condition": "eq",
-              "keyValue": "INSTAGRAM"
-            },
-            {
-              "keyName": "language",
-              "condition": "eq",
-              "keyValue": "en"
-            },
-            {
-              "keyName": "media_type",
-              "condition": "eq",
-              "keyValue": "IMAGE"
-            },
-            {
-              "keyName": "generation_status",
-              "condition": "eq",
-              "keyValue": "COMPLETED"
-            }
-          ]
-        },
-        "returnAll": false,
-        "limit": 1000,
-        "orderBy": true,
-        "orderByColumn": "createdAt",
-        "orderByDirection": "DESC"
-      },
-      "executeOnce": true,
-      "alwaysOutputData": true
-    },
-    {
-      "id": "98549d2c-8d94-4315-84c6-ba5e7e9c9f82",
-      "name": "Read Existing Queue",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        1560,
-        100
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "get",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "list",
-          "value": "uLmtugZdxiV2Dq1O"
-        },
-        "returnAll": true
-      },
-      "executeOnce": true,
-      "alwaysOutputData": true
-    },
-    {
-      "id": "80d45d48-14df-438d-972c-f64725458d98",
-      "name": "Read Existing Publications",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        1780,
-        100
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "get",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "list",
-          "value": "O3O8yARWuWesw7PN"
-        },
-        "returnAll": true
-      },
-      "executeOnce": true,
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "73feac1a-b08e-47da-83cd-15c7615cffde",
@@ -260,6 +165,7 @@
       "name": "Stage and Render Media Cards (WF-16)",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
       "position": [
         2880,
         0
@@ -275,14 +181,15 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      },
-      "onError": "continueRegularOutput"
+      }
     },
     {
       "id": "0bf9309c-3c6b-4b24-88fb-3c603016508b",
       "name": "Read Approved Drafts After Render",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         3100,
         0
@@ -311,15 +218,15 @@
             }
           ]
         }
-      },
-      "executeOnce": true,
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "b73578d7-9b32-4c5d-89d0-6443e550cd0e",
       "name": "Read Validated Media Assets",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         3320,
         0
@@ -348,9 +255,7 @@
             }
           ]
         }
-      },
-      "executeOnce": true,
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "7e7d3e58-e52b-47d8-a715-cc55b5866564",
@@ -414,6 +319,8 @@
       "name": "Read Queued Rows After WF-22",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         4200,
         0
@@ -437,9 +344,7 @@
             }
           ]
         }
-      },
-      "executeOnce": true,
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "04afcdc3-6967-4ca8-92a0-fde8a7940d35",
@@ -459,6 +364,7 @@
       "name": "Create Instagram Container (WF-23 Phase 1)",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
       "position": [
         4640,
         0
@@ -474,8 +380,7 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      },
-      "onError": "continueRegularOutput"
+      }
     },
     {
       "id": "82c21356-2dbc-4bda-a462-e054345a71a9",
@@ -495,6 +400,7 @@
       "name": "Publish Instagram Container (WF-23 Phase 2)",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
       "position": [
         5080,
         0
@@ -510,8 +416,7 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      },
-      "onError": "continueRegularOutput"
+      }
     },
     {
       "id": "40a00840-3de2-45df-b08e-3e28e8204c12",
@@ -557,20 +462,21 @@
       "name": "Build Publication Records",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "onError": "continueRegularOutput",
       "position": [
         5550,
         100
       ],
       "parameters": {
         "jsCode": "// Build 13_publications rows for posts actually published in this run (added 2026-10-30)\nconst s = $('Hourly Publishing Summary').first().json || {};\nconst posts = Array.isArray(s.posts) ? s.posts : [];\nconst slots = Array.isArray(s.selected_slots) ? s.selected_slots : [];\nlet existing = new Set();\ntry { existing = new Set($('Read Existing Publications').all().map(i => String(i.json.publication_id || ''))); } catch (e) {}\nconst stamp = new Date().toISOString();\nconst out = [];\nfor (const p of posts) {\n  if (p.published !== true || !p.platform_post_id) continue;\n  const pubId = 'PUB_' + p.queue_id;\n  if (existing.has(pubId)) continue;\n  const s0 = slots.find(x => x.carousel_group === (p.split_of || p.carousel_group)) || {};\n  out.push({ json: {\n    publication_id: pubId,\n    queue_id: String(p.queue_id || ''),\n    content_id: s0.draft_key ? 'CONTENT_' + s0.draft_key + '_v' + (s0.content_version || 1) : '',\n    media_id: '',\n    platform: 'INSTAGRAM',\n    account_id: 'INSTAGRAM_leaguesroundup',\n    platform_post_id: String(p.platform_post_id),\n    platform_post_url: String(p.permalink || ''),\n    publication_status: 'PUBLISHED',\n    published_at: stamp,\n    verified_at: stamp,\n    error_message: '',\n    created_at: stamp,\n    raw_json: JSON.stringify({ slot_type: p.slot_type, carousel_group: p.carousel_group, split_of: p.split_of || null, competition_id: p.competition_id, competition_name: p.competition_name, format: p.format, slides: p.slides, fixture_ids: p.fixture_ids, execution_id: $execution.id }),\n    draft_key: String(s0.draft_key || ''),\n    idempotency_key: 'PUBLISH_' + p.queue_id + '_INSTAGRAM_leaguesroundup',\n    provider_request_id: String(p.platform_post_id)\n  }});\n}\nreturn out;\n"
-      },
-      "onError": "continueRegularOutput"
+      }
     },
     {
       "id": "0995da0e-2d2d-47f2-baea-3d36e5eb2f79",
       "name": "Record Publications (13)",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "onError": "continueRegularOutput",
       "position": [
         5800,
         100
@@ -608,8 +514,7 @@
           "matchingColumns": []
         },
         "options": {}
-      },
-      "onError": "continueRegularOutput"
+      }
     },
     {
       "id": "96e40a0d-6f1d-4be3-a400-0c8cd359aed1",
@@ -630,6 +535,8 @@
       "name": "Read Run Lock",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         220,
         100
@@ -654,9 +561,7 @@
         "operation": "get",
         "resource": "row",
         "returnAll": false
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
+      }
     },
     {
       "id": "08bde36b-0567-4448-88ae-eff0d30d01d3",
@@ -707,6 +612,8 @@
       "name": "Acquire Run Lock",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         880,
         0
@@ -744,9 +651,7 @@
         "operation": "update",
         "options": {},
         "resource": "row"
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
+      }
     },
     {
       "id": "8abc2cd1-f17f-4805-9584-ad37f2e490d3",
@@ -777,6 +682,9 @@
       "name": "Release Run Lock",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
       "position": [
         1400,
         700
@@ -814,10 +722,7 @@
         "operation": "update",
         "options": {},
         "resource": "row"
-      },
-      "onError": "continueRegularOutput",
-      "alwaysOutputData": true,
-      "executeOnce": true
+      }
     },
     {
       "id": "78661d46-5522-4814-98fb-b639c58a625d",
@@ -869,6 +774,7 @@
       "name": "Publish Split Carousels (WF-23)",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
       "position": [
         5410,
         -380
@@ -884,14 +790,16 @@
           "mode": "id",
           "value": "JCxXytZxndbcb8zB"
         }
-      },
-      "onError": "continueRegularOutput"
+      }
     },
     {
       "id": "d61fca4d-24df-4b82-afed-0decb4fb175e",
       "name": "Read IG Publishing Quota",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
       "position": [
         1900,
         300
@@ -925,16 +833,15 @@
           "id": "UKFfddKWAmOjzMa3",
           "name": "Simplified Custom Auth account"
         }
-      },
-      "onError": "continueRegularOutput",
-      "alwaysOutputData": true,
-      "executeOnce": true
+      }
     },
     {
       "id": "2f37b0db-7717-4846-a050-c447b27f1181",
       "name": "Refresh Queued Rows Before Publish",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         2400,
         900
@@ -958,9 +865,270 @@
         "operation": "get",
         "resource": "row",
         "returnAll": true
-      },
+      }
+    },
+    {
+      "id": "af4c0fe0-7b45-5a31-a9c1-99ac728dcbca",
+      "name": "Emit Window Fixtures (Drafts)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 2026-12-01: one item per fixture in the selection window (sentinel when none) for the scoped lookups.\nlet ids=[];try{ids=[...new Set($('Read Stored Fixtures').all().map(i=>i.json&&i.json.fixture_id).filter(v=>v!=null&&v!=='').map(v=>String(v)))];}catch(e){}\nreturn (ids.length?ids:['0']).map(fixture_id=>({json:{fixture_id}}));"
+      }
+    },
+    {
+      "id": "c48f7c5c-716b-5b73-8455-f702f6e461c7",
+      "name": "Read Drafts By Fixture",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
       "alwaysOutputData": true,
-      "executeOnce": true
+      "position": [
+        1560,
+        420
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "platform",
+              "condition": "eq",
+              "keyValue": "INSTAGRAM"
+            },
+            {
+              "keyName": "language",
+              "condition": "eq",
+              "keyValue": "en"
+            },
+            {
+              "keyName": "media_type",
+              "condition": "eq",
+              "keyValue": "IMAGE"
+            },
+            {
+              "keyName": "generation_status",
+              "condition": "eq",
+              "keyValue": "COMPLETED"
+            },
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ Number($json.fixture_id) }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "4bcc8c74-2067-5b42-a216-9dfba5ec5c43",
+      "name": "Read AI Content Drafts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 2026-12-01: drafts of the fixtures in the selection window only (was every completed draft, ~13.7 MB).\nconst seen=new Set(),out=[];\nfor(const n of [\"Read Drafts By Fixture\"]){let items=[];try{items=$(n).all();}catch(e){}for(const it of items){const r=it.json;if(!r||r.id==null||seen.has(r.id))continue;seen.add(r.id);out.push({json:r});}}\nreturn out;"
+      }
+    },
+    {
+      "id": "7061b176-1550-5516-9a37-b28f2cf27cfd",
+      "name": "Emit Window Fixtures (Queue)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 2026-12-01: one item per fixture in the selection window (sentinel when none) for the scoped lookups.\nlet ids=[];try{ids=[...new Set($('Read Stored Fixtures').all().map(i=>i.json&&i.json.fixture_id).filter(v=>v!=null&&v!=='').map(v=>String(v)))];}catch(e){}\nreturn (ids.length?ids:['0']).map(fixture_id=>({json:{fixture_id}}));"
+      }
+    },
+    {
+      "id": "2cf96573-5b24-5cd3-a930-d40d6e0e9339",
+      "name": "Read Queue By Fixture",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        2220,
+        420
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "like",
+              "keyValue": "={{ '%_' + $json.fixture_id + '_%' }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "259b7b8d-49de-5f2c-b45d-6d8f3a3298b2",
+      "name": "Read Queue Recent",
+      "notes": "Safety net: every queue row created in the last 7 days, whatever the lookups return.",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        2440,
+        420
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "created_at",
+              "condition": "gte",
+              "keyValue": "={{ new Date(Date.now() - 7*86400000).toISOString() }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5015af20-37dd-5ae0-828a-8cd14eea0613",
+      "name": "Read Existing Queue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2660,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 2026-12-01: queue rows of window fixtures + every row created in the last 7 days (was the whole table). The selector also looks for story trackers at row ids 1-8; this queue table has no such rows (story rows are 501-507), so nothing is lost.\nconst seen=new Set(),out=[];\nfor(const n of [\"Read Queue By Fixture\", \"Read Queue Recent\"]){let items=[];try{items=$(n).all();}catch(e){}for(const it of items){const r=it.json;if(!r||r.id==null||seen.has(r.id))continue;seen.add(r.id);out.push({json:r});}}\nreturn out;"
+      }
+    },
+    {
+      "id": "7e1d9ab6-552a-5a59-8ef1-6ad9c22f5ef3",
+      "name": "Emit Window Fixtures (Publications)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3100,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 2026-12-01: one item per fixture in the selection window (sentinel when none) for the scoped lookups.\nlet ids=[];try{ids=[...new Set($('Read Stored Fixtures').all().map(i=>i.json&&i.json.fixture_id).filter(v=>v!=null&&v!=='').map(v=>String(v)))];}catch(e){}\nreturn (ids.length?ids:['0']).map(fixture_id=>({json:{fixture_id}}));"
+      }
+    },
+    {
+      "id": "19b1f1f9-47e0-5626-84b5-8abe73dc077a",
+      "name": "Read Publications By Fixture",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        3320,
+        420
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "like",
+              "keyValue": "={{ '%_' + $json.fixture_id + '_%' }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a58a31c9-76b7-54bc-83c4-eadd60d473ef",
+      "name": "Read Publications Recent",
+      "notes": "Safety net + 24 h cap estimate: every publication of the last 7 days.",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        3540,
+        420
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "published_at",
+              "condition": "gte",
+              "keyValue": "={{ new Date(Date.now() - 7*86400000).toISOString() }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "11c1bc01-4ef6-5bf2-948a-8e921eb68c20",
+      "name": "Read Existing Publications",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3760,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 2026-12-01: publications of window fixtures + every publication of the last 7 days (was the whole table).\nconst seen=new Set(),out=[];\nfor(const n of [\"Read Publications By Fixture\", \"Read Publications Recent\"]){let items=[];try{items=$(n).all();}catch(e){}for(const it of items){const r=it.json;if(!r||r.id==null||seen.has(r.id))continue;seen.add(r.id);out.push({json:r});}}\nreturn out;"
+      }
     }
   ],
   "connections": {
@@ -968,29 +1136,7 @@
       "main": [
         [
           {
-            "node": "Read AI Content Drafts",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read AI Content Drafts": {
-      "main": [
-        [
-          {
-            "node": "Read Existing Queue",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read Existing Queue": {
-      "main": [
-        [
-          {
-            "node": "Read Existing Publications",
+            "node": "Emit Window Fixtures (Drafts)",
             "type": "main",
             "index": 0
           }
@@ -1320,17 +1466,6 @@
         ]
       ]
     },
-    "Read Existing Publications": {
-      "main": [
-        [
-          {
-            "node": "Read IG Publishing Quota",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Read IG Publishing Quota": {
       "main": [
         [
@@ -1363,21 +1498,150 @@
           }
         ]
       ]
+    },
+    "Emit Window Fixtures (Drafts)": {
+      "main": [
+        [
+          {
+            "node": "Read Drafts By Fixture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Drafts By Fixture": {
+      "main": [
+        [
+          {
+            "node": "Read AI Content Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read AI Content Drafts": {
+      "main": [
+        [
+          {
+            "node": "Emit Window Fixtures (Queue)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Window Fixtures (Queue)": {
+      "main": [
+        [
+          {
+            "node": "Read Queue By Fixture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue By Fixture": {
+      "main": [
+        [
+          {
+            "node": "Read Queue Recent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue Recent": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Queue": {
+      "main": [
+        [
+          {
+            "node": "Emit Window Fixtures (Publications)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Window Fixtures (Publications)": {
+      "main": [
+        [
+          {
+            "node": "Read Publications By Fixture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Publications By Fixture": {
+      "main": [
+        [
+          {
+            "node": "Read Publications Recent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Publications Recent": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Publications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Publications": {
+      "main": [
+        [
+          {
+            "node": "Read IG Publishing Quota",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "nodeGroups": [
     {
       "id": "08b29c28-627e-43c3-9e4c-1ced790a6387",
       "name": "Hourly Window Selection (2 Posts/Hour)",
+      "description": "Reads fixtures, drafts, queue, publications and Instagram's real 24h quota, then selects this run's posts",
       "nodeIds": [
         "1deafd1f-08ea-4f85-a42b-bc79f26187f1",
-        "82ee4b79-0f68-426a-98ee-6a72b44931f8",
-        "98549d2c-8d94-4315-84c6-ba5e7e9c9f82",
-        "80d45d48-14df-438d-972c-f64725458d98",
         "d61fca4d-24df-4b82-afed-0decb4fb175e",
-        "73feac1a-b08e-47da-83cd-15c7615cffde"
-      ],
-      "description": "Reads fixtures, drafts, queue, publications and Instagram's real 24h quota, then selects this run's posts"
+        "73feac1a-b08e-47da-83cd-15c7615cffde",
+        "af4c0fe0-7b45-5a31-a9c1-99ac728dcbca",
+        "c48f7c5c-716b-5b73-8455-f702f6e461c7",
+        "4bcc8c74-2067-5b42-a216-9dfba5ec5c43",
+        "7061b176-1550-5516-9a37-b28f2cf27cfd",
+        "2cf96573-5b24-5cd3-a930-d40d6e0e9339",
+        "259b7b8d-49de-5f2c-b45d-6d8f3a3298b2",
+        "5015af20-37dd-5ae0-828a-8cd14eea0613",
+        "7e1d9ab6-552a-5a59-8ef1-6ad9c22f5ef3",
+        "19b1f1f9-47e0-5626-84b5-8abe73dc077a",
+        "a58a31c9-76b7-54bc-83c4-eadd60d473ef",
+        "11c1bc01-4ef6-5bf2-948a-8e921eb68c20"
+      ]
     }
   ],
   "folder": "05 Publishing (review, queue, Instagram)",

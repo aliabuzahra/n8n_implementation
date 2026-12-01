@@ -109,3 +109,19 @@ by WF-C02: WF-06 1071650, WF-C21 1071665 (and WF-10 1071662). WF-26's 21:00 tick
   5/50, nothing due in the morning window.
 - Missed during the gap: the Nov 30 daily-upcoming rows 1244–1246 stayed QUEUED (matches already played; not
   republished — no duplicate risk). Two more UNKNOWN rows from the gap (1233, 1243: PROVIDER_RESULT_RECONCILIATION_REQUIRED).
+
+## 2026-12-01 — WF-26 scoped reads (OOM fix) published 49aa9cca (rollback 677ac86d)
+
+Cause: run 1131223 (2026-11-30 23:00Z) crashed out of memory in "Read Existing Queue" after reading every completed
+AI draft (~4,500 rows, 13.7 MB), and WF-26 also read the whole queue and publications tables every 15 minutes.
+Change (`scripts/build_wf26_scoped_reads.py`): drafts, queue rows and publications are looked up only for the fixtures
+in the selector's window (drafts by fixture_id; queue/publications by draft_key LIKE '%_<fixture>_%'). Duplicate
+protection does not depend on those lookups alone: every queue row created and every publication made in the last
+7 days is always loaded too. The old node names are now Code nodes merging these reads, so the selector, "Prepare
+Final Media Approvals" and "Build Publication Records" are unchanged. The selector's story-tracker lookup (queue row ids
+1-8) never matched anything in this table (story rows are 501-507), so nothing is lost.
+Evidence: `tests/wf26-scoped-reads.test.js <drafts> <pubq> <wf05snap>` replays the real selector hourly from Nov 26 to
+Dec 2 (151 points, 39 with selected slots) — output identical to full reads, and every queue id of a window fixture
+is still present for "already queued". First live run 1138995 (06:45Z): success in 10 s, execution 2.7 MB; read 30
+drafts, 212 queue rows, 99 publications (the replay predicted 30/212/99); nothing due.
+Remaining large read in WF-26: "Refresh Queued Rows Before Publish" loads all 520 QUEUED rows (stale ones; item 4).
