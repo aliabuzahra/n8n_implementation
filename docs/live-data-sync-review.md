@@ -1,0 +1,63 @@
+# Live football data sync — review (2026-12-01)
+
+**Verdict: the data is correct but the sync is slow and starves the server.** WF-01 (competition catalog) never
+finishes, WF-03 and WF-09 spend 7–8 minutes each rewriting unchanged rows and start at the same minute, and that
+load is when short workflows (WF-06, WF-07, WF-10) hit their 110 s limit. API use is low (~790 of 7,500 calls a day).
+
+Evidence: published versions in `workflows/` (exported 2026-12-01), and every run n8n still keeps
+(2026-11-30 18:06 → 2026-12-01 04:21 UTC, about 10 hours: n8n prunes older run records).
+
+## The workflows
+
+| Workflow | Runs | Calls API | Reads | Writes | Last ~10 h | Time per run (p50 / p95 / limit) |
+| --- | --- | --- | --- | --- | --- | --- |
+| WF-01 Competition catalog | daily 01:00 KSA | `leagues` | – | 01_competitions upsert (1,254 rows) | 1 run, **cancelled at 600 s** | 600 / 600 / 600 s |
+| WF-02 Selected seasons | sub-workflow | – | 02_competition_seasons (all) | – | called by every sync | – |
+| WF-03 Fixtures + teams | every 3 h at :00 | `fixtures` × 19 seasons | – | 03_teams, 04_fixtures upsert | 3 runs, all OK | 467 / 510 / 600 s |
+| WF-04 Live fixtures | every 5 min | `fixtures?live=all` | – | 04_fixtures upsert | 123 runs, 1 error | 8 / 32 / 110 s |
+| WF-05 Status and score | every 5 min | `fixtures?ids=` ≤ 5 × 20 | 04_fixtures (all) | 04_fixtures update (CAS), schedule history | 123 runs, 1 cut off | 11 / 46 / 110 s |
+| WF-06 Events | every 5 min | none (uses WF-05 snapshot) | 04_fixtures, 05_match_events | 05_match_events; calls WF-C13 | 124 runs, **7 cut off** | 47 / 110 / 110 s |
+| WF-07 Statistics | every 15 min | none | 04_fixtures, 06_match_statistics | 06_match_statistics | 41 runs, 2 cut off | 11 / 110 / 110 s |
+| WF-08 Lineups | every 15 min | none | 04_fixtures, 07_lineups | 07_lineups | 42 runs, all OK | 22 / 66 / 110 s |
+| WF-09 Standings | every 3 h at :00 | `standings` × 13 seasons | – | 08_standings upsert | 3 runs, all OK | 442 / 447 / 600 s |
+| WF-C03 API gateway | sub-workflow | the only API caller | – | – | 334 calls, 0 errors | 1 / 4 s |
+| WF-C13 Source corrections | sub-workflow (WF-06, WF-15, WF-22) | – | **8 tables in full** | 6 tables (CAS) | 98 runs | 16 / 29 s |
+| WF-C21 Live scores (dashboard) | every 2 min | – | 04_fixtures (today/tomorrow), 29_live_scores | 29_live_scores (changed rows only) | 307 runs, all OK | 0 / 13 s |
+
+API-Football use: 334 gateway calls in ~10.2 h ≈ **790 a day (about 11 % of the 7,500 plan)**. Room for more
+frequent refreshes if they are needed.
+
+## Findings, most important first
+
+1. **WF-01 never completes.** It fetches 1,254 competitions in 3 s, then upserts them one row at a time in one
+   node; the run is cancelled at its 600 s limit, so `01_competitions` is not being refreshed.
+2. **WF-03 and WF-09 rewrite unchanged rows.** WF-03's last run: 315 s upserting `03_teams` (9 batches) and 88 s
+   upserting `04_fixtures`, against 33 s of API calls. WF-09: 392 s upserting `08_standings`, 26 s of API calls.
+   Teams almost never change and standings change after matches only.
+3. **They start together and slow everything else.** Both run at `0 */3` (Riyadh). The cancelled WF-06 runs
+   (01:03 and 01:08 UTC) spent 42 s on a step that normally takes under 1 s. WF-06, WF-07, WF-10 and WF-05 together
+   had 13 runs cut off at 110 s in 10 hours; the two n8n outages on 2026-11-28 also hit these workflows.
+4. **WF-C13 reads eight whole tables per call** (fixtures with raw API JSON, events, content items, queue, changes,
+   classifications, insights, drafts) and is called about 235 times a day. It is the largest repeated read on the
+   instance.
+5. **WF-05 reads all of `04_fixtures` every 5 minutes** (with `raw_json`) to choose at most 100 fixtures.
+6. **No run log.** "Write Start Log" and "Write Completion Log" are disabled in every sync workflow, and n8n keeps
+   run records for only ~10 hours, so nothing records yesterday's runs, counts or deferrals.
+7. **Descriptions are out of date.** WF-04, WF-05 and WF-06 say "every 2 minutes" (they run every 5); WF-07 and WF-08
+   run every 15. WF-01, WF-02, WF-09, WF-C01 and WF-C13 have unpublished drafts that only add a description note.
+8. **Single-writer work pending.** WF-03 and WF-04 still write kickoff/venue into existing fixtures; the T03 drafts
+   (refresh requests, WF-05 as the only writer) are built but not published.
+
+## Recommended changes
+
+| # | Change | Effect | Risk |
+| --- | --- | --- | --- |
+| 1 | WF-01, WF-03, WF-09: read the table once, write only rows that changed (update by id), insert only new ones | Runs drop from 7–10 min to well under 1 min; WF-01 completes again | Low: same data, fewer writes |
+| 2 | Move WF-09 to `30 */3` so it never overlaps WF-03 | Removes the 3-hourly overload | Very low |
+| 3 | WF-C13: read only rows touched since its last run (or only the fixtures it is reconciling) | Removes the biggest repeated read | Medium: test with the replay approach first |
+| 4 | WF-05: read only fixtures in its window plus refresh requests (with T03) | Smaller read every 5 min | Low |
+| 5 | Re-enable the completion log (one row per run: counts, deferrals, API calls) | A run history beyond 10 h | Very low |
+| 6 | Publish T03 (WF-05 → WF-03 → WF-04) after change 1, so WF-03 is fast first | One writer per fixture row | Medium: drafts tested |
+| 7 | Fix the schedule text in descriptions; publish the description-only drafts | Accurate docs | None |
+
+All changes go through `scripts/n8n_publish.py` (draft, diff, publish with rollback id).
