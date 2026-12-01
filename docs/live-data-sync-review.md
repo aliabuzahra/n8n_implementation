@@ -75,9 +75,10 @@ WF-09 always writes one heartbeat row per competition/season/group so `max(last_
 | WF-01 | 0dc2c8bc | e66479c3 | 1137753: 11 s (was cancelled at 600 s); 1,254 rows compared, 0 written |
 | WF-09 (+ cron `30 */3`) | c932b967 | 8a267bee | 1137633: 65 s (was 442 s); 324 compared, 35 heartbeat rows written |
 | WF-05 T03 | 4c8ecc59 | d191b6af | 1137680: success, ran the new graph |
-| WF-03 T03 + teams filter | bd8efb21 | b219fed1 | first run 06:00Z (pending) |
+| WF-03 T03 + teams filter | bd8efb21 | b219fed1 | 1138221: 56 s (was 467–510 s); 161 fixtures seen, 0 new, 0 refresh requests, 210 teams compared, 0 written |
 | WF-05 change 4: windowed reads | cc578589 | 4c8ecc59 | 1137925: reads 216 of 840 rows; execution 2.9 MB; same workload as the full read in 11 replayed scenarios (`tests/wf05-windowed-reads.test.js <snapshot>`) |
 | WF-04 T03 + windowed read | 26316de7 | f6f08654 | 1137981: success, reads 192 of 840 rows |
+| WF-C13 change 3: fixtures synced in the last 7 days | d94e58d0 | 46598253 | 1138100: 266 of 840 fixtures, same withdrawals (`tests/c13-fixture-window.test.js`) |
 
 Rollback: `python3 scripts/n8n_publish.py rollback <id> <version> --yes`, then re-publish that version with MCP
 `publish_workflow` (see docs/n8n-sync.md) and `verify`.
@@ -87,3 +88,25 @@ without raw_json (24 legacy rows from Nov 3-4, kept so behaviour is unchanged), 
 requests. A Code node keeps the old name "Read Stored Fixtures", so the three nodes that use it are unchanged.
 WF-04 reads the window + PST rows; anything else it sees live is planned as new and goes through the fixture_id-keyed
 upsert, so it cannot create a duplicate row. T03 is now complete: WF-05 is the only writer of existing fixture rows.
+
+WF-C13 note: it is already called only when something changed (86 calls 18:57–01:47Z during matches, none in the
+following 4 h), so the "flag" design (option a) is not needed. The fixture read was the safe saving; the other seven
+reads stay full because withdrawals propagate through already-withdrawn ancestors.
+Completion logs (change 5) are deliberately disabled in every sync workflow; left off pending the owner's decision.
+Descriptions (change 7): schedules in every live-data description match the triggers.
+
+## Combined check 2026-12-01 06:05Z — `python3 scripts/live_data_health.py 3`
+
+| wf | runs | ok | err | other | p50 s | max s | latest run on published graph |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| WF-01 | 1 | 1 | 0 | 0 | 11 | 11 | yes (0dc2c8bc) |
+| WF-03 | 1 | 1 | 0 | 0 | 56 | 56 | yes (bd8efb21) |
+| WF-04 | 36 | 36 | 0 | 0 | 9 | 34 | yes (26316de7) |
+| WF-05 | 37 | 37 | 0 | 0 | 8 | 57 | yes (cc578589) |
+| WF-06 | 36 | 35 | 0 | 1 | 2 | 111 | yes — the 1 cut-off (05:52:47Z) overlapped my manual WF-C13 test run |
+| WF-07 | 12 | 12 | 0 | 0 | 2 | 58 | yes |
+| WF-08 | 12 | 12 | 0 | 0 | 21 | 33 | yes |
+| WF-09 | 2 | 2 | 0 | 0 | 214* | 214* | yes (c932b967) — *includes the 05:05 run on the old graph; the new graph takes 65 s |
+| WF-10 | 36 | 36 | 0 | 0 | 7 | 65 | yes |
+| WF-C13 | 1 | 1 | 0 | 0 | 72 | 72 | yes (d94e58d0) |
+| WF-C21 | 90 | 90 | 0 | 0 | 0 | 22 | yes |
