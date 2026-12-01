@@ -7,12 +7,12 @@ events array, a current event is stale when its key is not in that snapshot and 
 snapshot (the same rule as WF-06 Normalize API Batch). Writes nothing to n8n.
 
   python3 scripts/wf06_backfill.py [--out stale.json]                 count only
-  python3 scripts/wf06_backfill.py --apply [--fixture ID] --yes       set is_current=false
+  python3 scripts/wf06_backfill.py --apply [--fixture ID] [--pause S] --yes      set is_current=false
 
 --apply sends one update per fixture whose filter is the rule itself, evaluated by n8n at update time:
 fixture_id = X AND is_current = true AND last_synced_at <= snapshot AND event_key <> each snapshot key.
 Rows synced after the snapshot or already retired are never touched; nothing is deleted."""
-import json, os, subprocess, sys, urllib.parse, datetime as dt
+import json, os, subprocess, sys, time, urllib.parse, datetime as dt
 sys.path.insert(0, os.path.dirname(__file__))
 import n8n_export as ex
 
@@ -105,6 +105,7 @@ def main():
     if '--apply' not in sys.argv:
         return
     only = sys.argv[sys.argv.index('--fixture') + 1] if '--fixture' in sys.argv else None
+    pause = float(sys.argv[sys.argv.index('--pause') + 1]) if '--pause' in sys.argv else 2.0
     todo = sorted(fid for fid in by_fixture if not only or fid == only)
     if '--yes' not in sys.argv:
         print(f'would update {sum(by_fixture[f] for f in todo)} rows in {len(todo)} fixtures; add --yes')
@@ -116,7 +117,13 @@ def main():
                    {'columnName': 'is_current', 'condition': 'eq', 'value': True},
                    {'columnName': 'last_synced_at', 'condition': 'lte', 'value': f['last_synced_at']}]
         filters += [{'columnName': 'event_key', 'condition': 'neq', 'value': k} for k in sorted(keys)]
-        res = update(EVENTS, filters, {'is_current': False})
+        try:
+            res = update(EVENTS, filters, {'is_current': False})
+        except subprocess.CalledProcessError as e:
+            print(f'  stopped at fixture {fid} ({i}/{len(todo)}): request failed ({e.stderr.strip()[:200]}); '
+                  f'{done} rows retired so far. Re-run to continue: it recounts and skips retired rows.')
+            sys.exit(1)
+        time.sleep(pause)
         got = {r['event_key'] for r in res} if isinstance(res, list) else set()
         want = {x['event_key'] for x in stale if x['fixture_id'] == fid}
         done += len(got)
