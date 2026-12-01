@@ -4,10 +4,10 @@
   "description": "Manual-only Nov 4 2026 result reels: score/event validation, ranking, two storyboards and Shotstack edit JSON. No render, queue, or publishing.",
   "active": true,
   "isArchived": false,
-  "versionId": "805ece9c-e312-466f-a157-c5911d579692",
+  "versionId": "81924cc5-7a53-414d-bb94-74f77650d4f5",
   "activeVersionId": "8b276bf4-13f0-48f1-ae6b-61fe7a8b1208",
   "createdAt": "2026-11-05T11:27:54.658Z",
-  "updatedAt": "2026-11-18T16:22:51.817Z",
+  "updatedAt": "2026-12-01T22:34:53.133Z",
   "tags": [],
   "settings": {
     "executionOrder": "v1",
@@ -35,6 +35,8 @@
       "name": "Read Fixtures",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         224,
         0
@@ -58,15 +60,15 @@
           ]
         },
         "returnAll": true
-      },
-      "executeOnce": true,
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "74f5587c-7293-4505-b457-f92f6a434108",
       "name": "Read Match Events",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
+      "executeOnce": false,
+      "alwaysOutputData": true,
       "position": [
         448,
         -160
@@ -90,15 +92,15 @@
           ]
         },
         "returnAll": true
-      },
-      "executeOnce": false,
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "973fe0cd-40e3-47ac-9aca-44867422c74c",
       "name": "Read Match Statistics",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
+      "executeOnce": false,
+      "alwaysOutputData": true,
       "position": [
         672,
         0
@@ -109,7 +111,7 @@
         "dataTableId": {
           "__rl": true,
           "mode": "list",
-          "value": "DBeYlGzIjt2zVB1d"
+          "value": "CCFLzChEcAtRuK5e"
         },
         "matchType": "allConditions",
         "filters": {
@@ -122,9 +124,7 @@
           ]
         },
         "returnAll": true
-      },
-      "executeOnce": false,
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "9d45d42b-300f-4c1d-9222-9c0b29065bd0",
@@ -145,6 +145,7 @@
       "name": "Read Existing Media Assets",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
+      "executeOnce": true,
       "position": [
         800,
         0
@@ -184,8 +185,7 @@
           ]
         },
         "limit": 20
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "2c3d99e0-1a56-4457-aa74-b595cbb428de",

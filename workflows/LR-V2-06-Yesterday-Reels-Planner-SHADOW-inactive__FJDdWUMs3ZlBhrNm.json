@@ -4,10 +4,10 @@
   "description": "SHADOW planner (inactive). Daily 10:00 Riyadh: yesterday's finished matches -> TOP_RESULTS + BIGGEST_SHOCK reel DRAFT dry_run rows in V2_publish_queue. Quarantines score/event mismatches. No render or publishing.",
   "active": false,
   "isArchived": false,
-  "versionId": "d4949fd9-90a7-467d-8dfa-9024f16432e2",
+  "versionId": "8138dac3-82bf-4d50-85e3-56509e37d3cf",
   "activeVersionId": null,
   "createdAt": "2026-12-01T04:28:43.799Z",
-  "updatedAt": "2026-12-01T10:53:16.470Z",
+  "updatedAt": "2026-12-01T22:34:53.879Z",
   "tags": [],
   "settings": {
     "saveManualExecutions": true,
@@ -196,7 +196,7 @@
         "dataTableId": {
           "__rl": true,
           "mode": "id",
-          "value": "DBeYlGzIjt2zVB1d"
+          "value": "CCFLzChEcAtRuK5e"
         },
         "returnAll": true,
         "matchType": "allConditions",
