@@ -4,10 +4,10 @@
   "description": "Withdraw invalid sources and descendants: inactive events, explicitly withdrawn changes, corrected/reopened final results. Preserve newer observations, quarantine drafts/content, cancel unpublished queue entries. Exact-row optimistic updates.",
   "active": true,
   "isArchived": false,
-  "versionId": "4970ca5b-615b-465f-9ccd-4395e176553f",
-  "activeVersionId": "ca7038c6-ab51-4009-bcec-0f287da22c9f",
+  "versionId": "a9311740-38a6-48e1-97f9-4f15626c0a15",
+  "activeVersionId": "4970ca5b-615b-465f-9ccd-4395e176553f",
   "createdAt": "2026-10-23T17:39:03.899Z",
-  "updatedAt": "2026-12-01T12:14:48.991Z",
+  "updatedAt": "2026-12-01T21:46:20.847Z",
   "tags": [],
   "settings": {
     "executionOrder": "v1",
@@ -830,7 +830,7 @@
             {
               "keyName": "last_synced_at",
               "condition": "gte",
-              "keyValue": "={{ new Date(Date.now() - 7*86400000).toISOString() }}"
+              "keyValue": "={{ new Date(Date.now() - 2*86400000).toISOString() }}"
             }
           ]
         }
@@ -863,6 +863,11 @@
               "keyName": "processing_status",
               "condition": "eq",
               "keyValue": "WITHDRAWN"
+            },
+            {
+              "keyName": "detected_at",
+              "condition": "gte",
+              "keyValue": "={{ new Date(Date.now() - 2*86400000).toISOString() }}"
             }
           ]
         }
@@ -1966,10 +1971,10 @@
   "folder": "06 Core Services (WF-C)",
   "published_same_as_draft": false,
   "activeVersion": {
-    "versionId": "ca7038c6-ab51-4009-bcec-0f287da22c9f",
-    "name": "Refactor: scoped reads, queue guard, CAS",
-    "description": "Scoped reads (roots + descendants by key) with the original planner; never cancels PUBLISHING/CHECKING/UNKNOWN/claimed queue rows (needs_review); status CAS on every withdrawal; applied counts. Owner approved 2026-12-01. Rollback: d94e58d0.",
-    "createdAt": "2026-12-01T06:09:45.507Z",
+    "versionId": "4970ca5b-615b-465f-9ccd-4395e176553f",
+    "name": "Window non-current events to 7 days",
+    "description": "Read Non-Current Events now also requires last_synced_at >= now-7d (same window as Read Fixture Snapshots). After the WF-06 backfill (2,283 non-current events) the per-key lookups hit the 110 s limit. Rollback: ca7038c6-ab51-4009-bcec-0f287da22c9f.",
+    "createdAt": "2026-12-01T12:14:49.000Z",
     "nodes": [
       {
         "id": "0a1c634f-8c7f-457c-9189-76a2d133d916",
@@ -2772,6 +2777,11 @@
                 "keyName": "is_current",
                 "condition": "eq",
                 "keyValue": "={{ false }}"
+              },
+              {
+                "keyName": "last_synced_at",
+                "condition": "gte",
+                "keyValue": "={{ new Date(Date.now() - 7*86400000).toISOString() }}"
               }
             ]
           }
