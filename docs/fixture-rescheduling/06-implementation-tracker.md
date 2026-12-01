@@ -95,3 +95,17 @@ by WF-C02: WF-06 1071650, WF-C21 1071665 (and WF-10 1071662). WF-26's 21:00 tick
 - Pre-existing, not caused by this change: queue row 1187 `QUEUE_FINAL_FINAL_MATCH_RESULTS_EN_1557484_FT` is UNKNOWN
   (`PROVIDER_RESULT_RECONCILIATION_REQUIRED`) since WF-23 failure 1067981 at 17:48Z. WF-26 re-selects it every run,
   WF-22 skips UNKNOWN rows, so nothing is posted. Needs Instagram-side reconciliation (was it published?) before any retry.
+
+## 2026-12-01 — WF-13 read shrink published; publishing health check
+
+- WF-13 98c2cdb1 published (rollback d6a37e08): "Read Reschedule Queue" filtered to PUBLISHING (the only status
+  "Find Rescheduled Drafts" uses) and the unused full "Read Reschedule Publications" removed. Node code unchanged.
+- Publishing health since the WF-23 fix (Nov 30 20:51Z): 5 posts published (3 results 20:51–22:20Z, standings
+  stories 135 at 22:24Z and 140 at 23:08Z). Gap before the fix: Nov 29 22:23Z → Nov 30 20:51Z (no posts).
+- WF-23: 3 errors in the retained window — two "invalid syntax" at 20:46–20:47Z (during the fix), one story
+  container rejected at 22:08Z ("Only photo or video can be accepted as media type"); the later stories published.
+- WF-26: 42/43 runs OK; 1 crash at 23:00Z = out of memory in "Read Existing Queue" after full reads of 04_fixtures
+  (26 MB) and AI drafts (13.7 MB). Run lock was released correctly afterwards; latest run: identity verified, quota
+  5/50, nothing due in the morning window.
+- Missed during the gap: the Nov 30 daily-upcoming rows 1244–1246 stayed QUEUED (matches already played; not
+  republished — no duplicate risk). Two more UNKNOWN rows from the gap (1233, 1243: PROVIDER_RESULT_RECONCILIATION_REQUIRED).
