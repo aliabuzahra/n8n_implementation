@@ -61,3 +61,21 @@ frequent refreshes if they are needed.
 | 7 | Fix the schedule text in descriptions; publish the description-only drafts | Accurate docs | None |
 
 All changes go through `scripts/n8n_publish.py` (draft, diff, publish with rollback id).
+
+## Deployed 2026-12-01 (changes 1, 2 and 6)
+
+Owner approval: "Both" (changes 1 and 2), T03 approved earlier. Shared change filter: `src/sync/changed-rows.lib.js`
+(tests: `tests/sync-keep-changed.test.js`, `tests/wf03-teams-keep-changed.test.js`). `last_synced_at` is not compared.
+WF-09 always writes one heartbeat row per competition/season/group so `max(last_synced_at)` per group still means
+"provider table fetched at" (the V2-03 Standings Planner relies on it). WF-03 compares only `team_name` and `logo_url`
+(its `raw_json` is the fixture team snippet, which changes with every match).
+
+| Workflow | Published version | Rollback to | Verified run |
+| --- | --- | --- | --- |
+| WF-01 | 0dc2c8bc | e66479c3 | 1137753: 11 s (was cancelled at 600 s); 1,254 rows compared, 0 written |
+| WF-09 (+ cron `30 */3`) | c932b967 | 8a267bee | 1137633: 65 s (was 442 s); 324 compared, 35 heartbeat rows written |
+| WF-05 T03 | 4c8ecc59 | d191b6af | 1137680: success, ran the new graph |
+| WF-03 T03 + teams filter | bd8efb21 | b219fed1 | see below |
+
+Rollback: `python3 scripts/n8n_publish.py rollback <id> <version> --yes`, then re-publish that version with MCP
+`publish_workflow` (see docs/n8n-sync.md) and `verify`.

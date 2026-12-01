@@ -5,6 +5,7 @@
   python3 scripts/n8n_publish.py push     <file> [--publish] [--note TEXT] [--yes]
   python3 scripts/n8n_publish.py rollback <workflow id> <version id> [--yes]   publish an earlier version again
   python3 scripts/n8n_publish.py archive  <workflow id>... [--yes]             archive inactive workflows
+  python3 scripts/n8n_publish.py verify   <workflow id>                        did the last run use the published graph?
 
 Without --yes every command only prints what it would do.
 Safety rules:
@@ -121,6 +122,11 @@ def cmd_diff(path):
     print(f"  connections {'changed' if json.dumps(live.get('connections'), sort_keys=True) != json.dumps(rec['connections'], sort_keys=True) else 'same'}")
 
 
+RELOAD_WARNING = ('  WARNING: on this instance (n8n 2.x) the public-API publish moves activeVersionId but does NOT reload the\n'
+                  '  schedule trigger: runs keep using the old graph (seen 2026-12-01 on WF-01/WF-09). Re-publish the same\n'
+                  '  version with the n8n MCP tool publish_workflow(workflowId, versionId), then run: n8n_publish.py verify <id>')
+
+
 def cmd_push(path, publish, note, yes):
     rec = json.load(open(path))
     live = call('GET', '/workflows/' + rec['id'])
@@ -139,6 +145,7 @@ def cmd_push(path, publish, note, yes):
                    {'versionId': saved.get('versionId'), 'name': (note or 'Published from repo')[:128],
                     'description': (note or '') + (f' Rollback: {prev}' if prev else '')})
         print(f"  published {pub.get('activeVersionId')}; rollback: n8n_publish.py rollback {rec['id']} {prev}")
+        print(RELOAD_WARNING)
     print('  repo file refreshed:', os.path.relpath(refresh_file(rec['id'])))
 
 
@@ -150,6 +157,25 @@ def cmd_rollback(wid, version_id, yes):
         return
     call('POST', f'/workflows/{wid}/publish', None, {'versionId': version_id, 'name': 'Rollback from repo'})
     print('  done; repo file refreshed:', os.path.relpath(refresh_file(wid)))
+    print(RELOAD_WARNING)
+
+
+def code_sig(nodes):
+    return sorted((n['name'], n.get('parameters', {}).get('jsCode', '')) for n in nodes or [])
+
+
+def cmd_verify(wid):
+    """Did the latest execution run the published graph? (the execution's workflowData, not its version label)"""
+    live = call('GET', '/workflows/' + wid)
+    active = (live.get('activeVersion') or {}).get('nodes') or live.get('nodes')
+    ex = call('GET', '/executions', {'workflowId': wid, 'limit': '1'}).get('data') or []
+    if not ex:
+        print(f"{live['name']}: no executions yet"); return 1
+    e = call('GET', f"/executions/{ex[0]['id']}", {'includeData': 'true'})
+    ok = code_sig(e.get('workflowData', {}).get('nodes')) == code_sig(active)
+    print(f"{live['name']}: execution {e['id']} {e.get('status')} at {e.get('startedAt')} "
+          f"{'RAN the published version ' + str(live.get('activeVersionId')) if ok else 'ran an OLDER graph (trigger not reloaded)'}")
+    return 0 if ok else 1
 
 
 def cmd_archive(ids, yes):
@@ -173,6 +199,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest='cmd', required=True)
     d = sub.add_parser('diff'); d.add_argument('file')
+    sub.add_parser('verify').add_argument('workflow_id')
     u = sub.add_parser('push'); u.add_argument('file'); u.add_argument('--publish', action='store_true')
     u.add_argument('--note', default=''); u.add_argument('--yes', action='store_true')
     r = sub.add_parser('rollback'); r.add_argument('id'); r.add_argument('version'); r.add_argument('--yes', action='store_true')
@@ -181,6 +208,8 @@ def main(argv=None):
     try:
         if args.cmd == 'diff':
             cmd_diff(args.file)
+        elif args.cmd == 'verify':
+            return cmd_verify(args.workflow_id)
         elif args.cmd == 'push':
             cmd_push(args.file, args.publish, args.note, args.yes)
         elif args.cmd == 'rollback':

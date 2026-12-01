@@ -8,7 +8,8 @@ Change a workflow in the repo, check it, then push it to n8n.
 | Refresh the copy from n8n | `python3 scripts/n8n_export.py` |
 | See what a file changes in n8n | `python3 scripts/n8n_publish.py diff workflows/<file>.json` |
 | Save it to n8n as a draft | `python3 scripts/n8n_publish.py push workflows/<file>.json --yes` |
-| Save and publish | `python3 scripts/n8n_publish.py push workflows/<file>.json --publish --note "why" --yes` |
+| Publish | save the draft with `push --yes`, then publish that version with the n8n MCP tool `publish_workflow(workflowId, versionId)` (see the warning below) |
+| Check a published change is really running | `python3 scripts/n8n_publish.py verify <workflow id>` (after the next run) |
 | Roll back | `python3 scripts/n8n_publish.py rollback <workflow id> <version id> --yes` (the id is printed by push) |
 | Archive inactive workflows | `python3 scripts/n8n_publish.py archive <id>... --yes` |
 
@@ -17,6 +18,10 @@ Every command prints what it would do unless `--yes` is given.
 Rules the scripts enforce:
 - **No silent overwrite.** `push` refuses when n8n's draft changed since the file was exported (someone edited in
   n8n or another session did). Re-export, re-apply your change, push again.
+- **Publish through MCP, not the public API.** On this instance the public API `POST /workflows/{id}/publish` moves
+  `activeVersionId` but does not reload the schedule trigger, so runs keep using the old graph while being labelled with
+  the new version (found 2026-12-01 on WF-01 and WF-09). Publishing the same version id with the MCP `publish_workflow` tool reloads it.
+  `push --publish` and `rollback` still work but print this warning; always finish with `verify`.
 - **Draft first.** `push` saves with `publishIfActive=false`; nothing goes live without `--publish`.
 - **No secrets in git.** The export replaces hard-coded secrets in Code nodes (`const SECRET = '…'`) with
   `__REDACTED_SECRET__`; `push` puts the live value back and refuses if it cannot. Not exported at all:

@@ -4,10 +4,10 @@
   "description": "Phase 1 selected fixtures metadata and authoritative team master/venue sync. Provider-valid seasons only. Never overwrites score/status/raw snapshots owned by WF-05. Six-hourly Riyadh.",
   "active": true,
   "isArchived": false,
-  "versionId": "d74351d7-7edb-4c06-b802-43285822ad08",
+  "versionId": "bd8efb21-113a-4e42-8712-b8e9427e7053",
   "activeVersionId": "b219fed1-e1e4-49fb-a6d5-6fbd66f3663d",
   "createdAt": "2026-10-13T07:18:07.918Z",
-  "updatedAt": "2026-11-28T21:04:10.044Z",
+  "updatedAt": "2026-12-01T05:25:51.331Z",
   "tags": [],
   "settings": {
     "executionOrder": "v1",
@@ -65,6 +65,7 @@
     {
       "id": "24a92e5e-dfc5-4497-8b5c-af842f71c66e",
       "name": "Write Start Log",
+      "disabled": true,
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
       "position": [
@@ -82,14 +83,14 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      },
-      "disabled": true
+      }
     },
     {
       "id": "3ec686c3-d22a-411e-962e-9dff9ef4b1c0",
       "name": "Load Selected Competition Seasons",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
+      "alwaysOutputData": true,
       "position": [
         690,
         0
@@ -105,8 +106,7 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "bdd7c6b8-aa70-478e-aa0f-e832c48e3891",
@@ -207,6 +207,7 @@
     {
       "id": "65426685-c28e-4b5e-893e-d27520894892",
       "name": "Throttle API Requests",
+      "webhookId": "2cb9bab8-2d78-43f1-addf-63b5b97fb12a",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
@@ -217,8 +218,7 @@
         "resume": "timeInterval",
         "amount": 1,
         "unit": "seconds"
-      },
-      "webhookId": "2cb9bab8-2d78-43f1-addf-63b5b97fb12a"
+      }
     },
     {
       "id": "f11351c1-ed56-4d66-bcef-fce22ab4efe8",
@@ -231,7 +231,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const workload=$('Build API Workload').first().json;\nconst requests=$input.all().map(i=>i.json).filter(r=>r.api_ok===true);\nif(workload.jobs.length&&requests.length!==workload.jobs.length)throw new Error('API batch did not complete all jobs');\nfor(const r of requests){\n  if(r.has_more_pages)throw new Error('Pagination required; refusing partial synchronization');\n  if(!Array.isArray(r.api_response?.response))throw new Error('Invalid API response array');\n}\nconst selected=$('Load Selected Competition Seasons').all().map(i=>i.json).filter(r=>r.competition_id);\nconst selectedKeys=new Set(selected.map(r=>String(r.competition_id)+'_'+Number(r.season_year)));\nconst records=new Map(),teams=new Map();\nfunction fixtureRow(r){\n  if(!r.fixture?.id||!r.league?.id||!r.teams?.home?.id||!r.teams?.away?.id||!Number.isInteger(Number(r.league.season))||!Number.isFinite(Date.parse(r.fixture.date)))throw new Error('Invalid fixture identity/date');\n  const num=v=>v===null||v===undefined?null:Number(v);\n  return {fixture_id:String(r.fixture.id),competition_id:String(r.league.id),season_year:Number(r.league.season),home_team_id:String(r.teams.home.id),home_team_name:String(r.teams.home.name??''),away_team_id:String(r.teams.away.id),away_team_name:String(r.teams.away.name??''),kickoff_at:r.fixture.date,timezone:String(r.fixture.timezone??'UTC'),match_status:String(r.fixture.status?.short??''),elapsed_minutes:num(r.fixture.status?.elapsed),home_goals:num(r.goals?.home),away_goals:num(r.goals?.away),venue_id:r.fixture.venue?.id==null?null:String(r.fixture.venue.id),venue_name:String(r.fixture.venue?.name??''),last_synced_at:new Date().toISOString(),raw_json:JSON.stringify(r)};\n}\nfunction teamFromFixture(t){\n  if(!t?.id||!t.name)throw new Error('Invalid fixture team identity');\n  return {team_id:String(t.id),team_name:String(t.name),logo_url:String(t.logo??''),source:'API-Football',last_synced_at:new Date().toISOString(),raw_json:JSON.stringify(t)};\n}\nfor(const request of requests){\n  if(request.endpoint==='teams')continue;\n  for(const r of request.api_response.response){\n    const key=String(r.league?.id)+'_'+Number(r.league?.season);\n    if(!selectedKeys.has(key))throw new Error('Provider returned an unselected competition season');\n    const row=fixtureRow(r);\n    records.set(row.fixture_id,row);\n    for(const side of [r.teams.home,r.teams.away]){\n      const team=teamFromFixture(side);\n      if(!teams.has(team.team_id))teams.set(team.team_id,team);\n    }\n  }\n}\n// T03 (2026-11-28): WF-05 is the only writer of existing 04_fixtures rows. WF-03 inserts NEW fixtures only (it is the\n// only inserter, and its runs cannot overlap), and files a refresh request when a known fixture's provider kickoff,\n// status or venue differs from the stored authoritative snapshot (raw_json). WF-05 processes requests first.\n// T03 discovery planner (WF-03 / WF-04). Pure function: provider rows + stored rows -> what to insert / request.\n// Never produces a write to an existing 04_fixtures row; WF-05 is the only writer of existing rows.\nfunction planDiscovery(providerRows, storedRows, source, nowIso) {\n  const stored = new Map();\n  for (const s of storedRows) if (s && s.fixture_id != null) stored.set(String(s.fixture_id), s);\n  const norm = v => String(v ?? '').normalize('NFKC').replace(/\\s+/g, ' ').trim().toLowerCase();\n  const inserts = [], requests = [];\n  const seen = new Set();\n  for (const p of providerRows) {\n    const id = String(p.fixture_id);\n    if (seen.has(id)) continue;\n    seen.add(id);\n    const s = stored.get(id);\n    if (!s) { inserts.push(p); continue; }\n    let raw = {};\n    try { raw = JSON.parse(s.raw_json || '{}'); } catch {}\n    const storedKick = Date.parse(raw.fixture?.date || s.kickoff_at);\n    const provKick = Date.parse(p.kickoff_at);\n    const reasons = [];\n    if (Number.isFinite(provKick) && provKick !== storedKick) reasons.push('KICKOFF');\n    const ps = String(p.match_status || '').toUpperCase(), ss = String(raw.fixture?.status?.short ?? s.match_status ?? '').toUpperCase();\n    if (ps && ps !== ss) reasons.push('STATUS');\n    const pv = norm(p.venue_name), sv = norm(raw.fixture?.venue?.name ?? s.venue_name);\n    if (pv && pv !== sv) reasons.push('VENUE');\n    if (!reasons.length) continue;\n    requests.push({\n      fixture_id: id, competition_id: String(p.competition_id), season_year: Number(p.season_year),\n      reason: reasons.join(','), provider_kickoff_at: String(p.kickoff_at ?? ''), stored_kickoff_at: Number.isFinite(storedKick) ? new Date(storedKick).toISOString() : '',\n      requested_by: source, requested_at: nowIso, request_status: 'PENDING',\n    });\n  }\n  return { inserts, requests, discovered_count: seen.size };\n}\nconst plan=planDiscovery([...records.values()],$('Read Existing Fixture IDs').all().map(i=>i.json),'WF-03',new Date().toISOString());\nreturn [{json:{discovered_count:plan.discovered_count,records:plan.inserts,refresh_requests:plan.requests,teams:[...teams.values()],request_count:requests.length,record_count:plan.inserts.length,refresh_request_count:plan.requests.length,team_count:teams.size,selected_count:workload.selected_count,eligible_count:workload.eligible_count,batch_limit:workload.batch_limit,window_from:workload.window_from,window_to:workload.window_to,teams_source:'windowed_fixtures'}}];\n"
+        "jsCode": "// Change filter for V1 sync workflows (WF-01 / WF-03 / WF-09): write only rows that are new or differ from the stored row.\n// stored: rows read from the data table; key: business key; fields: columns compared (null/undefined == '');\n// rawIgnore: keys dropped from raw_json before comparing (provider timestamps that change on every refresh);\n// heartbeatGroup(row): rows sharing a group always get >= 1 write so max(last_synced_at) per group stays fresh.\nfunction keepChanged(records, stored, opt) {\n  const { key, fields, rawIgnore = [], heartbeatGroup = null } = opt;\n  const S = v => (v === null || v === undefined) ? '' : String(v);\n  const raw = v => { if (!rawIgnore.length) return S(v); try { const o = JSON.parse(v || '{}'); for (const k of rawIgnore) delete o[k]; return JSON.stringify(o); } catch (e) { return S(v); } };\n  const val = (row, f) => f === 'raw_json' ? raw(row[f]) : S(row[f]);\n  const byKey = new Map();\n  for (const s of stored) { if (!s || s[key] == null) continue; const k = S(s[key]); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(s); }\n  const out = [], written = new Set(), groupsFirst = new Map();\n  let inserted = 0, changed = 0;\n  for (const r of records) {\n    const k = S(r[key]), have = byKey.get(k);\n    if (heartbeatGroup && !groupsFirst.has(heartbeatGroup(r))) groupsFirst.set(heartbeatGroup(r), r);\n    if (!have) { out.push(r); inserted++; written.add(k); continue; }\n    if (have.some(s => fields.some(f => val(s, f) !== val(r, f)))) { out.push(r); changed++; written.add(k); }\n  }\n  let heartbeats = 0;\n  if (heartbeatGroup) {\n    const covered = new Set(out.map(heartbeatGroup));\n    for (const [g, r] of groupsFirst) if (!covered.has(g)) { out.push(r); heartbeats++; }\n  }\n  return { records: out, stats: { total: records.length, inserted, changed, heartbeats, unchanged: records.length - inserted - changed } };\n}\n\nconst workload=$('Build API Workload').first().json;\nconst requests=$input.all().map(i=>i.json).filter(r=>r.api_ok===true);\nif(workload.jobs.length&&requests.length!==workload.jobs.length)throw new Error('API batch did not complete all jobs');\nfor(const r of requests){\n  if(r.has_more_pages)throw new Error('Pagination required; refusing partial synchronization');\n  if(!Array.isArray(r.api_response?.response))throw new Error('Invalid API response array');\n}\nconst selected=$('Load Selected Competition Seasons').all().map(i=>i.json).filter(r=>r.competition_id);\nconst selectedKeys=new Set(selected.map(r=>String(r.competition_id)+'_'+Number(r.season_year)));\nconst records=new Map(),teams=new Map();\nfunction fixtureRow(r){\n  if(!r.fixture?.id||!r.league?.id||!r.teams?.home?.id||!r.teams?.away?.id||!Number.isInteger(Number(r.league.season))||!Number.isFinite(Date.parse(r.fixture.date)))throw new Error('Invalid fixture identity/date');\n  const num=v=>v===null||v===undefined?null:Number(v);\n  return {fixture_id:String(r.fixture.id),competition_id:String(r.league.id),season_year:Number(r.league.season),home_team_id:String(r.teams.home.id),home_team_name:String(r.teams.home.name??''),away_team_id:String(r.teams.away.id),away_team_name:String(r.teams.away.name??''),kickoff_at:r.fixture.date,timezone:String(r.fixture.timezone??'UTC'),match_status:String(r.fixture.status?.short??''),elapsed_minutes:num(r.fixture.status?.elapsed),home_goals:num(r.goals?.home),away_goals:num(r.goals?.away),venue_id:r.fixture.venue?.id==null?null:String(r.fixture.venue.id),venue_name:String(r.fixture.venue?.name??''),last_synced_at:new Date().toISOString(),raw_json:JSON.stringify(r)};\n}\nfunction teamFromFixture(t){\n  if(!t?.id||!t.name)throw new Error('Invalid fixture team identity');\n  return {team_id:String(t.id),team_name:String(t.name),logo_url:String(t.logo??''),source:'API-Football',last_synced_at:new Date().toISOString(),raw_json:JSON.stringify(t)};\n}\nfor(const request of requests){\n  if(request.endpoint==='teams')continue;\n  for(const r of request.api_response.response){\n    const key=String(r.league?.id)+'_'+Number(r.league?.season);\n    if(!selectedKeys.has(key))throw new Error('Provider returned an unselected competition season');\n    const row=fixtureRow(r);\n    records.set(row.fixture_id,row);\n    for(const side of [r.teams.home,r.teams.away]){\n      const team=teamFromFixture(side);\n      if(!teams.has(team.team_id))teams.set(team.team_id,team);\n    }\n  }\n}\n// T03 (2026-11-28): WF-05 is the only writer of existing 04_fixtures rows. WF-03 inserts NEW fixtures only (it is the\n// only inserter, and its runs cannot overlap), and files a refresh request when a known fixture's provider kickoff,\n// status or venue differs from the stored authoritative snapshot (raw_json). WF-05 processes requests first.\n// T03 discovery planner (WF-03 / WF-04). Pure function: provider rows + stored rows -> what to insert / request.\n// Never produces a write to an existing 04_fixtures row; WF-05 is the only writer of existing rows.\nfunction planDiscovery(providerRows, storedRows, source, nowIso) {\n  const stored = new Map();\n  for (const s of storedRows) if (s && s.fixture_id != null) stored.set(String(s.fixture_id), s);\n  const norm = v => String(v ?? '').normalize('NFKC').replace(/\\s+/g, ' ').trim().toLowerCase();\n  const inserts = [], requests = [];\n  const seen = new Set();\n  for (const p of providerRows) {\n    const id = String(p.fixture_id);\n    if (seen.has(id)) continue;\n    seen.add(id);\n    const s = stored.get(id);\n    if (!s) { inserts.push(p); continue; }\n    let raw = {};\n    try { raw = JSON.parse(s.raw_json || '{}'); } catch {}\n    const storedKick = Date.parse(raw.fixture?.date || s.kickoff_at);\n    const provKick = Date.parse(p.kickoff_at);\n    const reasons = [];\n    if (Number.isFinite(provKick) && provKick !== storedKick) reasons.push('KICKOFF');\n    const ps = String(p.match_status || '').toUpperCase(), ss = String(raw.fixture?.status?.short ?? s.match_status ?? '').toUpperCase();\n    if (ps && ps !== ss) reasons.push('STATUS');\n    const pv = norm(p.venue_name), sv = norm(raw.fixture?.venue?.name ?? s.venue_name);\n    if (pv && pv !== sv) reasons.push('VENUE');\n    if (!reasons.length) continue;\n    requests.push({\n      fixture_id: id, competition_id: String(p.competition_id), season_year: Number(p.season_year),\n      reason: reasons.join(','), provider_kickoff_at: String(p.kickoff_at ?? ''), stored_kickoff_at: Number.isFinite(storedKick) ? new Date(storedKick).toISOString() : '',\n      requested_by: source, requested_at: nowIso, request_status: 'PENDING',\n    });\n  }\n  return { inserts, requests, discovered_count: seen.size };\n}\nconst teamPlan=keepChanged([...teams.values()],$('Read Existing Teams').all().map(i=>i.json),{key:'team_id',fields:['team_name','logo_url']});\nconst plan=planDiscovery([...records.values()],$('Read Existing Fixture IDs').all().map(i=>i.json),'WF-03',new Date().toISOString());\nreturn [{json:{discovered_count:plan.discovered_count,records:plan.inserts,refresh_requests:plan.requests,teams:teamPlan.records,team_write_stats:teamPlan.stats,request_count:requests.length,record_count:plan.inserts.length,refresh_request_count:plan.requests.length,team_count:teams.size,selected_count:workload.selected_count,eligible_count:workload.eligible_count,batch_limit:workload.batch_limit,window_from:workload.window_from,window_to:workload.window_to,teams_source:'windowed_fixtures'}}];\n"
       }
     },
     {
@@ -621,6 +621,7 @@
     {
       "id": "8084df41-2a27-4a06-a3df-2bff7ac1c245",
       "name": "Write Completion Log",
+      "disabled": true,
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
       "position": [
@@ -638,8 +639,7 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      },
-      "disabled": true
+      }
     },
     {
       "id": "644d1ece-37b0-4cd1-b91e-98d550d584b1",
@@ -653,12 +653,13 @@
       "parameters": {
         "width": 480,
         "height": 320,
-        "content": "## WF-03 — Selected Fixtures and Teams Sync\n**Purpose:** Fixtures metadata + team master/venue sync for selected seasons. Never overwrites score/status (owned by WF-05).\n\n**Trigger:** cron 0 */3 * * * (every 3 h, Asia/Riyadh)\n\n**Calls:** WF-C01, WF-02, WF-C03\n\n**Data tables:** 03_teams (upsert); 04_fixtures (upsert)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+        "content": "## WF-03 — Selected Fixtures and Teams Sync\n**Purpose:** Fixtures metadata + team master/venue sync for selected seasons. Never overwrites score/status (owned by WF-05).\n\n**Trigger:** cron 0 */3 * * * (every 3 h, Asia/Riyadh)\n\n**Calls:** WF-C01, WF-02, WF-C03\n\n**Data tables:** 03_teams (upsert of new/changed teams only, since 2026-12-01); 04_fixtures (upsert)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
       }
     },
     {
       "id": "a98f01a7-479d-4312-bcf3-cdb6f13d07dd",
       "name": "Loop Team Upserts",
+      "notes": "Batch 03_teams upserts to avoid a single large write (OOM on full-season friendlies).",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
@@ -668,14 +669,15 @@
       "parameters": {
         "batchSize": 25,
         "options": {}
-      },
-      "notes": "Batch 03_teams upserts to avoid a single large write (OOM on full-season friendlies)."
+      }
     },
     {
       "id": "824adc64-8fcf-4633-85b1-30eafca099a9",
       "name": "Read Existing Fixture IDs",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         805,
         200
@@ -689,9 +691,7 @@
           "value": "Aj3qo0erZYZh5cEF"
         },
         "returnAll": true
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
+      }
     },
     {
       "id": "a2b88450-eb65-41c6-a429-0059b66e21dc",
@@ -799,6 +799,29 @@
       "parameters": {
         "jsCode": "const expected=$('Normalize API Batch').first().json.refresh_requests.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;if(actual<expected)throw new Error('Refresh request persistence mismatch: '+actual+' / '+expected);return [{json:{saved_refresh_requests:actual}}];",
         "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "7c4c7263-6cc8-5a43-bc43-1415ec11e15d",
+      "name": "Read Existing Teams",
+      "notes": "Stored rows for change detection (write only new/changed rows).",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        915,
+        400
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "SLKM8RXLiJfCkM7D"
+        },
+        "returnAll": true
       }
     }
   ],
@@ -1062,7 +1085,7 @@
       "main": [
         [
           {
-            "node": "Build API Workload",
+            "node": "Read Existing Teams",
             "type": "main",
             "index": 0
           }
@@ -1125,6 +1148,17 @@
         [
           {
             "node": "Build Completion Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Teams": {
+      "main": [
+        [
+          {
+            "node": "Build API Workload",
             "type": "main",
             "index": 0
           }
