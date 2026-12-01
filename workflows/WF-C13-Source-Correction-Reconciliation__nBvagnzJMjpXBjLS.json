@@ -826,6 +826,11 @@
               "keyName": "is_current",
               "condition": "eq",
               "keyValue": "={{ false }}"
+            },
+            {
+              "keyName": "last_synced_at",
+              "condition": "gte",
+              "keyValue": "={{ new Date(Date.now() - 7*86400000).toISOString() }}"
             }
           ]
         }
