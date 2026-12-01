@@ -111,7 +111,7 @@ Descriptions (change 7): schedules in every live-data description match the trig
 | WF-C13 | 1 | 1 | 0 | 0 | 72 | 72 | yes (d94e58d0) |
 | WF-C21 | 90 | 90 | 0 | 0 | 0 | 22 | yes |
 
-## WF-C13 review and refactor (2026-12-01) — draft ca7038c6, not yet published
+## WF-C13 review and refactor (2026-12-01) — published ca7038c6 (owner: "Publish it")
 
 ### Review findings
 1. **Reads 7 full tables per call (~50 MB + fixtures)** although almost nothing is bad: 0 of 10,863 events are
