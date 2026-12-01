@@ -35,3 +35,11 @@ Unarchive.
 
 Kept for a decision: the V2 shadow workflows (V2-01/02/03, Q0–Q4, U1), V2 tooling (backup export, settings upsert,
 queue supersede) and the two V2 Instagram insights probes. WF-36 (Yesterday Reels MVP) is active, so it was not archived.
+
+## V2-06 Yesterday Reels Planner (created 2026-12-01)
+`FJDdWUMs3ZlBhrNm`, folder "LR V2 (shadow)", inactive. V2 replacement for WF-36: daily 10:00 Riyadh, two 9:16
+reels (TOP_RESULTS up to 5, BIGGEST_SHOCK 1) planned as DRAFT dry_run rows in V2_publish_queue; no render or
+platform calls. Code: `src/v2/v2-06-*.js`, built by `scripts/build_v2_06.py`, tests `tests/v2-06.test.js` (9 checks).
+First manual run 1136992 (2026-12-01): 3 finished fixtures on 2026-11-30, 1 quarantined (goal events ≠ score),
+2 usable < 3 minimum → nothing planned (correct); one v2_runs row written.
+WF-36 stays active until V2 goes live (it reads only and writes nothing).

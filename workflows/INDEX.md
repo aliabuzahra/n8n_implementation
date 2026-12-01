@@ -3,7 +3,7 @@
 Exported with `scripts/n8n_export.py`. One file per workflow: `nodes`/`connections` = the current
 draft; `activeVersion` = the published version, present only when it differs from the draft.
 
-147 workflows.
+148 workflows.
 
 | Workflow | ID | State | Folder | Nodes | Draft | File |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -19,6 +19,7 @@ draft; `activeVersion` = the published version, present only when it differs fro
 | LR V2-01 — Upcoming + Postponed Planner (SHADOW, inactive) | `aX6KajXPvYSRTEu4` | inactive | LR V2 (shadow) | 16 |  | [LR-V2-01-Upcoming-Postponed-Planner-SHADOW-inactive__aX6KajXPvYSRTEu4.json](LR-V2-01-Upcoming-Postponed-Planner-SHADOW-inactive__aX6KajXPvYSRTEu4.json) |
 | LR V2-02 — Results Planner (SHADOW, inactive) | `umDHObrNW7C8f7vi` | inactive | LR V2 (shadow) | 15 |  | [LR-V2-02-Results-Planner-SHADOW-inactive__umDHObrNW7C8f7vi.json](LR-V2-02-Results-Planner-SHADOW-inactive__umDHObrNW7C8f7vi.json) |
 | LR V2-03 — Standings Planner (SHADOW, inactive) | `igQSUKGc0zE5Lg61` | inactive | LR V2 (shadow) | 15 |  | [LR-V2-03-Standings-Planner-SHADOW-inactive__igQSUKGc0zE5Lg61.json](LR-V2-03-Standings-Planner-SHADOW-inactive__igQSUKGc0zE5Lg61.json) |
+| LR V2-06 — Yesterday Reels Planner (SHADOW, inactive) | `FJDdWUMs3ZlBhrNm` | inactive | LR V2 (shadow) | 18 |  | [LR-V2-06-Yesterday-Reels-Planner-SHADOW-inactive__FJDdWUMs3ZlBhrNm.json](LR-V2-06-Yesterday-Reels-Planner-SHADOW-inactive__FJDdWUMs3ZlBhrNm.json) |
 | LR V2-Q0 — Queue Lease Coordinator (SHADOW, inactive) | `cRBv2t0VxxgqxTix` | inactive | LR V2 (shadow) | 10 |  | [LR-V2-Q0-Queue-Lease-Coordinator-SHADOW-inactive__cRBv2t0VxxgqxTix.json](LR-V2-Q0-Queue-Lease-Coordinator-SHADOW-inactive__cRBv2t0VxxgqxTix.json) |
 | LR V2-Q1 — Queue Step / Enqueue (SHADOW, inactive) | `mOviNZ6LRBhJbuIP` | inactive | LR V2 (shadow) | 42 |  | [LR-V2-Q1-Queue-Step-Enqueue-SHADOW-inactive__mOviNZ6LRBhJbuIP.json](LR-V2-Q1-Queue-Step-Enqueue-SHADOW-inactive__mOviNZ6LRBhJbuIP.json) |
 | LR V2-Q2 — Claimer / Dry-Run Publisher (SHADOW, inactive) | `dTFCrD7tsCzB7xKh` | inactive | LR V2 (shadow) | 58 |  | [LR-V2-Q2-Claimer-Dry-Run-Publisher-SHADOW-inactive__dTFCrD7tsCzB7xKh.json](LR-V2-Q2-Claimer-Dry-Run-Publisher-SHADOW-inactive__dTFCrD7tsCzB7xKh.json) |
