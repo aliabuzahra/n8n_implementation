@@ -4,10 +4,10 @@
   "description": "Phase 1 authoritative detailed fixture snapshots. Up to 20 IDs/request, 5 requests/run; oldest-first, deferred work logged. Optimistic snapshot-version updates. Score/status sole writer; every 2 minutes.",
   "active": true,
   "isArchived": false,
-  "versionId": "4c8ecc59-faa4-43e5-8734-05ce26da5663",
-  "activeVersionId": "d191b6af-a33b-42fb-ad7a-d84f0082b6de",
+  "versionId": "cc578589-9db7-4ec2-9642-b98600019ddb",
+  "activeVersionId": "4c8ecc59-faa4-43e5-8734-05ce26da5663",
   "createdAt": "2026-10-14T17:09:55.521Z",
-  "updatedAt": "2026-11-28T21:07:25.654Z",
+  "updatedAt": "2026-12-01T05:36:08.308Z",
   "tags": [],
   "settings": {
     "executionOrder": "v1",
@@ -64,6 +64,7 @@
     {
       "id": "629ef31c-ec9b-445a-85d7-0aa1bfb52a14",
       "name": "Write Start Log",
+      "disabled": true,
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
       "position": [
@@ -81,14 +82,15 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      },
-      "disabled": true
+      }
     },
     {
       "id": "e979182c-d99f-4b03-8f8b-cb457f7d3aec",
       "name": "Load Selected Competition Seasons",
+      "disabled": false,
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
+      "alwaysOutputData": true,
       "position": [
         690,
         0
@@ -104,15 +106,16 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      },
-      "alwaysOutputData": true,
-      "disabled": false
+      }
     },
     {
       "id": "aa784d41-2b14-4691-84a7-aaf4b7a78bbd",
-      "name": "Read Stored Fixtures",
+      "name": "Read Stored Fixtures Window",
+      "notes": "kickoff_at is text with mixed offsets (+03:00/+00:00): the UTC cut-off is up to 3 h generous, never short.",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         920,
         0
@@ -125,10 +128,18 @@
           "mode": "list",
           "value": "Aj3qo0erZYZh5cEF"
         },
-        "returnAll": true
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "gte",
+              "keyValue": "={{ new Date(Date.now() - 4*86400000).toISOString().slice(0,16) }}"
+            }
+          ]
+        }
+      }
     },
     {
       "id": "1ef0ae91-7c96-4f8d-a749-18525e96ea13",
@@ -229,6 +240,7 @@
     {
       "id": "b74ff594-1b05-4f43-a203-8eb893b26e1c",
       "name": "Throttle API Requests",
+      "webhookId": "4ac25f1a-67b3-43a8-b988-857164813e43",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
@@ -239,8 +251,7 @@
         "resume": "timeInterval",
         "amount": 1,
         "unit": "seconds"
-      },
-      "webhookId": "4ac25f1a-67b3-43a8-b988-857164813e43"
+      }
     },
     {
       "id": "30fd4aaf-6ccf-4450-9f3b-d0e309dd546e",
@@ -307,6 +318,7 @@
       "name": "Update 04_fixtures",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "alwaysOutputData": true,
       "position": [
         3220,
         0
@@ -571,8 +583,7 @@
           "convertFieldsToString": false
         },
         "options": {}
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "b05bb15a-bd59-40f7-a134-cc97c2ba9458",
@@ -605,6 +616,7 @@
     {
       "id": "0d2a5ac7-aaca-415b-8228-7f928237f20e",
       "name": "Write Completion Log",
+      "disabled": true,
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
       "position": [
@@ -622,8 +634,7 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      },
-      "disabled": true
+      }
     },
     {
       "id": "12d67004-fdaa-44f8-b7f6-cf07d7918567",
@@ -769,6 +780,8 @@
       "name": "Read Refresh Requests",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         1035,
         200
@@ -792,9 +805,7 @@
         "operation": "get",
         "resource": "row",
         "returnAll": true
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
+      }
     },
     {
       "id": "03bf532c-47a5-40a4-a2a0-051958e38624",
@@ -859,6 +870,114 @@
         "options": {},
         "resource": "row"
       }
+    },
+    {
+      "id": "a8c23982-fa67-5d17-b5d1-fadc43cd416e",
+      "name": "Read Postponed Fixtures",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        920,
+        220
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "match_status",
+              "condition": "eq",
+              "keyValue": "PST"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "6c4f4318-449b-59ba-8499-1669df0031d2",
+      "name": "Read Fixtures Without Snapshot",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        920,
+        440
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "raw_json",
+              "condition": "isEmpty"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "1ddd21f7-1a13-5829-ae04-86efd4dd3697",
+      "name": "Read Requested Fixtures",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        1150,
+        440
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ String($json.fixture_id ?? \"__none__\") }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "191c5988-a4b2-5eaf-907b-1e366ed409c5",
+      "name": "Read Stored Fixtures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1380,
+        440
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// WF-05 \"Read Stored Fixtures\" (2026-12-01, live-data-sync review change 4): merges four small reads instead of one\n// full read of 04_fixtures (~26 MB, mostly raw_json of old finished matches) every 5 minutes. Together they cover every\n// row \"Build API Workload\" can pick: kickoff window (now-4d onward, which covers the live/recent/upcoming rules), any\n// PST row, any row without raw_json (no provider snapshot yet), and every fixture with a PENDING refresh request.\n// Output: one item per stored row, deduplicated by row id - same shape as the old data table read.\nconst seen = new Set(), out = [];\nfor (const node of ['Read Stored Fixtures Window', 'Read Postponed Fixtures', 'Read Fixtures Without Snapshot', 'Read Requested Fixtures']) {\n  let items = [];\n  try { items = $(node).all(); } catch (e) { items = []; }\n  for (const it of items) {\n    const r = it.json;\n    if (!r || r.id == null || r.fixture_id == null || seen.has(r.id)) continue;\n    seen.add(r.id); out.push({ json: r });\n  }\n}\nreturn out;\n"
+      }
     }
   ],
   "connections": {
@@ -899,7 +1018,7 @@
       "main": [
         [
           {
-            "node": "Read Stored Fixtures",
+            "node": "Read Stored Fixtures Window",
             "type": "main",
             "index": 0
           }
@@ -1080,22 +1199,11 @@
         ]
       ]
     },
-    "Read Stored Fixtures": {
-      "main": [
-        [
-          {
-            "node": "Read Refresh Requests",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Read Refresh Requests": {
       "main": [
         [
           {
-            "node": "Build API Workload",
+            "node": "Read Requested Fixtures",
             "type": "main",
             "index": 0
           }
@@ -1107,6 +1215,61 @@
         [
           {
             "node": "Complete Refresh Requests (CAS)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Stored Fixtures Window": {
+      "main": [
+        [
+          {
+            "node": "Read Postponed Fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Postponed Fixtures": {
+      "main": [
+        [
+          {
+            "node": "Read Fixtures Without Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Fixtures Without Snapshot": {
+      "main": [
+        [
+          {
+            "node": "Read Refresh Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Requested Fixtures": {
+      "main": [
+        [
+          {
+            "node": "Read Stored Fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Stored Fixtures": {
+      "main": [
+        [
+          {
+            "node": "Build API Workload",
             "type": "main",
             "index": 0
           }
@@ -1160,10 +1323,10 @@
   "folder": "01 Ingestion (API-Football sync)",
   "published_same_as_draft": false,
   "activeVersion": {
-    "versionId": "d191b6af-a33b-42fb-ad7a-d84f0082b6de",
-    "name": "Refresh postponed fixtures hourly",
-    "description": "Approved 2026-11-28. PST rows are re-checked after 1h instead of 6h so a rescheduled fixture returns to NS in time for its upcoming post. Still capped at 20 PST per run (one extra API request at most). Rollback: publish b773995d-93c3-4f41-8c2c-af0469f3b565.",
-    "createdAt": "2026-11-28T20:50:44.346Z",
+    "versionId": "4c8ecc59-faa4-43e5-8734-05ce26da5663",
+    "name": "T03 refresh requests",
+    "description": "T03: WF-05 is the only writer of existing 04_fixtures rows; consumes fixture_refresh_requests filed by WF-03/WF-04. No-op when no requests exist.",
+    "createdAt": "2026-11-28T21:07:25.660Z",
     "nodes": [
       {
         "id": "1967b62b-c162-46ff-95c3-c1e669280519",
@@ -1279,7 +1442,7 @@
         ],
         "parameters": {
           "mode": "runOnceForAllItems",
-          "jsCode": "const selected=$('Load Selected Competition Seasons').all().map(i=>i.json).filter(r=>r.competition_id&&Number.isInteger(r.season_year)),enabled=new Set(selected.map(r=>String(r.competition_id)+'_'+r.season_year)),now=Date.now(),live=new Set(['1H','HT','2H','ET','BT','P','LIVE','INT','SUSP']);const rows=$input.all().map(i=>i.json).filter(r=>r.fixture_id&&enabled.has(String(r.competition_id)+'_'+Number(r.season_year))).filter(r=>{const kick=Date.parse(r.kickoff_at),status=String(r.match_status??'').toUpperCase();let raw={};try{raw=JSON.parse(r.raw_json||'{}')}catch{}const rawKick=Date.parse(raw.fixture?.date);if(Number.isFinite(kick)&&Number.isFinite(rawKick)&&kick!==rawKick)return true;if(!Number.isFinite(rawKick))return true;if(['NS','TBD','TIMED',''].includes(status)&&kick>now+90*60000&&kick<=now+7*86400000)return !Number.isFinite(Date.parse(r.last_synced_at))||Date.parse(r.last_synced_at)<=now-6*3600000;if(status==='PST')return !Number.isFinite(Date.parse(r.last_synced_at))||Date.parse(r.last_synced_at)<=now-1*3600000;return Number.isFinite(kick)&&kick<=now+90*60000&&((!status&&kick>=now-48*3600000)||(live.has(status)&&kick>=now-86400000)||(kick>=now-6*3600000&&!['CANC','PST','ABD','AWD','WO'].includes(status)));}).sort((a,b)=>String(a.last_synced_at??'').localeCompare(String(b.last_synced_at??''))||String(a.fixture_id).localeCompare(String(b.fixture_id)));const postponed=rows.filter(r=>String(r.match_status).toUpperCase()==='PST'),regular=rows.filter(r=>String(r.match_status).toUpperCase()!=='PST');const batch=[...regular.slice(0,80),...postponed.slice(0,20)];const chosen=new Set(batch.map(r=>r.fixture_id));batch.push(...rows.filter(r=>!chosen.has(r.fixture_id)).slice(0,100-batch.length));const jobs=[];for(let i=0;i<batch.length;i+=20){const group=batch.slice(i,i+20);jobs.push({endpoint:'fixtures',query:{ids:group.map(r=>r.fixture_id).join('-')},expected_fixtures:group.map(r=>({fixture_id:String(r.fixture_id),row_id:r.id,competition_id:String(r.competition_id),season_year:Number(r.season_year),expected_snapshot_version:r.snapshot_version??null}))});}return [{json:{jobs,selected_count:selected.length,eligible_count:rows.length,batch_limit:100,deferred_count:Math.max(0,rows.length-100)}}];"
+          "jsCode": "const selected=$('Load Selected Competition Seasons').all().map(i=>i.json).filter(r=>r.competition_id&&Number.isInteger(r.season_year)),enabled=new Set(selected.map(r=>String(r.competition_id)+'_'+r.season_year)),now=Date.now(),live=new Set(['1H','HT','2H','ET','BT','P','LIVE','INT','SUSP']);\nconst allEnabled=$('Read Stored Fixtures').all().map(i=>i.json).filter(r=>r.fixture_id&&enabled.has(String(r.competition_id)+'_'+Number(r.season_year)));\nconst rows=allEnabled.filter(r=>{const kick=Date.parse(r.kickoff_at),status=String(r.match_status??'').toUpperCase();let raw={};try{raw=JSON.parse(r.raw_json||'{}')}catch{}const rawKick=Date.parse(raw.fixture?.date);if(Number.isFinite(kick)&&Number.isFinite(rawKick)&&kick!==rawKick)return true;if(!Number.isFinite(rawKick))return true;if(['NS','TBD','TIMED',''].includes(status)&&kick>now+90*60000&&kick<=now+7*86400000)return !Number.isFinite(Date.parse(r.last_synced_at))||Date.parse(r.last_synced_at)<=now-6*3600000;if(status==='PST')return !Number.isFinite(Date.parse(r.last_synced_at))||Date.parse(r.last_synced_at)<=now-1*3600000;return Number.isFinite(kick)&&kick<=now+90*60000&&((!status&&kick>=now-48*3600000)||(live.has(status)&&kick>=now-86400000)||(kick>=now-6*3600000&&!['CANC','PST','ABD','AWD','WO'].includes(status)));}).sort((a,b)=>String(a.last_synced_at??'').localeCompare(String(b.last_synced_at??''))||String(a.fixture_id).localeCompare(String(b.fixture_id)));\n// T03 (2026-11-28): refresh requests from WF-03/WF-04 come first (oldest first, max 20), whatever the stored kickoff\n// date, so a fixture moved from far in the future to the next days is refreshed at once. Requests for fixtures that\n// are not stored or not in an enabled season are marked SKIPPED by \"Plan Request Completion\".\nconst byId=new Map(allEnabled.map(r=>[String(r.fixture_id),r]));\nconst pending=$('Read Refresh Requests').all().map(i=>i.json).filter(q=>q&&q.id!=null&&q.request_status==='PENDING').sort((a,b)=>String(a.requested_at).localeCompare(String(b.requested_at)));\nconst requested=[],skippedRequests=[];\nfor(const q of pending){const row=byId.get(String(q.fixture_id));if(!row){skippedRequests.push(q.id);continue;}if(requested.length<20&&!requested.some(r=>String(r.fixture_id)===String(row.fixture_id)))requested.push(row);}\nconst requestedIds=new Set(requested.map(r=>String(r.fixture_id)));\nconst rest=rows.filter(r=>!requestedIds.has(String(r.fixture_id)));\nconst postponed=rest.filter(r=>String(r.match_status).toUpperCase()==='PST'),regular=rest.filter(r=>String(r.match_status).toUpperCase()!=='PST');\nconst batch=[...requested,...regular.slice(0,80-requested.length),...postponed.slice(0,20)].slice(0,100);\nconst chosen=new Set(batch.map(r=>r.fixture_id));batch.push(...rest.filter(r=>!chosen.has(r.fixture_id)).slice(0,100-batch.length));\nconst jobs=[];for(let i=0;i<batch.length;i+=20){const group=batch.slice(i,i+20);jobs.push({endpoint:'fixtures',query:{ids:group.map(r=>r.fixture_id).join('-')},expected_fixtures:group.map(r=>({fixture_id:String(r.fixture_id),row_id:r.id,competition_id:String(r.competition_id),season_year:Number(r.season_year),expected_snapshot_version:r.snapshot_version??null}))});}\nconst eligible=new Set([...rows.map(r=>String(r.fixture_id)),...requestedIds]).size;\nreturn [{json:{jobs,selected_count:selected.length,eligible_count:eligible,batch_limit:100,deferred_count:Math.max(0,eligible-batch.length),requested_count:requested.length,requested_fixture_ids:[...requestedIds],skipped_request_ids:skippedRequests}}];\n"
         }
       },
       {
@@ -1901,6 +2064,102 @@
           },
           "options": {}
         }
+      },
+      {
+        "id": "75c08191-576e-40a0-9a8d-3c43f52255a0",
+        "name": "Read Refresh Requests",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1035,
+          200
+        ],
+        "parameters": {
+          "dataTableId": {
+            "__rl": true,
+            "mode": "id",
+            "value": "gBNLoYPWV2Eq9Vys"
+          },
+          "filters": {
+            "conditions": [
+              {
+                "condition": "eq",
+                "keyName": "request_status",
+                "keyValue": "PENDING"
+              }
+            ]
+          },
+          "matchType": "allConditions",
+          "operation": "get",
+          "resource": "row",
+          "returnAll": true
+        },
+        "alwaysOutputData": true,
+        "executeOnce": true
+      },
+      {
+        "id": "03bf532c-47a5-40a4-a2a0-051958e38624",
+        "name": "Plan Request Completion",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3680,
+          480
+        ],
+        "parameters": {
+          "jsCode": "// T03: after every fixture update of this run is confirmed, close the refresh requests it served.\n// CAS on (id, requested_at, PENDING): a request re-submitted meanwhile has a newer requested_at and stays PENDING.\nconst w=$('Build API Workload').first().json;\nconst saved=new Set($('Normalize API Batch').first().json.records.map(r=>String(r.fixture_id)));\nconst skipped=new Set((w.skipped_request_ids||[]).map(String));\nconst stamp=new Date().toISOString();\nreturn $('Read Refresh Requests').all().map(i=>i.json).filter(q=>q&&q.id!=null&&q.request_status==='PENDING').flatMap(q=>{\n  const status=saved.has(String(q.fixture_id))?'DONE':skipped.has(String(q.id))?'SKIPPED':null;\n  return status?[{json:{row_id:q.id,expected_requested_at:q.requested_at,request_status:status,completed_at:stamp,completed_by_execution:String($execution.id)}}]:[];\n});\n",
+          "mode": "runOnceForAllItems"
+        }
+      },
+      {
+        "id": "0b84ab7a-bcc2-4a8d-b1d6-adbc90a3130f",
+        "name": "Complete Refresh Requests (CAS)",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          3910,
+          480
+        ],
+        "parameters": {
+          "columns": {
+            "mappingMode": "defineBelow",
+            "matchingColumns": [],
+            "schema": [],
+            "value": {
+              "completed_at": "={{ $json.completed_at }}",
+              "completed_by_execution": "={{ $json.completed_by_execution }}",
+              "request_status": "={{ $json.request_status }}"
+            }
+          },
+          "dataTableId": {
+            "__rl": true,
+            "mode": "id",
+            "value": "gBNLoYPWV2Eq9Vys"
+          },
+          "filters": {
+            "conditions": [
+              {
+                "condition": "eq",
+                "keyName": "id",
+                "keyValue": "={{ $json.row_id }}"
+              },
+              {
+                "condition": "eq",
+                "keyName": "requested_at",
+                "keyValue": "={{ $json.expected_requested_at }}"
+              },
+              {
+                "condition": "eq",
+                "keyName": "request_status",
+                "keyValue": "PENDING"
+              }
+            ]
+          },
+          "matchType": "allConditions",
+          "operation": "update",
+          "options": {},
+          "resource": "row"
+        }
       }
     ],
     "connections": {
@@ -1942,17 +2201,6 @@
           [
             {
               "node": "Read Stored Fixtures",
-              "type": "main",
-              "index": 0
-            }
-          ]
-        ]
-      },
-      "Read Stored Fixtures": {
-        "main": [
-          [
-            {
-              "node": "Build API Workload",
               "type": "main",
               "index": 0
             }
@@ -2102,6 +2350,11 @@
               "node": "Build Schedule History",
               "type": "main",
               "index": 0
+            },
+            {
+              "node": "Plan Request Completion",
+              "type": "main",
+              "index": 0
             }
           ]
         ]
@@ -2122,6 +2375,39 @@
           [
             {
               "node": "Upsert Schedule History",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Stored Fixtures": {
+        "main": [
+          [
+            {
+              "node": "Read Refresh Requests",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Refresh Requests": {
+        "main": [
+          [
+            {
+              "node": "Build API Workload",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Plan Request Completion": {
+        "main": [
+          [
+            {
+              "node": "Complete Refresh Requests (CAS)",
               "type": "main",
               "index": 0
             }

@@ -75,7 +75,15 @@ WF-09 always writes one heartbeat row per competition/season/group so `max(last_
 | WF-01 | 0dc2c8bc | e66479c3 | 1137753: 11 s (was cancelled at 600 s); 1,254 rows compared, 0 written |
 | WF-09 (+ cron `30 */3`) | c932b967 | 8a267bee | 1137633: 65 s (was 442 s); 324 compared, 35 heartbeat rows written |
 | WF-05 T03 | 4c8ecc59 | d191b6af | 1137680: success, ran the new graph |
-| WF-03 T03 + teams filter | bd8efb21 | b219fed1 | see below |
+| WF-03 T03 + teams filter | bd8efb21 | b219fed1 | first run 06:00Z (pending) |
+| WF-05 change 4: windowed reads | cc578589 | 4c8ecc59 | 1137925: reads 216 of 840 rows; execution 2.9 MB; same workload as the full read in 11 replayed scenarios (`tests/wf05-windowed-reads.test.js <snapshot>`) |
+| WF-04 T03 + windowed read | 26316de7 | f6f08654 | 1137981: success, reads 192 of 840 rows |
 
 Rollback: `python3 scripts/n8n_publish.py rollback <id> <version> --yes`, then re-publish that version with MCP
 `publish_workflow` (see docs/n8n-sync.md) and `verify`.
+
+WF-05 now reads four small sets instead of the whole 04_fixtures table: kickoff window (now-4d onward), PST rows, rows
+without raw_json (24 legacy rows from Nov 3-4, kept so behaviour is unchanged), and the fixtures of PENDING refresh
+requests. A Code node keeps the old name "Read Stored Fixtures", so the three nodes that use it are unchanged.
+WF-04 reads the window + PST rows; anything else it sees live is planned as new and goes through the fixture_id-keyed
+upsert, so it cannot create a duplicate row. T03 is now complete: WF-05 is the only writer of existing fixture rows.

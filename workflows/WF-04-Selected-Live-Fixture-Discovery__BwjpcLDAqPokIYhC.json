@@ -4,10 +4,10 @@
   "description": "Phase 1 selected live fixture discovery, metadata only. Score/status/raw snapshots are owned by WF-05 to prevent stale cross-writer overwrites. Every 2 minutes.",
   "active": true,
   "isArchived": false,
-  "versionId": "56915740-70e5-43e2-a6a8-4f17905ab4e2",
+  "versionId": "26316de7-cf3b-40fe-b689-8fd30936e7a0",
   "activeVersionId": "f6f08654-d071-4e83-99f0-f8b2e2c4b799",
   "createdAt": "2026-10-14T16:50:29.924Z",
-  "updatedAt": "2026-11-28T21:06:24.902Z",
+  "updatedAt": "2026-12-01T05:42:40.948Z",
   "tags": [],
   "settings": {
     "executionOrder": "v1",
@@ -65,6 +65,7 @@
     {
       "id": "77393e91-e7e5-47c6-ad4f-c9a1c71dc168",
       "name": "Write Start Log",
+      "disabled": true,
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
       "position": [
@@ -82,14 +83,15 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      },
-      "disabled": true
+      }
     },
     {
       "id": "5fd901d0-2623-4b0e-a2a6-06a216bb17e8",
       "name": "Load Selected Competition Seasons",
+      "disabled": false,
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
+      "alwaysOutputData": true,
       "position": [
         690,
         0
@@ -105,9 +107,7 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      },
-      "alwaysOutputData": true,
-      "disabled": false
+      }
     },
     {
       "id": "d7f9aaf1-27cd-4f60-9bc2-1c48bd9cfdf2",
@@ -208,6 +208,7 @@
     {
       "id": "1bed8f04-3c50-46e4-8bad-829d89124386",
       "name": "Throttle API Requests",
+      "webhookId": "7e5773e5-ed81-4f0e-bb6d-fa302ae4eec7",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
@@ -218,8 +219,7 @@
         "resume": "timeInterval",
         "amount": 1,
         "unit": "seconds"
-      },
-      "webhookId": "7e5773e5-ed81-4f0e-bb6d-fa302ae4eec7"
+      }
     },
     {
       "id": "702a9441-1b4d-4d26-9fd5-85c5bfa57412",
@@ -462,6 +462,7 @@
     {
       "id": "3f6c0af9-e0ee-4785-a52c-57d4b8dab81d",
       "name": "Write Completion Log",
+      "disabled": true,
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
       "position": [
@@ -479,8 +480,7 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      },
-      "disabled": true
+      }
     },
     {
       "id": "21ec3b09-6178-4cac-851d-46d1cbb5852e",
@@ -499,9 +499,11 @@
     },
     {
       "id": "35edf870-0818-4a7c-b6f8-83a3aebcf129",
-      "name": "Read Existing Fixture IDs",
+      "name": "Read Existing Fixtures Window",
       "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1,
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         805,
         200
@@ -514,10 +516,18 @@
           "mode": "list",
           "value": "Aj3qo0erZYZh5cEF"
         },
-        "returnAll": true
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "gte",
+              "keyValue": "={{ new Date(Date.now() - 4*86400000).toISOString().slice(0,16) }}"
+            }
+          ]
+        }
+      }
     },
     {
       "id": "ab2e8bb6-55ee-423e-8406-515efabb7ade",
@@ -625,6 +635,52 @@
       "parameters": {
         "jsCode": "const expected=$('Normalize API Batch').first().json.refresh_requests.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;if(actual<expected)throw new Error('Refresh request persistence mismatch: '+actual+' / '+expected);return [{json:{saved_refresh_requests:actual}}];",
         "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "8dd8c253-608e-5148-b479-3b94b6e33c9a",
+      "name": "Read Existing Postponed",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        805,
+        420
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "match_status",
+              "condition": "eq",
+              "keyValue": "PST"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "1572ee0f-f557-5b01-8862-13029cdf578e",
+      "name": "Read Existing Fixture IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1035,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 2026-12-01: window + PST reads merged under the old node name (was a full 26 MB read every 5 min).\nconst seen=new Set(),out=[];for(const n of ['Read Existing Fixtures Window','Read Existing Postponed'])for(const it of $(n).all()){const r=it.json;if(!r||r.id==null||seen.has(r.id))continue;seen.add(r.id);out.push({json:r});}\nreturn out;"
       }
     }
   ],
@@ -808,18 +864,7 @@
       "main": [
         [
           {
-            "node": "Read Existing Fixture IDs",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read Existing Fixture IDs": {
-      "main": [
-        [
-          {
-            "node": "Build API Workload",
+            "node": "Read Existing Fixtures Window",
             "type": "main",
             "index": 0
           }
@@ -882,6 +927,39 @@
         [
           {
             "node": "Build Completion Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Fixtures Window": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Postponed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Postponed": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Fixture IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Fixture IDs": {
+      "main": [
+        [
+          {
+            "node": "Build API Workload",
             "type": "main",
             "index": 0
           }
