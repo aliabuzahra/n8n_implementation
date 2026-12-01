@@ -110,3 +110,35 @@ Descriptions (change 7): schedules in every live-data description match the trig
 | WF-10 | 36 | 36 | 0 | 0 | 7 | 65 | yes |
 | WF-C13 | 1 | 1 | 0 | 0 | 72 | 72 | yes (d94e58d0) |
 | WF-C21 | 90 | 90 | 0 | 0 | 0 | 22 | yes |
+
+## WF-C13 review and refactor (2026-12-01) — draft ca7038c6, not yet published
+
+### Review findings
+1. **Reads 7 full tables per call (~50 MB + fixtures)** although almost nothing is bad: 0 of 10,863 events are
+   non-current, 10 of 4,528 changes are WITHDRAWN. Each successful run also stored its whole input as execution data
+   (`saveDataSuccessExecution: all`): ~58 MB per run.
+2. **Queue rows can be cancelled mid-publish.** Every queue row linked to a bad source except PUBLISHED/CANCELED was
+   set to CANCELED — including PUBLISHING, CHECKING and UNKNOWN (outcome not known; the post may be live), and rows
+   under an active claim. That hides a possibly-live post from the queue.
+3. **No compare-and-set on withdrawals.** Updates matched id + key (the key condition was duplicated), not the status
+   the planner saw, so a row that changed status in between (e.g. QUEUED → PUBLISHING) was still overwritten.
+4. The result did not show how many withdrawals were actually applied.
+
+### Refactor
+- Root reads only: non-current events, WITHDRAWN changes, changes of non-current events (by key), open FULLTIME changes
+  (the only ones `obsoleteFinal()` can flag), fixtures synced in the last 7 days.
+- Descendants fetched by key along the planner's own links (change → classification → insight → draft → content →
+  queue, including the classification-only and content-only paths).
+- The planner is the original code (`src/c13/plan-original.js`) fed through `src/c13/scoped-sources.js`, so each
+  decision is unchanged for every row that can be bad.
+- Queue guard: PUBLISHING / CHECKING / UNKNOWN or active claim → `needs_review` (run logged as WARN), never cancelled.
+- CAS: each withdrawal also requires the status the planner saw; `applied` counts and a "retried next run" note in
+  the result.
+- Build: `scripts/build_c13_refactor.py` (from `backups/2026-12-01/c13-original.json`).
+
+### Evidence
+- `tests/c13-refactor.test.js <c13 dir> <wf05snap.json>`: simulates the new chain node by node against a live snapshot
+  of all 7 tables → identical withdrawals, 683 of 31,780 rows loaded; synthetic cases for every root cause and path
+  → identical, plus 3 in-flight queue rows held for review.
+- Manual run on n8n 1138415 (draft): success in 19 s (was 72 s), execution 6.6 MB (was 58 MB), 0 withdrawals, as expected.
+- Rollback after publishing: version d94e58d0 (fixture window only) or 46598253 (original).
