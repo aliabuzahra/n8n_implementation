@@ -3,6 +3,7 @@
 const assert = require('assert'); const fs = require('fs'); const { runNode } = require('./harness');
 const w = JSON.parse(fs.readFileSync('workflows/' + fs.readdirSync('workflows').find(f => f.endsWith('__nBvagnzJMjpXBjLS.json')), 'utf8'));
 fs.writeFileSync('/tmp/c13_plan.js', w.nodes.find(n => n.name === 'Plan Source Withdrawals').parameters.jsCode);
+if (!process.argv[3]) { console.log('c13-fixture-window: skipped (needs <c13 dir> <wf05snap.json> from a live snapshot)'); process.exit(0); }
 const dir = process.argv[2], L = n => JSON.parse(fs.readFileSync(dir + '/' + n + '.json', 'utf8'));
 const fx = JSON.parse(fs.readFileSync(process.argv[3], 'utf8')).fx;
 const now = Date.now(), cut = new Date(now - 7 * 86400000).toISOString();
