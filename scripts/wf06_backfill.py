@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Find 05_match_events rows WF-06 should have retired but never did (read-only, public API).
+
+WF-06's retire step never matched a row (business_key vs event_key, see docs/v2-status-2026-12-01.md), so every
+provider correction left the old event is_current=true. For each fixture whose 04_fixtures.raw_json snapshot has an
+events array, a current event is stale when its key is not in that snapshot and it was synced no later than the
+snapshot (the same rule as WF-06 Normalize API Batch). Writes nothing to n8n.
+
+  python3 scripts/wf06_backfill.py [--out stale.json]"""
+import json, os, subprocess, sys, urllib.parse, datetime as dt
+sys.path.insert(0, os.path.dirname(__file__))
+import n8n_export as ex
+
+EVENTS, FIXTURES = 'AJiefeycRN7rKKNX', 'Aj3qo0erZYZh5cEF'
+
+
+def rows(table):
+    cur = None
+    while True:
+        q = {'limit': '250', **({'cursor': cur} if cur else {})}
+        url = f'{ex.BASE}/api/v1/data-tables/{table}/rows?' + urllib.parse.urlencode(q)
+        cmd = ['curl', '-sS', '-f', '-m', '120', url, '-H', 'accept: application/json'] + (['-H', 'X-N8N-API-KEY: ' + ex.KEY] if ex.KEY else [])
+        d = json.loads(subprocess.run(cmd, capture_output=True, text=True, check=True).stdout)
+        yield from d['data']
+        cur = d.get('nextCursor')
+        if not cur:
+            return
+
+
+def event_key(fid, e):
+    # Same key as WF-06 Normalize API Batch: JS join turns null/undefined into '' only for missing values; the node
+    # uses `?? 0` / `?? ''`, so nulls become 0 / ''.
+    t, team, p, a = e.get('time') or {}, e.get('team') or {}, e.get('player') or {}, e.get('assist') or {}
+    parts = [fid, t.get('elapsed') if t.get('elapsed') is not None else 0, t.get('extra') if t.get('extra') is not None else 0,
+             team.get('id'), p.get('id') if p.get('id') is not None else 0, a.get('id') if a.get('id') is not None else 0,
+             e.get('type'), e.get('detail') if e.get('detail') is not None else '']
+    return '_'.join(str(x) for x in parts)
+
+
+def ts(s):
+    try:
+        return dt.datetime.fromisoformat(str(s).replace('Z', '+00:00'))
+    except ValueError:
+        return None
+
+
+def main():
+    out = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else None
+    snaps, no_snapshot = {}, 0
+    for f in rows(FIXTURES):
+        try:
+            r = json.loads(f.get('raw_json') or 'null')
+        except json.JSONDecodeError:
+            r = None
+        if not isinstance(r, dict) or not isinstance(r.get('events'), list) or str((r.get('fixture') or {}).get('id')) != str(f['fixture_id']):
+            no_snapshot += 1
+            continue
+        keys = {event_key(str(f['fixture_id']), e) for e in r['events'] if e.get('type') and (e.get('team') or {}).get('id')}
+        snaps[str(f['fixture_id'])] = (keys, ts(f.get('last_synced_at')), f)
+
+    total = current = unchecked = 0
+    stale = []
+    for e in rows(EVENTS):
+        total += 1
+        if e.get('is_current') is False:
+            continue
+        current += 1
+        s = snaps.get(str(e['fixture_id']))
+        if not s:
+            unchecked += 1
+            continue
+        keys, snap_at, _ = s
+        synced = ts(e.get('last_synced_at'))
+        if e['event_key'] not in keys and synced and snap_at and synced <= snap_at:
+            stale.append({'row_id': e['id'], 'event_key': e['event_key'], 'expected_synced_at': e['last_synced_at'],
+                          'fixture_id': e['fixture_id'], 'event_type': e['event_type'], 'event_detail': e['event_detail']})
+
+    by_fixture, by_type = {}, {}
+    for x in stale:
+        by_fixture[x['fixture_id']] = by_fixture.get(x['fixture_id'], 0) + 1
+        by_type[x['event_type']] = by_type.get(x['event_type'], 0) + 1
+    goal_fx = sorted({x['fixture_id'] for x in stale if x['event_type'] == 'Goal'})
+    print(f'05_match_events rows: {total}, current: {current}, current without a fixture snapshot: {unchecked}')
+    print(f'fixtures with snapshot: {len(snaps)}, without: {no_snapshot}')
+    print(f'stale current events: {len(stale)} in {len(by_fixture)} fixtures; by type: {by_type}')
+    print(f'fixtures with a stale Goal event: {len(goal_fx)}')
+    for fid in goal_fx[:30]:
+        f = snaps[fid][2]
+        print(f"  {fid} {f.get('home_team_name')} {f.get('home_goals')}-{f.get('away_goals')} {f.get('away_team_name')} ({f.get('kickoff_at')})")
+    if out:
+        json.dump(stale, open(out, 'w'), indent=1)
+        print('wrote', out)
+
+
+if __name__ == '__main__':
+    main()
