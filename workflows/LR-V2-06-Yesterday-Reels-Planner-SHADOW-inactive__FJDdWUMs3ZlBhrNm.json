@@ -1,13 +1,13 @@
 {
   "id": "FJDdWUMs3ZlBhrNm",
   "name": "LR V2-06 — Yesterday Reels Planner (SHADOW, inactive)",
-  "description": null,
+  "description": "SHADOW planner (inactive). Daily 10:00 Riyadh: yesterday's finished matches -> TOP_RESULTS + BIGGEST_SHOCK reel DRAFT dry_run rows in V2_publish_queue. Quarantines score/event mismatches. No render or publishing.",
   "active": false,
   "isArchived": false,
   "versionId": "d4949fd9-90a7-467d-8dfa-9024f16432e2",
   "activeVersionId": null,
   "createdAt": "2026-12-01T04:28:43.799Z",
-  "updatedAt": "2026-12-01T04:28:43.799Z",
+  "updatedAt": "2026-12-01T10:53:16.470Z",
   "tags": [],
   "settings": {
     "saveManualExecutions": true,
@@ -17,7 +17,10 @@
     "executionOrder": "v1",
     "availableInMCP": true
   },
-  "meta": null,
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
   "nodes": [
     {
       "id": "684d89d5-6b27-4237-9c24-6ce6abc2a0ff",
