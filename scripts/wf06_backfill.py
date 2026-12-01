@@ -6,7 +6,12 @@ provider correction left the old event is_current=true. For each fixture whose 0
 events array, a current event is stale when its key is not in that snapshot and it was synced no later than the
 snapshot (the same rule as WF-06 Normalize API Batch). Writes nothing to n8n.
 
-  python3 scripts/wf06_backfill.py [--out stale.json]"""
+  python3 scripts/wf06_backfill.py [--out stale.json]                 count only
+  python3 scripts/wf06_backfill.py --apply [--fixture ID] --yes       set is_current=false
+
+--apply sends one update per fixture whose filter is the rule itself, evaluated by n8n at update time:
+fixture_id = X AND is_current = true AND last_synced_at <= snapshot AND event_key <> each snapshot key.
+Rows synced after the snapshot or already retired are never touched; nothing is deleted."""
 import json, os, subprocess, sys, urllib.parse, datetime as dt
 sys.path.insert(0, os.path.dirname(__file__))
 import n8n_export as ex
@@ -35,6 +40,13 @@ def event_key(fid, e):
              team.get('id'), p.get('id') if p.get('id') is not None else 0, a.get('id') if a.get('id') is not None else 0,
              e.get('type'), e.get('detail') if e.get('detail') is not None else '']
     return '_'.join(str(x) for x in parts)
+
+
+def update(table, filters, data):
+    body = json.dumps({'filter': {'type': 'and', 'filters': filters}, 'data': data, 'returnData': True})
+    url = f'{ex.BASE}/api/v1/data-tables/{table}/rows/update'
+    cmd = ['curl', '-sS', '-f', '-m', '300', '-X', 'PATCH', url, '-H', 'content-type: application/json', '-d', body] + (['-H', 'X-N8N-API-KEY: ' + ex.KEY] if ex.KEY else [])
+    return json.loads(subprocess.run(cmd, capture_output=True, text=True, check=True).stdout)
 
 
 def ts(s):
@@ -90,6 +102,30 @@ def main():
     if out:
         json.dump(stale, open(out, 'w'), indent=1)
         print('wrote', out)
+    if '--apply' not in sys.argv:
+        return
+    only = sys.argv[sys.argv.index('--fixture') + 1] if '--fixture' in sys.argv else None
+    todo = sorted(fid for fid in by_fixture if not only or fid == only)
+    if '--yes' not in sys.argv:
+        print(f'would update {sum(by_fixture[f] for f in todo)} rows in {len(todo)} fixtures; add --yes')
+        return
+    done = mismatched = 0
+    for i, fid in enumerate(todo, 1):
+        keys, _, f = snaps[fid]
+        filters = [{'columnName': 'fixture_id', 'condition': 'eq', 'value': fid},
+                   {'columnName': 'is_current', 'condition': 'eq', 'value': True},
+                   {'columnName': 'last_synced_at', 'condition': 'lte', 'value': f['last_synced_at']}]
+        filters += [{'columnName': 'event_key', 'condition': 'neq', 'value': k} for k in sorted(keys)]
+        res = update(EVENTS, filters, {'is_current': False})
+        got = {r['event_key'] for r in res} if isinstance(res, list) else set()
+        want = {x['event_key'] for x in stale if x['fixture_id'] == fid}
+        done += len(got)
+        if got != want:
+            mismatched += 1
+            print(f'  {fid}: expected {len(want)} retired {len(got)}; extra {sorted(got - want)} missing {sorted(want - got)}')
+        if i % 25 == 0 or i == len(todo):
+            print(f'  {i}/{len(todo)} fixtures, {done} rows retired', flush=True)
+    print(f'retired {done} rows; fixtures differing from the count: {mismatched}')
 
 
 if __name__ == '__main__':
