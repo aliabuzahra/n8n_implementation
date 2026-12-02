@@ -194,7 +194,13 @@ for (const [cid, group] of byCompetition) {
 }
 upcomingCandidates.sort((a,b) => (a.rank-b.rank) || (a.diffMinutes-b.diffMinutes) || (Number(a.fixture.fixture_id)-Number(b.fixture.fixture_id)));
 
-// Post 2: results — ONLY matches that FINISHED in the previous hour (+ small grace; per-match dedup prevents doubles)
+// Post 2: results.
+// 2026-12-02: per-competition mode from 02_competition_seasons.results_post_mode (node "Read Results Post Mode"):
+//   SINGLE        one post per result, right after that match (previous behaviour for the top leagues);
+//   DAY_CAROUSEL  one carousel per competition per Riyadh day, after its last match. A fixture that is still not
+//                 settled (not finished, or finished without a FULLTIME draft) holds the carousel until its expected
+//                 end + RESULTS_DAY_WAIT_MIN; after that the ready results go out and the late one posts alone later.
+// Empty/unknown mode: SINGLE for the hard-coded top leagues, DAY_CAROUSEL otherwise.
 const RESULTS_WINDOW_MIN = 60;
 const RESULTS_GRACE_MIN = 20;        // overlap with previous run so nothing slips between runs
 const RESULTS_EARLY_MIN = 20;        // estimate may be slightly after the real final whistle
@@ -203,20 +209,52 @@ const LATE_DRAFT_MAX_MIN = 180;      // a match whose FT draft only became ready
 // is still posted up to 8h after full time; at most MAX_RESULTS_PER_RUN per run so runs never time out.
 const RESULTS_CATCHUP_MAX_MIN = 480;
 const MAX_RESULTS_PER_RUN = 10;
-const resultsCandidates = [];
-const missingFulltimeDrafts = [];
-for (const f of fixtures) {
+const RESULTS_DAY_WAIT_MIN = 60;
+const EXPECTED_MATCH_MIN = 112;
+const SINGLE_RESULT_COMPS = new Set([39, 140, 135, 78, 61, 307, 2]);
+const RESULTS_EXCLUDED_STATUS = new Set(["PST", "CANC", "ABD", "AWD", "WO"]);
+const FINISHED_STATUS = new Set(["FT", "AET", "PEN"]);
+const resultsModeByComp = new Map();
+{
+  let modeRows = [];
+  try { modeRows = $("Read Results Post Mode").all().map(i => i.json).filter(r => r && r.competition_id != null); } catch (e) {}
+  modeRows.sort((a, b) => Number(a.season_year || 0) - Number(b.season_year || 0));   // newest season wins
+  for (const r of modeRows) {
+    const m = String(r.results_post_mode ?? "").trim().toUpperCase();
+    if (m === "SINGLE" || m === "DAY_CAROUSEL") resultsModeByComp.set(String(r.competition_id), m);
+  }
+}
+const resultsModeOf = cid => resultsModeByComp.get(String(cid)) || (SINGLE_RESULT_COMPS.has(Number(cid)) ? "SINGLE" : "DAY_CAROUSEL");
+const ksaDayOf = ms => new Date(ms + 10800000).toISOString().slice(0, 10);
+const matchEnd = f => {
   const st = String(f.match_status ?? "").toUpperCase();
-  if (!["FT", "AET", "PEN"].includes(st)) continue;
-  const fid = Number(f.fixture_id);
   const raw = obj(f.raw_json);
   const kMs = Date.parse(f.kickoff_at);
   const secondHalfSec = Number(raw?.fixture?.periods?.second);
-  const extra = st === "FT" ? 0 : (st === "AET" ? 35 : 50);
-  let endMs = NaN, endSource = "";
-  if (Number.isFinite(secondHalfSec) && secondHalfSec > 0) { endMs = secondHalfSec * 1000 + (52 + extra) * 60000; endSource = "second_half_start+52m"; }
-  else if (Number.isFinite(kMs)) { endMs = kMs + (112 + extra) * 60000; endSource = "kickoff+112m"; }
-  else { endMs = Date.parse(f.last_synced_at || f.updated_at); endSource = "last_synced"; }
+  const extra = st === "AET" ? 35 : (st === "PEN" ? 50 : 0);
+  if (Number.isFinite(secondHalfSec) && secondHalfSec > 0) return { endMs: secondHalfSec * 1000 + (52 + extra) * 60000, endSource: "second_half_start+52m" };
+  if (Number.isFinite(kMs)) return { endMs: kMs + (EXPECTED_MATCH_MIN + extra) * 60000, endSource: "kickoff+112m" };
+  return { endMs: Date.parse(f.last_synced_at || f.updated_at), endSource: "last_synced" };
+};
+const resultsCandidates = [];
+const missingFulltimeDrafts = [];
+const resultsWaitingDayCarousel = [];
+const dayGroups = new Map();
+for (const f of fixtures) {
+  const st = String(f.match_status ?? "").toUpperCase();
+  const cid = Number(f.competition_id);
+  const fid = Number(f.fixture_id);
+  const kMs = Date.parse(f.kickoff_at);
+  const mode = resultsModeOf(cid);
+  if (mode === "DAY_CAROUSEL") {
+    if (!Number.isFinite(kMs) || RESULTS_EXCLUDED_STATUS.has(st)) continue;
+    const key = cid + "|" + ksaDayOf(kMs);
+    if (!dayGroups.has(key)) dayGroups.set(key, { competition_id: cid, day: ksaDayOf(kMs), fixtures: [] });
+    dayGroups.get(key).fixtures.push(f);
+    continue;
+  }
+  if (!FINISHED_STATUS.has(st)) continue;
+  const { endMs, endSource } = matchEnd(f);
   const finishedAgoMin = Number.isFinite(endMs) ? ((now - endMs) / 60000) : 9999;
   const ft = (draftsByFixture.get(fid) || []).filter(d => d.content_type === "FULLTIME_ANALYSIS").sort((a, b) => Number(b.id) - Number(a.id));
   const inWindow = finishedAgoMin >= -RESULTS_EARLY_MIN && finishedAgoMin <= (RESULTS_WINDOW_MIN + RESULTS_GRACE_MIN);
@@ -226,12 +264,44 @@ for (const f of fixtures) {
   if (!inWindow && !lateDraft && !catchUp) continue;
   if (ft.some(isPublished)) continue;
   const chosen = ft[0];
-  if (!chosen) { missingFulltimeDrafts.push({ fixture_id: fid, competition_id: Number(f.competition_id), home_team: f.home_team_name, away_team: f.away_team_name, status: st, finished_ago_min: Math.round(finishedAgoMin) }); continue; }
-  resultsCandidates.push({ draft: chosen, fixture: f, rank: compRank(f.competition_id), kMs: Number.isFinite(kMs) ? kMs : 0, finishedAgoMin: Math.round(finishedAgoMin), endSource, lateDraft });
+  if (!chosen) { missingFulltimeDrafts.push({ fixture_id: fid, competition_id: cid, home_team: f.home_team_name, away_team: f.away_team_name, status: st, finished_ago_min: Math.round(finishedAgoMin) }); continue; }
+  resultsCandidates.push({ draft: chosen, fixture: f, rank: compRank(cid), kMs: Number.isFinite(kMs) ? kMs : 0, finishedAgoMin: Math.round(finishedAgoMin), endSource, lateDraft, mode: "SINGLE" });
 }
-resultsCandidates.sort((a, b) => (a.rank - b.rank) || (b.kMs - a.kMs) || (Number(a.fixture.fixture_id) - Number(b.fixture.fixture_id)));
-const resultsOverflow = resultsCandidates.splice(MAX_RESULTS_PER_RUN).map(c => Number(c.fixture.fixture_id));
-
+for (const g of dayGroups.values()) {
+  const ready = [];
+  const waitingOn = [];
+  let holdUntil = -Infinity;
+  let lastEnd = -Infinity;
+  for (const f of g.fixtures) {
+    const st = String(f.match_status ?? "").toUpperCase();
+    const fid = Number(f.fixture_id);
+    const kMs = Date.parse(f.kickoff_at);
+    const ft = (draftsByFixture.get(fid) || []).filter(d => d.content_type === "FULLTIME_ANALYSIS").sort((a, b) => Number(b.id) - Number(a.id));
+    if (FINISHED_STATUS.has(st)) {
+      const { endMs, endSource } = matchEnd(f);
+      if (Number.isFinite(endMs)) lastEnd = Math.max(lastEnd, endMs);
+      if (ft.some(isPublished)) continue;
+      if (ft[0]) { ready.push({ draft: ft[0], fixture: f, rank: compRank(g.competition_id), kMs, finishedAgoMin: Math.round((now - endMs) / 60000), endSource, lateDraft: false, mode: "DAY_CAROUSEL", day_key: g.competition_id + "_" + g.day }); continue; }
+      const until = (Number.isFinite(endMs) ? endMs : now) + RESULTS_DAY_WAIT_MIN * 60000;
+      holdUntil = Math.max(holdUntil, until);
+      waitingOn.push({ fixture_id: fid, status: st, reason: "NO_FULLTIME_DRAFT", wait_until: new Date(until).toISOString() });
+      if (now - endMs <= RESULTS_CATCHUP_MAX_MIN * 60000) missingFulltimeDrafts.push({ fixture_id: fid, competition_id: g.competition_id, home_team: f.home_team_name, away_team: f.away_team_name, status: st, finished_ago_min: Math.round((now - endMs) / 60000) });
+      continue;
+    }
+    // not finished yet (scheduled, live, suspended): hold until its expected end + wait
+    const until = kMs + (EXPECTED_MATCH_MIN + RESULTS_DAY_WAIT_MIN) * 60000;
+    holdUntil = Math.max(holdUntil, until);
+    waitingOn.push({ fixture_id: fid, status: st || "NS", reason: "NOT_FINISHED", wait_until: new Date(until).toISOString() });
+  }
+  if (!ready.length) continue;
+  // too old to post (same 8h catch-up limit, measured from the day's last final whistle)
+  if (Number.isFinite(lastEnd) && now - lastEnd > RESULTS_CATCHUP_MAX_MIN * 60000) continue;
+  if (now < holdUntil) {
+    resultsWaitingDayCarousel.push({ competition_id: g.competition_id, day: g.day, ready_fixture_ids: ready.map(c => Number(c.fixture.fixture_id)), waiting_on: waitingOn, release_after: new Date(holdUntil).toISOString() });
+    continue;
+  }
+  resultsCandidates.push(...ready);
+}
 
 // ===== Per-competition grouping: one post per competition per content type =====
 const COMP_TAGS = {
@@ -283,21 +353,35 @@ function groupByComp(cands) {
   return groups.sort((a,b)=>(a.rank-b.rank)||(a.competition_id-b.competition_id)||a.kickoff_ksa_key.localeCompare(b.kickoff_ksa_key));
 }
 const upcomingGroups = groupByComp(upcomingCandidates);
-// 2026-11-08: top leagues keep one post per result; cups and other competitions are grouped into one
-// carousel per competition + kickoff time (KSA) to stay well under Instagram's daily limit.
-const SINGLE_RESULT_COMPS = new Set([39, 140, 135, 78, 61, 307, 2]);
+// Results groups: SINGLE = one post per result; DAY_CAROUSEL = one carousel per competition + Riyadh day,
+// split evenly into parts of at most MAX_RESULTS_PER_RUN slides. Whole groups are deferred (never cut) when a run
+// already has MAX_RESULTS_PER_RUN results, so a run never times out.
 const resultsGroups = [];
 {
   const byKey = new Map();
   for (const c of resultsCandidates) {
     const cid = Number(c.fixture.competition_id);
-    if (SINGLE_RESULT_COMPS.has(cid)) { resultsGroups.push({ competition_id: cid, rank: c.rank, items: [c] }); continue; }
-    const k = cid + "_" + new Date((c.kMs || 0) + 10800000).toISOString().slice(0, 16);
-    if (!byKey.has(k)) byKey.set(k, { competition_id: cid, rank: c.rank, items: [] });
-    byKey.get(k).items.push(c);
+    if (c.mode !== "DAY_CAROUSEL") { resultsGroups.push({ competition_id: cid, rank: c.rank, items: [c], kMs: c.kMs }); continue; }
+    if (!byKey.has(c.day_key)) byKey.set(c.day_key, { competition_id: cid, rank: c.rank, items: [] });
+    byKey.get(c.day_key).items.push(c);
   }
-  for (const g of byKey.values()) { g.items.sort((a, b) => Number(a.fixture.fixture_id) - Number(b.fixture.fixture_id)); resultsGroups.push(g); }
-  resultsGroups.sort((a, b) => (a.rank - b.rank) || (a.competition_id - b.competition_id));
+  for (const g of byKey.values()) {
+    g.items.sort((a, b) => (a.kMs - b.kMs) || (Number(a.fixture.fixture_id) - Number(b.fixture.fixture_id)));
+    for (const part of evenChunks(g.items, MAX_RESULTS_PER_RUN)) resultsGroups.push({ competition_id: g.competition_id, rank: g.rank, items: part, kMs: part[0].kMs });
+  }
+  resultsGroups.sort((a, b) => (a.rank - b.rank) || (a.competition_id - b.competition_id) || (b.kMs - a.kMs));
+}
+const resultsOverflow = [];
+{
+  let taken = 0;
+  const keep = [];
+  for (const g of resultsGroups) {
+    if (taken > 0 && taken + g.items.length > MAX_RESULTS_PER_RUN) { resultsOverflow.push(...g.items.map(c => Number(c.fixture.fixture_id))); continue; }
+    taken += g.items.length;
+    keep.push(g);
+  }
+  resultsGroups.length = 0;
+  resultsGroups.push(...keep);
 }
 
 // Instagram API publishing cap (rolling 24h) — estimate from our own publication log + standings story trackers
@@ -488,6 +572,8 @@ return [{
     deferred_due_to_ig_cap: deferredDueToCap,
     ig_cap: { daily_cap: IG_DAILY_CAP, used_last_24h_estimate: used24h, ig_quota_usage: igQuotaUsage, own_log_estimate: used24hEstimate, planned_this_run: posts.length + pendingStandingsStories.length, warning: capWarning || null },
     missing_prematch_drafts: missingPrematchDrafts,
-    missing_fulltime_drafts: missingFulltimeDrafts
+    missing_fulltime_drafts: missingFulltimeDrafts,
+    results_waiting_day_carousel: resultsWaitingDayCarousel,
+    results_post_mode: Object.fromEntries(resultsModeByComp)
   }
 }];
