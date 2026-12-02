@@ -4,10 +4,10 @@
   "description": "Phase 1 competition catalog; API WF-C03 follows complete pagination (max 10 pages, incomplete fails); explicit business-key upserts; logger/error handler; daily 03:00 Riyadh.",
   "active": true,
   "isArchived": false,
-  "versionId": "2d4553dc-b0e4-4315-aa97-ebb47a3167fc",
-  "activeVersionId": "0dc2c8bc-76bb-4d45-86a3-61a4d364b5ae",
+  "versionId": "b5d6156f-47e4-44d5-b390-7617069374bc",
+  "activeVersionId": "2d4553dc-b0e4-4315-aa97-ebb47a3167fc",
   "createdAt": "2026-10-12T06:46:05.841Z",
-  "updatedAt": "2026-12-02T19:46:18.515Z",
+  "updatedAt": "2026-12-02T20:13:15.163Z",
   "tags": [],
   "settings": {
     "executionOrder": "v1",
@@ -410,13 +410,13 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const x=$('Keep Changed Records').first().json;return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:'SUCCESS',message:\"Competition Catalog Sync completed\",records_processed:x.record_count,details:{write_count:x.write_count,write_stats:x.write_stats,table:\"01_competitions\",request_count:x.request_count,team_count:x.team_count,selected_count:x.selected_count,eligible_count:x.eligible_count,batch_limit:x.batch_limit}}}];"
+        "jsCode": "const x=$('Keep Changed Records').first().json;return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:'SUCCESS',message:\"Competition Catalog Sync completed\",records_processed:x.record_count,details:{api_gate:(()=>{try{return $('Build API Workload').first().json.gate||null}catch(e){return null}})(),write_count:x.write_count,write_stats:x.write_stats,table:\"01_competitions\",request_count:x.request_count,team_count:x.team_count,selected_count:x.selected_count,eligible_count:x.eligible_count,batch_limit:x.batch_limit}}}];"
       }
     },
     {
       "id": "f0d42ba0-b330-467a-a656-028703908766",
       "name": "Write Completion Log",
-      "disabled": true,
+      "disabled": false,
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
       "position": [
@@ -743,10 +743,10 @@
   "folder": "01 Ingestion (API-Football sync)",
   "published_same_as_draft": false,
   "activeVersion": {
-    "versionId": "0dc2c8bc-76bb-4d45-86a3-61a4d364b5ae",
-    "name": "Sync fix 1",
-    "description": "Upsert only new/changed competitions (Read Existing Competitions + Keep Changed Records).",
-    "createdAt": "2026-12-01T05:03:58.274Z",
+    "versionId": "2d4553dc-b0e4-4315-aa97-ebb47a3167fc",
+    "name": "Slim competitions raw_json; stop comparing it",
+    "description": "raw_json = {league, country} only (the per-competition seasons list was 3.1 MB and read by nothing). Keep Changed Records no longer compares raw_json, so formatting differences never trigger a rewrite of all 1,254 rows. Rollback: 0dc2c8bc-76bb-4d45-86a3-61a4d364b5ae.",
+    "createdAt": "2026-12-02T19:46:18.521Z",
     "nodes": [
       {
         "id": "8d4f1d3f-caa7-4322-99b4-5b2fd3a2dcf7",
@@ -928,7 +928,7 @@
         ],
         "parameters": {
           "mode": "runOnceForAllItems",
-          "jsCode": "const workload=$('Build API Workload').first().json;const requests=$input.all().map(i=>i.json).filter(r=>r.api_ok===true);if(workload.jobs.length&&requests.length!==workload.jobs.length)throw new Error('API batch did not complete all jobs');for(const r of requests){if(r.has_more_pages)throw new Error('Pagination required; refusing partial synchronization');if(!Array.isArray(r.api_response?.response))throw new Error('Invalid API response array');}const selected=[];const selectedKeys=new Set(selected.map(r=>String(r.competition_id)+'_'+Number(r.season_year)));const records=new Map(),teams=new Map();for(const request of requests)for(const r of request.api_response.response){if(!r.league?.id||!r.league.name)throw new Error('Invalid competition record');const row={competition_id:String(r.league.id),competition_name:String(r.league.name),competition_type:String(r.league.type??''),country_name:String(r.country?.name??''),country_code:String(r.country?.code??''),logo_url:String(r.league.logo??''),source:'API-Football',last_synced_at:new Date().toISOString(),raw_json:JSON.stringify(r)};records.set(row.competition_id,row);}return [{json:{records:[...records.values()],teams:[...teams.values()],request_count:requests.length,record_count:records.size,team_count:teams.size,selected_count:workload.selected_count,eligible_count:workload.eligible_count,batch_limit:workload.batch_limit}}];"
+          "jsCode": "const workload=$('Build API Workload').first().json;const requests=$input.all().map(i=>i.json).filter(r=>r.api_ok===true);if(workload.jobs.length&&requests.length!==workload.jobs.length)throw new Error('API batch did not complete all jobs');for(const r of requests){if(r.has_more_pages)throw new Error('Pagination required; refusing partial synchronization');if(!Array.isArray(r.api_response?.response))throw new Error('Invalid API response array');}const selected=[];const selectedKeys=new Set(selected.map(r=>String(r.competition_id)+'_'+Number(r.season_year)));const records=new Map(),teams=new Map();for(const request of requests)for(const r of request.api_response.response){if(!r.league?.id||!r.league.name)throw new Error('Invalid competition record');const row={competition_id:String(r.league.id),competition_name:String(r.league.name),competition_type:String(r.league.type??''),country_name:String(r.country?.name??''),country_code:String(r.country?.code??''),logo_url:String(r.league.logo??''),source:'API-Football',last_synced_at:new Date().toISOString(),raw_json:JSON.stringify({league:r.league,country:r.country})};records.set(row.competition_id,row);}return [{json:{records:[...records.values()],teams:[...teams.values()],request_count:requests.length,record_count:records.size,team_count:teams.size,selected_count:workload.selected_count,eligible_count:workload.eligible_count,batch_limit:workload.batch_limit}}];"
         }
       },
       {
@@ -1207,7 +1207,7 @@
         ],
         "parameters": {
           "mode": "runOnceForAllItems",
-          "jsCode": "// Change filter for V1 sync workflows (WF-01 / WF-03 / WF-09): write only rows that are new or differ from the stored row.\n// stored: rows read from the data table; key: business key; fields: columns compared (null/undefined == '');\n// rawIgnore: keys dropped from raw_json before comparing (provider timestamps that change on every refresh);\n// heartbeatGroup(row): rows sharing a group always get >= 1 write so max(last_synced_at) per group stays fresh.\nfunction keepChanged(records, stored, opt) {\n  const { key, fields, rawIgnore = [], heartbeatGroup = null } = opt;\n  const S = v => (v === null || v === undefined) ? '' : String(v);\n  const raw = v => { if (!rawIgnore.length) return S(v); try { const o = JSON.parse(v || '{}'); for (const k of rawIgnore) delete o[k]; return JSON.stringify(o); } catch (e) { return S(v); } };\n  const val = (row, f) => f === 'raw_json' ? raw(row[f]) : S(row[f]);\n  const byKey = new Map();\n  for (const s of stored) { if (!s || s[key] == null) continue; const k = S(s[key]); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(s); }\n  const out = [], written = new Set(), groupsFirst = new Map();\n  let inserted = 0, changed = 0;\n  for (const r of records) {\n    const k = S(r[key]), have = byKey.get(k);\n    if (heartbeatGroup && !groupsFirst.has(heartbeatGroup(r))) groupsFirst.set(heartbeatGroup(r), r);\n    if (!have) { out.push(r); inserted++; written.add(k); continue; }\n    if (have.some(s => fields.some(f => val(s, f) !== val(r, f)))) { out.push(r); changed++; written.add(k); }\n  }\n  let heartbeats = 0;\n  if (heartbeatGroup) {\n    const covered = new Set(out.map(heartbeatGroup));\n    for (const [g, r] of groupsFirst) if (!covered.has(g)) { out.push(r); heartbeats++; }\n  }\n  return { records: out, stats: { total: records.length, inserted, changed, heartbeats, unchanged: records.length - inserted - changed } };\n}\n\n// WF-01 \"Keep Changed Records\": write only new/changed competitions (2026-12-01, live-data-sync review fix 1).\nconst x = $('Normalize API Batch').first().json;\nconst stored = $input.all().map(i => i.json);\nconst r = keepChanged(x.records, stored, { key: 'competition_id', fields: ['competition_name', 'competition_type', 'country_name', 'country_code', 'logo_url', 'source', 'raw_json'] });\nreturn [{ json: { ...x, records: r.records, write_count: r.records.length, write_stats: r.stats } }];\n"
+          "jsCode": "// Change filter for V1 sync workflows (WF-01 / WF-03 / WF-09): write only rows that are new or differ from the stored row.\n// stored: rows read from the data table; key: business key; fields: columns compared (null/undefined == '');\n// rawIgnore: keys dropped from raw_json before comparing (provider timestamps that change on every refresh);\n// heartbeatGroup(row): rows sharing a group always get >= 1 write so max(last_synced_at) per group stays fresh.\nfunction keepChanged(records, stored, opt) {\n  const { key, fields, rawIgnore = [], heartbeatGroup = null } = opt;\n  const S = v => (v === null || v === undefined) ? '' : String(v);\n  const raw = v => { if (!rawIgnore.length) return S(v); try { const o = JSON.parse(v || '{}'); for (const k of rawIgnore) delete o[k]; return JSON.stringify(o); } catch (e) { return S(v); } };\n  const val = (row, f) => f === 'raw_json' ? raw(row[f]) : S(row[f]);\n  const byKey = new Map();\n  for (const s of stored) { if (!s || s[key] == null) continue; const k = S(s[key]); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(s); }\n  const out = [], written = new Set(), groupsFirst = new Map();\n  let inserted = 0, changed = 0;\n  for (const r of records) {\n    const k = S(r[key]), have = byKey.get(k);\n    if (heartbeatGroup && !groupsFirst.has(heartbeatGroup(r))) groupsFirst.set(heartbeatGroup(r), r);\n    if (!have) { out.push(r); inserted++; written.add(k); continue; }\n    if (have.some(s => fields.some(f => val(s, f) !== val(r, f)))) { out.push(r); changed++; written.add(k); }\n  }\n  let heartbeats = 0;\n  if (heartbeatGroup) {\n    const covered = new Set(out.map(heartbeatGroup));\n    for (const [g, r] of groupsFirst) if (!covered.has(g)) { out.push(r); heartbeats++; }\n  }\n  return { records: out, stats: { total: records.length, inserted, changed, heartbeats, unchanged: records.length - inserted - changed } };\n}\n\n// WF-01 \"Keep Changed Records\": write only new/changed competitions (2026-12-01, live-data-sync review fix 1).\nconst x = $('Normalize API Batch').first().json;\nconst stored = $input.all().map(i => i.json);\nconst r = keepChanged(x.records, stored, { key: 'competition_id', fields: ['competition_name', 'competition_type', 'country_name', 'country_code', 'logo_url', 'source'] });\nreturn [{ json: { ...x, records: r.records, write_count: r.records.length, write_stats: r.stats } }];\n"
         }
       }
     ],

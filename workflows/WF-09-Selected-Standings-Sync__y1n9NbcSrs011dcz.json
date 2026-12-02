@@ -4,10 +4,10 @@
   "description": "Phase 1 standings sync for provider-valid selected seasons with standings coverage. Complete pagination via WF-C03; explicit mappings; six-hourly Riyadh.",
   "active": true,
   "isArchived": false,
-  "versionId": "c932b967-a3ea-472e-b58c-60af97deb305",
+  "versionId": "10e0f80f-83e8-4de4-9724-40e5aa727a35",
   "activeVersionId": "c932b967-a3ea-472e-b58c-60af97deb305",
   "createdAt": "2026-10-21T15:12:50.139Z",
-  "updatedAt": "2026-12-01T05:04:00.527Z",
+  "updatedAt": "2026-12-02T20:13:17.668Z",
   "tags": [],
   "settings": {
     "executionOrder": "v1",
@@ -118,7 +118,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const selected=$('Load Selected Competition Seasons').all().map(i=>i.json).filter(r=>r.competition_id&&Number.isInteger(r.season_year));const enabled=new Set(selected.map(r=>String(r.competition_id)+'_'+r.season_year));return [{json:{jobs:selected.filter(r=>r.coverage?.standings===true).map(r=>({endpoint:'standings',query:{league:r.competition_id,season:r.season_year},competition_id:r.competition_id,season_year:r.season_year})),selected_count:selected.length,eligible_count:selected.length,batch_limit:selected.length}}];"
+        "jsCode": "// 2026-12-02: standings only for competitions with a fixture that kicked off in the last 10 h and has finished\n// (WF-09 runs every 3 h, so every finished match is seen by >= 3 runs); all seasons once a day (03:30 KSA run).\n// Was 13 seasons x 8 runs = 104 calls/day.\nconst selected=$('Load Selected Competition Seasons').all().map(i=>i.json).filter(r=>r.competition_id&&Number.isInteger(r.season_year));\nconst now=Date.now();\nconst fullPass=new Date(now+3*3600000).getUTCHours()===3;\nconst finished=new Set();\nfor(const it of $('Read Recently Kicked Off Fixtures').all()){const f=it.json;if(!f||f.fixture_id==null)continue;const k=Date.parse(f.kickoff_at);\n  if(['FT','AET','PEN','AWD','WO'].includes(String(f.match_status||'').toUpperCase())&&Number.isFinite(k)&&k>=now-10*3600000&&k<=now)finished.add(String(f.competition_id)+'_'+Number(f.season_year));}\nconst eligible=selected.filter(r=>r.coverage?.standings===true);\nconst chosen=eligible.filter(r=>fullPass||finished.has(String(r.competition_id)+'_'+r.season_year));\nreturn [{json:{jobs:chosen.map(r=>({endpoint:'standings',query:{league:r.competition_id,season:r.season_year},competition_id:r.competition_id,season_year:r.season_year})),selected_count:selected.length,eligible_count:selected.length,batch_limit:selected.length,\n  gate:{full_pass:fullPass,seasons_fetched:chosen.length,seasons_with_standings:eligible.length}}}];\n"
       }
     },
     {
@@ -534,13 +534,13 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const x=$('Keep Changed Records').first().json;return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:'SUCCESS',message:\"Selected Standings Sync completed\",records_processed:x.record_count,details:{write_count:x.write_count,write_stats:x.write_stats,table:\"08_standings\",request_count:x.request_count,team_count:x.team_count,selected_count:x.selected_count,eligible_count:x.eligible_count,batch_limit:x.batch_limit}}}];"
+        "jsCode": "const x=$('Keep Changed Records').first().json;return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:'SUCCESS',message:\"Selected Standings Sync completed\",records_processed:x.record_count,details:{api_gate:(()=>{try{return $('Build API Workload').first().json.gate||null}catch(e){return null}})(),write_count:x.write_count,write_stats:x.write_stats,table:\"08_standings\",request_count:x.request_count,team_count:x.team_count,selected_count:x.selected_count,eligible_count:x.eligible_count,batch_limit:x.batch_limit}}}];"
       }
     },
     {
       "id": "b2d4be6f-8413-4d66-8cfc-ba13a93d6ed2",
       "name": "Write Completion Log",
-      "disabled": true,
+      "disabled": false,
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
       "position": [
@@ -611,6 +611,38 @@
         "mode": "runOnceForAllItems",
         "jsCode": "// Change filter for V1 sync workflows (WF-01 / WF-03 / WF-09): write only rows that are new or differ from the stored row.\n// stored: rows read from the data table; key: business key; fields: columns compared (null/undefined == '');\n// rawIgnore: keys dropped from raw_json before comparing (provider timestamps that change on every refresh);\n// heartbeatGroup(row): rows sharing a group always get >= 1 write so max(last_synced_at) per group stays fresh.\nfunction keepChanged(records, stored, opt) {\n  const { key, fields, rawIgnore = [], heartbeatGroup = null } = opt;\n  const S = v => (v === null || v === undefined) ? '' : String(v);\n  const raw = v => { if (!rawIgnore.length) return S(v); try { const o = JSON.parse(v || '{}'); for (const k of rawIgnore) delete o[k]; return JSON.stringify(o); } catch (e) { return S(v); } };\n  const val = (row, f) => f === 'raw_json' ? raw(row[f]) : S(row[f]);\n  const byKey = new Map();\n  for (const s of stored) { if (!s || s[key] == null) continue; const k = S(s[key]); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(s); }\n  const out = [], written = new Set(), groupsFirst = new Map();\n  let inserted = 0, changed = 0;\n  for (const r of records) {\n    const k = S(r[key]), have = byKey.get(k);\n    if (heartbeatGroup && !groupsFirst.has(heartbeatGroup(r))) groupsFirst.set(heartbeatGroup(r), r);\n    if (!have) { out.push(r); inserted++; written.add(k); continue; }\n    if (have.some(s => fields.some(f => val(s, f) !== val(r, f)))) { out.push(r); changed++; written.add(k); }\n  }\n  let heartbeats = 0;\n  if (heartbeatGroup) {\n    const covered = new Set(out.map(heartbeatGroup));\n    for (const [g, r] of groupsFirst) if (!covered.has(g)) { out.push(r); heartbeats++; }\n  }\n  return { records: out, stats: { total: records.length, inserted, changed, heartbeats, unchanged: records.length - inserted - changed } };\n}\n\n// WF-09 \"Keep Changed Records\": write only new/changed standings rows (2026-12-01, live-data-sync review fix 1).\n// raw_json 'update' (provider refresh time) is ignored. One heartbeat row per competition/season/group is always written\n// so max(last_synced_at) per group still means \"provider table fetched at\" (V2-03 Standings Planner relies on it).\nconst x = $('Normalize API Batch').first().json;\nconst stored = $input.all().map(i => i.json);\nconst r = keepChanged(x.records, stored, { key: 'standing_key',\n  fields: ['competition_id', 'season_year', 'group_name', 'rank_position', 'team_id', 'team_name', 'played', 'wins', 'draws', 'losses', 'goals_for', 'goals_against', 'goal_difference', 'points', 'form', 'description', 'raw_json'],\n  rawIgnore: ['update'], heartbeatGroup: s => [s.competition_id, s.season_year, s.group_name].join('|') });\nreturn [{ json: { ...x, records: r.records, write_count: r.records.length, write_stats: r.stats } }];\n"
       }
+    },
+    {
+      "id": "6b83b4dd-3d10-4ff5-842f-f1c28247f354",
+      "name": "Read Recently Kicked Off Fixtures",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        920,
+        200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "gte",
+              "keyValue": "={{ new Date(Date.now() - 13 * 3600000).toISOString().slice(0, 19) }}"
+            }
+          ]
+        }
+      }
     }
   ],
   "connections": {
@@ -651,7 +683,7 @@
       "main": [
         [
           {
-            "node": "Build API Workload",
+            "node": "Read Recently Kicked Off Fixtures",
             "type": "main",
             "index": 0
           }
@@ -832,6 +864,17 @@
           }
         ]
       ]
+    },
+    "Read Recently Kicked Off Fixtures": {
+      "main": [
+        [
+          {
+            "node": "Build API Workload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "nodeGroups": [
@@ -841,7 +884,8 @@
       "nodeIds": [
         "4c5e836f-c27a-46dc-8f73-38ff6c49d758",
         "bd854a10-42a4-4bb0-b447-386646b88391",
-        "ddd65b18-b8eb-40f1-b3e5-b12ede49ea85"
+        "ddd65b18-b8eb-40f1-b3e5-b12ede49ea85",
+        "6b83b4dd-3d10-4ff5-842f-f1c28247f354"
       ]
     },
     {
@@ -877,5 +921,861 @@
     }
   ],
   "folder": "01 Ingestion (API-Football sync)",
-  "published_same_as_draft": true
+  "published_same_as_draft": false,
+  "activeVersion": {
+    "versionId": "c932b967-a3ea-472e-b58c-60af97deb305",
+    "name": "Sync fixes 1+2",
+    "description": "Upsert only new/changed standings (+1 heartbeat row per group); cron 30 */3 so it never overlaps WF-03.",
+    "createdAt": "2026-12-01T05:04:20.074Z",
+    "nodes": [
+      {
+        "id": "978ef2c9-c5c5-4eb0-9221-8bfea168462f",
+        "name": "Run Scheduled Sync",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.4,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "cronExpression",
+                "expression": "30 */3 * * *"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "4c5e836f-c27a-46dc-8f73-38ff6c49d758",
+        "name": "Build Start Log",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          230,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:'START',message:\"Selected Standings Sync started\",records_processed:0}}];"
+        }
+      },
+      {
+        "id": "bd854a10-42a4-4bb0-b447-386646b88391",
+        "name": "Write Start Log",
+        "disabled": true,
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          460,
+          0
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "iTt8AdpqZ0Whv1Bn"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        }
+      },
+      {
+        "id": "ddd65b18-b8eb-40f1-b3e5-b12ede49ea85",
+        "name": "Load Selected Competition Seasons",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "alwaysOutputData": true,
+        "position": [
+          690,
+          0
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "K6RfF2ojRTj1kPWT"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        }
+      },
+      {
+        "id": "1cb8e862-3de9-4d0b-839a-818bb8a34e67",
+        "name": "Build API Workload",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          920,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const selected=$('Load Selected Competition Seasons').all().map(i=>i.json).filter(r=>r.competition_id&&Number.isInteger(r.season_year));const enabled=new Set(selected.map(r=>String(r.competition_id)+'_'+r.season_year));return [{json:{jobs:selected.filter(r=>r.coverage?.standings===true).map(r=>({endpoint:'standings',query:{league:r.competition_id,season:r.season_year},competition_id:r.competition_id,season_year:r.season_year})),selected_count:selected.length,eligible_count:selected.length,batch_limit:selected.length}}];"
+        }
+      },
+      {
+        "id": "35fcf7f3-add2-4363-852b-3d452c6fde93",
+        "name": "Has API Jobs",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1150,
+          0
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $json.jobs.length }}",
+                "rightValue": 0,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "8faef4b9-c849-40e6-aef3-66b85d389827",
+        "name": "Emit API Jobs",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1380,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return $input.first().json.jobs.map(json=>({json}));"
+        }
+      },
+      {
+        "id": "07b541c2-9938-44d5-b23c-2b62ad190af7",
+        "name": "Loop API Requests",
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [
+          1610,
+          0
+        ],
+        "parameters": {
+          "batchSize": 1,
+          "options": {}
+        }
+      },
+      {
+        "id": "38cd7236-e047-45fd-8d2c-5147a15e6d5d",
+        "name": "Request API-Football through WF-C03",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          1840,
+          0
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "sjSreZSBW1fwje7d"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        }
+      },
+      {
+        "id": "5a392681-244e-40db-8cbc-5291ee635640",
+        "name": "Throttle API Requests",
+        "webhookId": "470b6452-9ffc-4d78-b1e8-67fd36b1e654",
+        "type": "n8n-nodes-base.wait",
+        "typeVersion": 1.1,
+        "position": [
+          2070,
+          0
+        ],
+        "parameters": {
+          "resume": "timeInterval",
+          "amount": 1,
+          "unit": "seconds"
+        }
+      },
+      {
+        "id": "41d44637-5262-47a4-adcd-152e5049c036",
+        "name": "Normalize API Batch",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2300,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const workload=$('Build API Workload').first().json;const requests=$input.all().map(i=>i.json).filter(r=>r.api_ok===true);if(workload.jobs.length&&requests.length!==workload.jobs.length)throw new Error('API batch did not complete all jobs');for(const r of requests){if(r.has_more_pages)throw new Error('Pagination required; refusing partial synchronization');if(!Array.isArray(r.api_response?.response))throw new Error('Invalid API response array');}const selected=$('Load Selected Competition Seasons').all().map(i=>i.json).filter(r=>r.competition_id);const selectedKeys=new Set(selected.map(r=>String(r.competition_id)+'_'+Number(r.season_year)));const records=new Map(),teams=new Map();for(const request of requests)for(const entry of request.api_response.response){const l=entry.league;if(!l?.id||!Array.isArray(l.standings)||!selectedKeys.has(String(l.id)+'_'+Number(l.season)))throw new Error('Invalid standings league/season');for(const group of l.standings){if(!Array.isArray(group))throw new Error('Invalid standings group');for(const r of group){if(!r.team?.id&&!r.team?.name)throw new Error('Invalid standings team');const groupName=String(r.group??'League'),key=[l.id,l.season,groupName,r.team.id??('name:'+encodeURIComponent(r.team.name))].join('_');records.set(key,{standing_key:key,competition_id:String(l.id),season_year:Number(l.season),group_name:groupName,rank_position:r.rank??null,team_id:r.team.id==null?null:String(r.team.id),team_name:String(r.team.name??''),played:r.all?.played??0,wins:r.all?.win??0,draws:r.all?.draw??0,losses:r.all?.lose??0,goals_for:r.all?.goals?.for??0,goals_against:r.all?.goals?.against??0,goal_difference:r.goalsDiff??0,points:r.points??0,form:String(r.form??''),description:String(r.description??''),last_synced_at:new Date().toISOString(),raw_json:JSON.stringify(r)});}}}return [{json:{records:[...records.values()],teams:[...teams.values()],request_count:requests.length,record_count:records.size,team_count:teams.size,selected_count:workload.selected_count,eligible_count:workload.eligible_count,batch_limit:workload.batch_limit}}];"
+        }
+      },
+      {
+        "id": "1b70cfcf-6587-44da-b19f-6662dc062455",
+        "name": "Has Records",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          2530,
+          0
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $('Keep Changed Records').first().json.records.length }}",
+                "rightValue": 0,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "902e27a2-5bc0-4eeb-9beb-0cdaa2f6d823",
+        "name": "Emit Records",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2760,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return $('Keep Changed Records').first().json.records.map(json=>({json}));"
+        }
+      },
+      {
+        "id": "1bace216-275d-48dc-af78-e50a0ac45648",
+        "name": "Upsert 08_standings",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          2990,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "upsert",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "zOfDyM5LURQBGcfk"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "standing_key",
+                "condition": "eq",
+                "keyValue": "={{ $json.standing_key }}"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "competition_id": "={{ $json.competition_id }}",
+              "description": "={{ $json.description }}",
+              "draws": "={{ $json.draws }}",
+              "form": "={{ $json.form }}",
+              "goal_difference": "={{ $json.goal_difference }}",
+              "goals_against": "={{ $json.goals_against }}",
+              "goals_for": "={{ $json.goals_for }}",
+              "group_name": "={{ $json.group_name }}",
+              "last_synced_at": "={{ $json.last_synced_at }}",
+              "losses": "={{ $json.losses }}",
+              "played": "={{ $json.played }}",
+              "points": "={{ $json.points }}",
+              "rank_position": "={{ $json.rank_position }}",
+              "raw_json": "={{ $json.raw_json }}",
+              "season_year": "={{ $json.season_year }}",
+              "standing_key": "={{ $json.standing_key }}",
+              "team_id": "={{ $json.team_id }}",
+              "team_name": "={{ $json.team_name }}",
+              "wins": "={{ $json.wins }}"
+            },
+            "schema": [
+              {
+                "id": "competition_id",
+                "displayName": "competition_id",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "description",
+                "displayName": "description",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "draws",
+                "displayName": "draws",
+                "type": "number",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "form",
+                "displayName": "form",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "goal_difference",
+                "displayName": "goal_difference",
+                "type": "number",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "goals_against",
+                "displayName": "goals_against",
+                "type": "number",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "goals_for",
+                "displayName": "goals_for",
+                "type": "number",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "group_name",
+                "displayName": "group_name",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "last_synced_at",
+                "displayName": "last_synced_at",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "losses",
+                "displayName": "losses",
+                "type": "number",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "played",
+                "displayName": "played",
+                "type": "number",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "points",
+                "displayName": "points",
+                "type": "number",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "rank_position",
+                "displayName": "rank_position",
+                "type": "number",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "raw_json",
+                "displayName": "raw_json",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "season_year",
+                "displayName": "season_year",
+                "type": "number",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "standing_key",
+                "displayName": "standing_key",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "team_id",
+                "displayName": "team_id",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "team_name",
+                "displayName": "team_name",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "wins",
+                "displayName": "wins",
+                "type": "number",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              }
+            ],
+            "matchingColumns": [],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "0daaa67b-2b41-496a-9e2a-de1022a2b0da",
+        "name": "Confirm Records Saved",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3220,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const expected=$('Keep Changed Records').first().json.records.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;return [{json:{saved_records:actual||expected,expected,reconciled:true}}];"
+        }
+      },
+      {
+        "id": "ffc8ed47-fe7b-4278-a1f8-7e95ecd3f5c9",
+        "name": "Build Completion Log",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3450,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const x=$('Keep Changed Records').first().json;return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:'SUCCESS',message:\"Selected Standings Sync completed\",records_processed:x.record_count,details:{write_count:x.write_count,write_stats:x.write_stats,table:\"08_standings\",request_count:x.request_count,team_count:x.team_count,selected_count:x.selected_count,eligible_count:x.eligible_count,batch_limit:x.batch_limit}}}];"
+        }
+      },
+      {
+        "id": "b2d4be6f-8413-4d66-8cfc-ba13a93d6ed2",
+        "name": "Write Completion Log",
+        "disabled": true,
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          3680,
+          0
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "iTt8AdpqZ0Whv1Bn"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        }
+      },
+      {
+        "id": "a6b29736-6dc5-4d9b-9e6b-d1349bcc48cd",
+        "name": "Workflow Description",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -700,
+          -500
+        ],
+        "parameters": {
+          "width": 480,
+          "height": 340,
+          "content": "## WF-09 — Selected Standings Sync\n**Purpose:** Standings for selected seasons via WF-C03. Feeds the standings-story change detection in WF-26 (note: story images are pre-rendered; see project map).\n\n**Trigger:** cron 30 */3 * * * (every 3 h at :30, after WF-03 at :00, Asia/Riyadh)\n\n**Calls:** WF-C01, WF-02, WF-C03\n\n**Data tables:** 08_standings (upsert of new/changed rows + 1 heartbeat row per group, since 2026-12-01)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+        }
+      },
+      {
+        "id": "2406e2ab-5681-5dc4-8174-56b93f0d7024",
+        "name": "Read Existing Standings",
+        "notes": "Stored rows for change detection (write only new/changed rows).",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1,
+        "executeOnce": true,
+        "alwaysOutputData": true,
+        "position": [
+          2410,
+          220
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "zOfDyM5LURQBGcfk"
+          },
+          "returnAll": true
+        }
+      },
+      {
+        "id": "228ea326-074c-5768-a523-1a63f4ad485f",
+        "name": "Keep Changed Records",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2630,
+          220
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "// Change filter for V1 sync workflows (WF-01 / WF-03 / WF-09): write only rows that are new or differ from the stored row.\n// stored: rows read from the data table; key: business key; fields: columns compared (null/undefined == '');\n// rawIgnore: keys dropped from raw_json before comparing (provider timestamps that change on every refresh);\n// heartbeatGroup(row): rows sharing a group always get >= 1 write so max(last_synced_at) per group stays fresh.\nfunction keepChanged(records, stored, opt) {\n  const { key, fields, rawIgnore = [], heartbeatGroup = null } = opt;\n  const S = v => (v === null || v === undefined) ? '' : String(v);\n  const raw = v => { if (!rawIgnore.length) return S(v); try { const o = JSON.parse(v || '{}'); for (const k of rawIgnore) delete o[k]; return JSON.stringify(o); } catch (e) { return S(v); } };\n  const val = (row, f) => f === 'raw_json' ? raw(row[f]) : S(row[f]);\n  const byKey = new Map();\n  for (const s of stored) { if (!s || s[key] == null) continue; const k = S(s[key]); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(s); }\n  const out = [], written = new Set(), groupsFirst = new Map();\n  let inserted = 0, changed = 0;\n  for (const r of records) {\n    const k = S(r[key]), have = byKey.get(k);\n    if (heartbeatGroup && !groupsFirst.has(heartbeatGroup(r))) groupsFirst.set(heartbeatGroup(r), r);\n    if (!have) { out.push(r); inserted++; written.add(k); continue; }\n    if (have.some(s => fields.some(f => val(s, f) !== val(r, f)))) { out.push(r); changed++; written.add(k); }\n  }\n  let heartbeats = 0;\n  if (heartbeatGroup) {\n    const covered = new Set(out.map(heartbeatGroup));\n    for (const [g, r] of groupsFirst) if (!covered.has(g)) { out.push(r); heartbeats++; }\n  }\n  return { records: out, stats: { total: records.length, inserted, changed, heartbeats, unchanged: records.length - inserted - changed } };\n}\n\n// WF-09 \"Keep Changed Records\": write only new/changed standings rows (2026-12-01, live-data-sync review fix 1).\n// raw_json 'update' (provider refresh time) is ignored. One heartbeat row per competition/season/group is always written\n// so max(last_synced_at) per group still means \"provider table fetched at\" (V2-03 Standings Planner relies on it).\nconst x = $('Normalize API Batch').first().json;\nconst stored = $input.all().map(i => i.json);\nconst r = keepChanged(x.records, stored, { key: 'standing_key',\n  fields: ['competition_id', 'season_year', 'group_name', 'rank_position', 'team_id', 'team_name', 'played', 'wins', 'draws', 'losses', 'goals_for', 'goals_against', 'goal_difference', 'points', 'form', 'description', 'raw_json'],\n  rawIgnore: ['update'], heartbeatGroup: s => [s.competition_id, s.season_year, s.group_name].join('|') });\nreturn [{ json: { ...x, records: r.records, write_count: r.records.length, write_stats: r.stats } }];\n"
+        }
+      }
+    ],
+    "connections": {
+      "Run Scheduled Sync": {
+        "main": [
+          [
+            {
+              "node": "Build Start Log",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Start Log": {
+        "main": [
+          [
+            {
+              "node": "Write Start Log",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Write Start Log": {
+        "main": [
+          [
+            {
+              "node": "Load Selected Competition Seasons",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Load Selected Competition Seasons": {
+        "main": [
+          [
+            {
+              "node": "Build API Workload",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build API Workload": {
+        "main": [
+          [
+            {
+              "node": "Has API Jobs",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has API Jobs": {
+        "main": [
+          [
+            {
+              "node": "Emit API Jobs",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Normalize API Batch",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit API Jobs": {
+        "main": [
+          [
+            {
+              "node": "Loop API Requests",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Loop API Requests": {
+        "main": [
+          [
+            {
+              "node": "Normalize API Batch",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Request API-Football through WF-C03",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Request API-Football through WF-C03": {
+        "main": [
+          [
+            {
+              "node": "Throttle API Requests",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Throttle API Requests": {
+        "main": [
+          [
+            {
+              "node": "Loop API Requests",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Normalize API Batch": {
+        "main": [
+          [
+            {
+              "node": "Read Existing Standings",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Records": {
+        "main": [
+          [
+            {
+              "node": "Emit Records",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Confirm Records Saved",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit Records": {
+        "main": [
+          [
+            {
+              "node": "Upsert 08_standings",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Upsert 08_standings": {
+        "main": [
+          [
+            {
+              "node": "Confirm Records Saved",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Confirm Records Saved": {
+        "main": [
+          [
+            {
+              "node": "Build Completion Log",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Completion Log": {
+        "main": [
+          [
+            {
+              "node": "Write Completion Log",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Existing Standings": {
+        "main": [
+          [
+            {
+              "node": "Keep Changed Records",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Keep Changed Records": {
+        "main": [
+          [
+            {
+              "node": "Has Records",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [
+      {
+        "id": "7c69908b-f75c-49ee-9a4e-48722948edc3",
+        "name": "Start and Selection",
+        "nodeIds": [
+          "4c5e836f-c27a-46dc-8f73-38ff6c49d758",
+          "bd854a10-42a4-4bb0-b447-386646b88391",
+          "ddd65b18-b8eb-40f1-b3e5-b12ede49ea85"
+        ]
+      },
+      {
+        "id": "ef11f286-9e07-444f-bd96-f5d2f1e85fc7",
+        "name": "Validated API Batch",
+        "nodeIds": [
+          "1cb8e862-3de9-4d0b-839a-818bb8a34e67",
+          "35fcf7f3-add2-4363-852b-3d452c6fde93",
+          "8faef4b9-c849-40e6-aef3-66b85d389827",
+          "07b541c2-9938-44d5-b23c-2b62ad190af7",
+          "38cd7236-e047-45fd-8d2c-5147a15e6d5d",
+          "5a392681-244e-40db-8cbc-5291ee635640",
+          "41d44637-5262-47a4-adcd-152e5049c036"
+        ]
+      },
+      {
+        "id": "ad3c4f00-52fd-4196-b9aa-df996aba45bf",
+        "name": "Save Records",
+        "nodeIds": [
+          "1b70cfcf-6587-44da-b19f-6662dc062455",
+          "902e27a2-5bc0-4eeb-9beb-0cdaa2f6d823",
+          "1bace216-275d-48dc-af78-e50a0ac45648",
+          "0daaa67b-2b41-496a-9e2a-de1022a2b0da"
+        ]
+      },
+      {
+        "id": "c0b41ea3-a2f0-4cff-8fe1-31d79d6989ea",
+        "name": "Completion Logging",
+        "nodeIds": [
+          "ffc8ed47-fe7b-4278-a1f8-7e95ecd3f5c9",
+          "b2d4be6f-8413-4d66-8cfc-ba13a93d6ed2"
+        ]
+      }
+    ]
+  }
 }
