@@ -1,4 +1,5 @@
-// WF-C22 Pipeline Retention — plan (DRY_RUN). Decides which rows WOULD be deleted; deletes nothing.
+// WF-C22 Pipeline Retention — plan. Decides which rows to delete. Mode: newest enabled 16_settings row
+// PIPELINE_RETENTION_MODE (LIVE = the delete steps run; anything else / no row = DRY_RUN, report only). No archive (Ali, 2026-12-02).
 // A fixture is old when it kicked off more than KEEP_DAYS ago. All rows reachable from an old fixture go together:
 // changes, classifications, insights, drafts, content items (by fixture), then by draft key: media assets, queue,
 // publications, approvals, final reviews, processing jobs, and media blobs (by media id).
@@ -7,6 +8,8 @@ const all = n => { try { return $(n).all().map(i => i.json).filter(r => r && r.i
 const S = v => v == null ? '' : String(v);
 const win = $('Compute Retention Window').first().json;
 const now = Date.now();
+const modeRow = all('Read Retention Mode').filter(r => r.setting_key === 'PIPELINE_RETENTION_MODE' && r.is_enabled !== false).sort((a, b) => Number(b.id) - Number(a.id))[0];
+const mode = modeRow && String(modeRow.setting_value || '').trim().toUpperCase() === 'LIVE' ? 'LIVE' : 'DRY_RUN';
 const fixtures = all('Read Fixtures In Band').filter(f => { const k = Date.parse(f.kickoff_at); return Number.isFinite(k) && k >= Date.parse(win.from_iso) && k < Date.parse(win.cutoff_iso); });
 const oldFx = new Set(fixtures.map(f => S(f.fixture_id)));
 const drafts = all('Read Drafts By Fixture').filter(d => oldFx.has(S(d.fixture_id)));
@@ -40,7 +43,7 @@ for (const [t, list] of Object.entries(tables)) {
   counts[t] = plan[t].length;
 }
 return [{ json: {
-  mode: win.mode, keep_days: win.keep_days, cutoff_iso: win.cutoff_iso, from_iso: win.from_iso,
+  mode, mode_setting_row: modeRow ? Number(modeRow.id) : null, keep_days: win.keep_days, cutoff_iso: win.cutoff_iso, from_iso: win.from_iso,
   old_fixtures: oldFx.size, skipped_busy: [...busy].map(([fixture_id, queue_ids]) => ({ fixture_id, queue_ids })),
   would_delete: counts, total_rows: Object.values(counts).reduce((a, b) => a + b, 0),
   row_ids: plan, deleted: 0,

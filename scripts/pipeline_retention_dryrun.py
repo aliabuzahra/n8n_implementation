@@ -7,8 +7,10 @@ final reviews / processing jobs / queue -> publications, and the media blobs of 
 A chain is skipped when any of its queue rows is PUBLISHING or holds an unexpired lock.
 Rows that cannot be tied to any fixture are only counted (left alone).
 
-  python3 scripts/pipeline_retention_dryrun.py [--days 7] [--out plan.json]"""
-import json, os, subprocess, sys, urllib.parse, datetime as dt, collections
+  python3 scripts/pipeline_retention_dryrun.py [--days 7] [--out plan.json]
+  python3 scripts/pipeline_retention_dryrun.py --apply --yes [--pause 2]   delete (children first, 100 ids per request)
+Used once on 2026-12-02 to clear the backlog; WF-C22 handles the daily band afterwards."""
+import json, os, subprocess, sys, time, urllib.parse, datetime as dt, collections
 sys.path.insert(0, os.path.dirname(__file__))
 import n8n_export as ex
 
@@ -101,6 +103,30 @@ def main():
     print('skipped (busy queue):', len(p['skipped']), '| unlinked (left alone):', p['unlinked'], '| fixture not in 04_fixtures (left alone):', p['fixture_not_in_04'])
     if out:
         json.dump(p, open(out, 'w'), indent=1); print('wrote', out)
+    if '--apply' not in sys.argv:
+        return
+    if '--yes' not in sys.argv:
+        print('add --yes to delete'); return
+    pause = float(sys.argv[sys.argv.index('--pause') + 1]) if '--pause' in sys.argv else 2.0
+    order = ['blobs', 'jobs', 'reviews', 'approvals', 'pubs', 'queue', 'media', 'content', 'drafts', 'insights', 'classes', 'changes']
+    total = 0
+    for t in order:
+        ids = sorted({d['id'] for d in p['delete'].get(t, [])})
+        done = 0
+        for i in range(0, len(ids), 100):
+            chunk = ids[i:i + 100]
+            f = json.dumps({'type': 'or', 'filters': [{'columnName': 'id', 'condition': 'eq', 'value': x} for x in chunk]})
+            url = f'{ex.BASE}/api/v1/data-tables/{T[t]}/rows/delete?' + urllib.parse.urlencode({'filter': f, 'returnData': 'true'})
+            cmd = ['curl', '-sS', '-f', '-m', '300', '-X', 'DELETE', url] + (['-H', 'X-N8N-API-KEY: ' + ex.KEY] if ex.KEY else [])
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            if r.returncode != 0:
+                print(f'  stopped at {t} chunk {i // 100}: {r.stderr.strip()[:200]}; deleted so far {total + done}. Re-run to continue.'); sys.exit(1)
+            got = json.loads(r.stdout or '[]')
+            done += len(got) if isinstance(got, list) else 0
+            time.sleep(pause)
+        total += done
+        print(f'  {t:10} planned {len(ids):5} deleted {done:5}', flush=True)
+    print('deleted total', total)
 
 
 if __name__ == '__main__':
