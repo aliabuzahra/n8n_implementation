@@ -1,0 +1,967 @@
+{
+  "id": "jFDknZqIRMpqQsXV",
+  "name": "WF-C22 — Pipeline Retention (7 days, DRY_RUN)",
+  "active": true,
+  "versionId": "d3c060ff-e35a-4d27-a414-5ec51b20813c",
+  "activeVersionId": "d3c060ff-e35a-4d27-a414-5ec51b20813c",
+  "nodes": [
+    {
+      "id": "77f403f0-1ebe-4b07-b805-13e09ddb54a6",
+      "name": "Daily 04:20 KSA",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "20 4 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2791b5aa-25d4-4744-aa3e-90d2d079a042",
+      "name": "Manual Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "21b67f26-4857-4b30-b48a-7d58fc450bd0",
+      "name": "Compute Retention Window",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Fixtures that kicked off between 9 and 7 days ago (2-day band: a missed day is caught next run).\nconst KEEP_DAYS = 7, BAND_DAYS = 2, D = 86400000, now = Date.now();\nreturn [{ json: { mode: 'DRY_RUN', keep_days: KEEP_DAYS, cutoff_iso: new Date(now - KEEP_DAYS * D).toISOString(), from_iso: new Date(now - (KEEP_DAYS + BAND_DAYS) * D).toISOString() } }];"
+      }
+    },
+    {
+      "id": "5256ba46-cabb-45f5-b493-862a2bbec98f",
+      "name": "Read Fixtures In Band",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "gte",
+              "keyValue": "={{ new Date(Date.parse($('Compute Retention Window').first().json.from_iso) - 4 * 3600000).toISOString().slice(0, 19) }}"
+            },
+            {
+              "keyName": "kickoff_at",
+              "condition": "lt",
+              "keyValue": "={{ new Date(Date.parse($('Compute Retention Window').first().json.cutoff_iso) + 4 * 3600000).toISOString().slice(0, 19) }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "dab3e870-b757-4fb3-99c6-faea77b8e87f",
+      "name": "Emit Fixtures (Changes)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Old fixture ids (exact kickoff check; the table filter is a text window because kickoff_at has mixed offsets).\nconst w = $('Compute Retention Window').first().json, a = Date.parse(w.from_iso), b = Date.parse(w.cutoff_iso);\nconst ids = [...new Set($('Read Fixtures In Band').all().map(i => i.json).filter(f => f && f.fixture_id != null && Date.parse(f.kickoff_at) >= a && Date.parse(f.kickoff_at) < b).map(f => String(f.fixture_id)))];\nreturn (ids.length ? ids : ['-1']).map(id => ({ json: { fid_s: id, fid_n: Number(id) } }));"
+      }
+    },
+    {
+      "id": "4c5ec810-a530-4275-92d4-1551de3f875c",
+      "name": "Read Changes By Fixture",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "fwKnszlOq7Z8VHlJ"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.fid_n }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35b4b427-507e-4237-a922-f514129e797a",
+      "name": "Emit Fixtures (Classifications)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Old fixture ids (exact kickoff check; the table filter is a text window because kickoff_at has mixed offsets).\nconst w = $('Compute Retention Window').first().json, a = Date.parse(w.from_iso), b = Date.parse(w.cutoff_iso);\nconst ids = [...new Set($('Read Fixtures In Band').all().map(i => i.json).filter(f => f && f.fixture_id != null && Date.parse(f.kickoff_at) >= a && Date.parse(f.kickoff_at) < b).map(f => String(f.fixture_id)))];\nreturn (ids.length ? ids : ['-1']).map(id => ({ json: { fid_s: id, fid_n: Number(id) } }));"
+      }
+    },
+    {
+      "id": "444ca7e8-b0c0-464b-a994-823baf2dceaf",
+      "name": "Read Classifications By Fixture",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "3Y5TDhzXen7VC7fM"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.fid_n }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c0dff31d-50bf-4699-8022-4d4d043da395",
+      "name": "Emit Fixtures (Insights)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Old fixture ids (exact kickoff check; the table filter is a text window because kickoff_at has mixed offsets).\nconst w = $('Compute Retention Window').first().json, a = Date.parse(w.from_iso), b = Date.parse(w.cutoff_iso);\nconst ids = [...new Set($('Read Fixtures In Band').all().map(i => i.json).filter(f => f && f.fixture_id != null && Date.parse(f.kickoff_at) >= a && Date.parse(f.kickoff_at) < b).map(f => String(f.fixture_id)))];\nreturn (ids.length ? ids : ['-1']).map(id => ({ json: { fid_s: id, fid_n: Number(id) } }));"
+      }
+    },
+    {
+      "id": "8bf945d7-7ae5-4de4-a905-22dc22d64339",
+      "name": "Read Insights By Fixture",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "2lYRaLSXfIzZzAfE"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.fid_n }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d2270e1e-7339-40bc-95f0-84111a7f97bd",
+      "name": "Emit Fixtures (Drafts)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Old fixture ids (exact kickoff check; the table filter is a text window because kickoff_at has mixed offsets).\nconst w = $('Compute Retention Window').first().json, a = Date.parse(w.from_iso), b = Date.parse(w.cutoff_iso);\nconst ids = [...new Set($('Read Fixtures In Band').all().map(i => i.json).filter(f => f && f.fixture_id != null && Date.parse(f.kickoff_at) >= a && Date.parse(f.kickoff_at) < b).map(f => String(f.fixture_id)))];\nreturn (ids.length ? ids : ['-1']).map(id => ({ json: { fid_s: id, fid_n: Number(id) } }));"
+      }
+    },
+    {
+      "id": "0f9b6f73-6078-419c-be5b-aa79991a3aaa",
+      "name": "Read Drafts By Fixture",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.fid_n }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "11d5c471-4dc0-44a3-b54e-71340e7f61e2",
+      "name": "Emit Fixtures (Content)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Old fixture ids (exact kickoff check; the table filter is a text window because kickoff_at has mixed offsets).\nconst w = $('Compute Retention Window').first().json, a = Date.parse(w.from_iso), b = Date.parse(w.cutoff_iso);\nconst ids = [...new Set($('Read Fixtures In Band').all().map(i => i.json).filter(f => f && f.fixture_id != null && Date.parse(f.kickoff_at) >= a && Date.parse(f.kickoff_at) < b).map(f => String(f.fixture_id)))];\nreturn (ids.length ? ids : ['-1']).map(id => ({ json: { fid_s: id, fid_n: Number(id) } }));"
+      }
+    },
+    {
+      "id": "4145dff1-eee7-4ebf-b525-f9ef7afcac41",
+      "name": "Read Content By Fixture",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        3080,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "OQu4zDblqa7iU46w"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.fid_s }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "13180c82-ab5d-4e3e-b571-3a480e52457d",
+      "name": "Emit Draft Keys (Media)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Draft keys of the old fixtures' drafts.\nconst keys = [...new Set($('Read Drafts By Fixture').all().map(i => i.json).filter(d => d && d.id != null && d.draft_key).map(d => String(d.draft_key)))];\nreturn (keys.length ? keys : ['__none__']).map(key => ({ json: { key } }));"
+      }
+    },
+    {
+      "id": "022ac31a-c7e0-4c52-b9c0-768a85bafeff",
+      "name": "Read Media By Draft",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        3520,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.key }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9bd2cb78-4599-4fa1-b6c4-222fd9258957",
+      "name": "Emit Draft Keys (Queue)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Draft keys of the old fixtures' drafts.\nconst keys = [...new Set($('Read Drafts By Fixture').all().map(i => i.json).filter(d => d && d.id != null && d.draft_key).map(d => String(d.draft_key)))];\nreturn (keys.length ? keys : ['__none__']).map(key => ({ json: { key } }));"
+      }
+    },
+    {
+      "id": "ad8b24a6-7b2a-46f5-941d-b6b7a848445d",
+      "name": "Read Queue By Draft",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        3960,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.key }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "66b6a48c-6bd2-45b0-b1df-cbb719f9adb1",
+      "name": "Emit Draft Keys (Publications)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4180,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Draft keys of the old fixtures' drafts.\nconst keys = [...new Set($('Read Drafts By Fixture').all().map(i => i.json).filter(d => d && d.id != null && d.draft_key).map(d => String(d.draft_key)))];\nreturn (keys.length ? keys : ['__none__']).map(key => ({ json: { key } }));"
+      }
+    },
+    {
+      "id": "7d62824f-93f3-48ea-932a-8a5323e1505e",
+      "name": "Read Publications By Draft",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        4400,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.key }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e81f1e21-5101-48d1-86b4-6fcc31fae4a8",
+      "name": "Emit Draft Keys (Approvals)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4620,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Draft keys of the old fixtures' drafts.\nconst keys = [...new Set($('Read Drafts By Fixture').all().map(i => i.json).filter(d => d && d.id != null && d.draft_key).map(d => String(d.draft_key)))];\nreturn (keys.length ? keys : ['__none__']).map(key => ({ json: { key } }));"
+      }
+    },
+    {
+      "id": "932ecfd7-bdc9-4bdb-9568-0f303c729bfa",
+      "name": "Read Approvals By Draft",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        4840,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "B0NtkaM1rsEMvFOP"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.key }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7cc2e72a-1880-4642-b1b5-a782b4f5c1c5",
+      "name": "Emit Draft Keys (Final Reviews)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5060,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Draft keys of the old fixtures' drafts.\nconst keys = [...new Set($('Read Drafts By Fixture').all().map(i => i.json).filter(d => d && d.id != null && d.draft_key).map(d => String(d.draft_key)))];\nreturn (keys.length ? keys : ['__none__']).map(key => ({ json: { key } }));"
+      }
+    },
+    {
+      "id": "7836ce27-99e3-483a-8d11-dab224573bd7",
+      "name": "Read Final Reviews By Draft",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        5280,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "rntbeUfxtIy2kFpH"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.key }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "57734315-992b-47b4-9a91-3e5472e3832c",
+      "name": "Emit Draft Keys (Jobs)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5500,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Draft keys of the old fixtures' drafts.\nconst keys = [...new Set($('Read Drafts By Fixture').all().map(i => i.json).filter(d => d && d.id != null && d.draft_key).map(d => String(d.draft_key)))];\nreturn (keys.length ? keys : ['__none__']).map(key => ({ json: { key } }));"
+      }
+    },
+    {
+      "id": "bb5c3e4f-9648-44cf-9964-59b8163b29f2",
+      "name": "Read Jobs By Draft",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        5720,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "HLGQz63GOnHMpFIm"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.key }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "0412a29e-8408-4f21-8f80-5318bf7cc27d",
+      "name": "Emit Media Ids (Blobs)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5940,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Media ids of those drafts' media assets.\nconst keys = [...new Set($('Read Media By Draft').all().map(i => i.json).filter(m => m && m.id != null && m.media_id).map(m => String(m.media_id)))];\nreturn (keys.length ? keys : ['__none__']).map(key => ({ json: { key } }));"
+      }
+    },
+    {
+      "id": "8a695fab-3667-49d2-b702-965491eb88b1",
+      "name": "Read Blobs By Media",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        6160,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ULZPZLiQGDyMKlhs"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "media_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.key }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "33f20e4e-b1a7-47b2-91aa-6c57a68cc8c0",
+      "name": "Plan Retention (DRY_RUN)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6380,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// WF-C22 Pipeline Retention — plan (DRY_RUN). Decides which rows WOULD be deleted; deletes nothing.\n// A fixture is old when it kicked off more than KEEP_DAYS ago. All rows reachable from an old fixture go together:\n// changes, classifications, insights, drafts, content items (by fixture), then by draft key: media assets, queue,\n// publications, approvals, final reviews, processing jobs, and media blobs (by media id).\n// A chain is skipped when any queue row is PUBLISHING or holds an unexpired lock.\nconst all = n => { try { return $(n).all().map(i => i.json).filter(r => r && r.id != null); } catch (e) { return []; } };\nconst S = v => v == null ? '' : String(v);\nconst win = $('Compute Retention Window').first().json;\nconst now = Date.now();\nconst fixtures = all('Read Fixtures In Band').filter(f => { const k = Date.parse(f.kickoff_at); return Number.isFinite(k) && k >= Date.parse(win.from_iso) && k < Date.parse(win.cutoff_iso); });\nconst oldFx = new Set(fixtures.map(f => S(f.fixture_id)));\nconst drafts = all('Read Drafts By Fixture').filter(d => oldFx.has(S(d.fixture_id)));\nconst fxOfDraft = new Map(drafts.map(d => [S(d.draft_key), S(d.fixture_id)]));\nconst media = all('Read Media By Draft').filter(m => fxOfDraft.has(S(m.draft_key)));\nconst fxOfMedia = new Map(media.map(m => [S(m.media_id), fxOfDraft.get(S(m.draft_key))]));\nconst byDraft = r => fxOfDraft.get(S(r.draft_key)) || fxOfMedia.get(S(r.media_id)) || '';\nconst tables = {\n  '17_match_changes': all('Read Changes By Fixture').filter(r => oldFx.has(S(r.fixture_id))).map(r => [r, S(r.fixture_id)]),\n  '18_match_classifications': all('Read Classifications By Fixture').filter(r => oldFx.has(S(r.fixture_id))).map(r => [r, S(r.fixture_id)]),\n  '19_match_insights': all('Read Insights By Fixture').filter(r => oldFx.has(S(r.fixture_id))).map(r => [r, S(r.fixture_id)]),\n  '20_ai_content_drafts': drafts.map(r => [r, S(r.fixture_id)]),\n  '10_content_items': all('Read Content By Fixture').filter(r => oldFx.has(S(r.fixture_id))).map(r => [r, S(r.fixture_id)]),\n  '11_media_assets': media.map(r => [r, byDraft(r)]),\n  '12_publishing_queue': all('Read Queue By Draft').map(r => [r, byDraft(r)]).filter(x => x[1]),\n  '13_publications': all('Read Publications By Draft').map(r => [r, byDraft(r)]).filter(x => x[1]),\n  '23_approval_history': all('Read Approvals By Draft').map(r => [r, byDraft(r)]).filter(x => x[1]),\n  '26_final_publication_reviews': all('Read Final Reviews By Draft').map(r => [r, byDraft(r)]).filter(x => x[1]),\n  '22_processing_jobs': all('Read Jobs By Draft').map(r => [r, byDraft(r)]).filter(x => x[1]),\n  '27_media_blob_cache': all('Read Blobs By Media').map(r => [r, fxOfMedia.get(S(r.media_id)) || '']).filter(x => x[1]),\n};\nconst busy = new Map();\nfor (const [q, fid] of tables['12_publishing_queue']) {\n  const lock = Date.parse(q.lock_expires_at || '');\n  if (q.queue_status === 'PUBLISHING' || (Number.isFinite(lock) && lock > now)) busy.set(fid, [...(busy.get(fid) || []), S(q.queue_id)]);\n}\nconst plan = {}, counts = {};\nfor (const [t, list] of Object.entries(tables)) {\n  const seen = new Set();\n  plan[t] = list.filter(([r, fid]) => !busy.has(fid) && !seen.has(r.id) && seen.add(r.id)).map(([r]) => Number(r.id));\n  counts[t] = plan[t].length;\n}\nreturn [{ json: {\n  mode: win.mode, keep_days: win.keep_days, cutoff_iso: win.cutoff_iso, from_iso: win.from_iso,\n  old_fixtures: oldFx.size, skipped_busy: [...busy].map(([fixture_id, queue_ids]) => ({ fixture_id, queue_ids })),\n  would_delete: counts, total_rows: Object.values(counts).reduce((a, b) => a + b, 0),\n  row_ids: plan, deleted: 0,\n} }];\n"
+      }
+    },
+    {
+      "id": "5323f1d5-e46c-441b-8fff-57d0fa556cd0",
+      "name": "About WF-C22",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -360
+      ],
+      "parameters": {
+        "width": 560,
+        "height": 300,
+        "content": "## WF-C22 — Pipeline Retention (7 days) — DRY_RUN\nDaily 04:20 KSA. For fixtures that kicked off 7–9 days ago, finds every row of their chain (changes → classifications → insights → drafts → content, media, queue, publications, approvals, final reviews, jobs, media blobs) and reports what it WOULD delete. **Deletes nothing.**\nA chain with a PUBLISHING or locked queue row is skipped.\nDelete + archive steps are added only after review (decision pending).\nSource: src/c22/plan-retention.js · dry run of the backlog: scripts/pipeline_retention_dryrun.py"
+      }
+    }
+  ],
+  "connections": {
+    "Daily 04:20 KSA": {
+      "main": [
+        [
+          {
+            "node": "Compute Retention Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Run": {
+      "main": [
+        [
+          {
+            "node": "Compute Retention Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Retention Window": {
+      "main": [
+        [
+          {
+            "node": "Read Fixtures In Band",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Fixtures In Band": {
+      "main": [
+        [
+          {
+            "node": "Emit Fixtures (Changes)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Fixtures (Changes)": {
+      "main": [
+        [
+          {
+            "node": "Read Changes By Fixture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Changes By Fixture": {
+      "main": [
+        [
+          {
+            "node": "Emit Fixtures (Classifications)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Fixtures (Classifications)": {
+      "main": [
+        [
+          {
+            "node": "Read Classifications By Fixture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Classifications By Fixture": {
+      "main": [
+        [
+          {
+            "node": "Emit Fixtures (Insights)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Fixtures (Insights)": {
+      "main": [
+        [
+          {
+            "node": "Read Insights By Fixture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Insights By Fixture": {
+      "main": [
+        [
+          {
+            "node": "Emit Fixtures (Drafts)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Fixtures (Drafts)": {
+      "main": [
+        [
+          {
+            "node": "Read Drafts By Fixture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Drafts By Fixture": {
+      "main": [
+        [
+          {
+            "node": "Emit Fixtures (Content)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Fixtures (Content)": {
+      "main": [
+        [
+          {
+            "node": "Read Content By Fixture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Content By Fixture": {
+      "main": [
+        [
+          {
+            "node": "Emit Draft Keys (Media)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Draft Keys (Media)": {
+      "main": [
+        [
+          {
+            "node": "Read Media By Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Media By Draft": {
+      "main": [
+        [
+          {
+            "node": "Emit Draft Keys (Queue)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Draft Keys (Queue)": {
+      "main": [
+        [
+          {
+            "node": "Read Queue By Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue By Draft": {
+      "main": [
+        [
+          {
+            "node": "Emit Draft Keys (Publications)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Draft Keys (Publications)": {
+      "main": [
+        [
+          {
+            "node": "Read Publications By Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Publications By Draft": {
+      "main": [
+        [
+          {
+            "node": "Emit Draft Keys (Approvals)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Draft Keys (Approvals)": {
+      "main": [
+        [
+          {
+            "node": "Read Approvals By Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Approvals By Draft": {
+      "main": [
+        [
+          {
+            "node": "Emit Draft Keys (Final Reviews)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Draft Keys (Final Reviews)": {
+      "main": [
+        [
+          {
+            "node": "Read Final Reviews By Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Final Reviews By Draft": {
+      "main": [
+        [
+          {
+            "node": "Emit Draft Keys (Jobs)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Draft Keys (Jobs)": {
+      "main": [
+        [
+          {
+            "node": "Read Jobs By Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Jobs By Draft": {
+      "main": [
+        [
+          {
+            "node": "Emit Media Ids (Blobs)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Media Ids (Blobs)": {
+      "main": [
+        [
+          {
+            "node": "Read Blobs By Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Blobs By Media": {
+      "main": [
+        [
+          {
+            "node": "Plan Retention (DRY_RUN)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 300,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  },
+  "description": null
+}
