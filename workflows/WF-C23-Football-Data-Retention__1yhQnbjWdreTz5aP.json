@@ -1,0 +1,787 @@
+{
+  "id": "1yhQnbjWdreTz5aP",
+  "name": "WF-C23 — Football Data Retention",
+  "active": true,
+  "versionId": "3f1c3636-e77c-4329-a29b-4a4ccb3f8c42",
+  "activeVersionId": "3f1c3636-e77c-4329-a29b-4a4ccb3f8c42",
+  "nodes": [
+    {
+      "id": "5b651978-3aa4-4f43-b7bf-c08350965cbb",
+      "name": "Daily 04:40 KSA",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "40 4 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a563aa74-3b13-4fd2-8834-c35f457bc27c",
+      "name": "Manual Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "0d600cf3-3183-470e-9f7b-bc2c18c9fba2",
+      "name": "Compute Windows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// 2-day bands so a missed day is caught next run.\nconst D = 86400000, now = Date.now(), iso = ms => new Date(ms).toISOString();\nreturn [{ json: {\n  slim_from: iso(now - 7 * D), slim_to: iso(now - 5 * D),        // 04_fixtures raw_json slimmed after 5 days\n  lineups_from: iso(now - 9 * D), lineups_to: iso(now - 7 * D),  // 07_lineups kept 7 days\n  events_from: iso(now - 16 * D), events_to: iso(now - 14 * D),  // 05_match_events + 06_match_statistics kept 14 days\n} }];"
+      }
+    },
+    {
+      "id": "01a84d83-0ffe-4b9f-bcb3-f9b09ff0efc2",
+      "name": "Read Football Retention Mode",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bZDqTPsDkxpNfFzk",
+          "cachedResultName": "16_settings"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "setting_key",
+              "condition": "eq",
+              "keyValue": "FOOTBALL_RETENTION_MODE"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "0338140c-b868-4af5-a808-d620ba30733c",
+      "name": "Read Fixtures (Slim Band)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "gte",
+              "keyValue": "={{ new Date(Date.parse($('Compute Windows').first().json.slim_from) - 4 * 3600000).toISOString().slice(0, 19) }}"
+            },
+            {
+              "keyName": "kickoff_at",
+              "condition": "lt",
+              "keyValue": "={{ new Date(Date.parse($('Compute Windows').first().json.slim_to) + 4 * 3600000).toISOString().slice(0, 19) }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "3dacc6a4-c7ca-4a35-b0d2-238898db2a7c",
+      "name": "Plan Fixture Slimming",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// 04_fixtures raw_json -> fixture, league, teams, goals, score (events/lineups/statistics/players live in 05/06/07).\n// WF-05 refreshes only the last 4 days; WF-06/07/08/10 read only the last 48 h. Updated only if last_synced_at is unchanged.\nconst w = $('Compute Windows').first().json, a = Date.parse(w.slim_from), b = Date.parse(w.slim_to);\nconst live = (() => { const r = $('Read Football Retention Mode').all().map(i => i.json).filter(x => x && x.setting_key === 'FOOTBALL_RETENTION_MODE' && x.is_enabled !== false).sort((a, b) => Number(b.id) - Number(a.id))[0]; return !!r && String(r.setting_value || '').trim().toUpperCase() === 'LIVE'; })();\nconst KEEP = ['fixture', 'league', 'teams', 'goals', 'score'], HEAVY = ['events', 'lineups', 'statistics', 'players'];\nconst out = [];\nfor (const f of $('Read Fixtures (Slim Band)').all().map(i => i.json)) {\n  const k = Date.parse(f && f.kickoff_at); if (!f || f.id == null || !(k >= a && k < b)) continue;\n  let r; try { r = JSON.parse(f.raw_json || '{}'); } catch (e) { continue; }\n  if (!HEAVY.some(h => h in r)) continue;\n  const slim = {}; for (const key of KEEP) if (key in r) slim[key] = r[key];\n  out.push({ id: Number(f.id), last_synced_at: f.last_synced_at, raw_json: JSON.stringify(slim), saved: String(f.raw_json).length - JSON.stringify(slim).length });\n}\nreturn (live && out.length ? out : [{ id: -1, last_synced_at: '__none__', raw_json: '', planned: out.length, saved: out.reduce((s, x) => s + x.saved, 0) }]).map(json => ({ json }));"
+      }
+    },
+    {
+      "id": "19bb9084-6ad6-42f1-866b-4993fc2ab733",
+      "name": "Slim Fixture raw_json",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "last_synced_at",
+              "condition": "eq",
+              "keyValue": "={{ $json.last_synced_at }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "raw_json": "={{ $json.raw_json }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f20ac5ec-866e-46a1-9157-47abb0c88eac",
+      "name": "Read Fixtures (Lineups Band)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "gte",
+              "keyValue": "={{ new Date(Date.parse($('Compute Windows').first().json.lineups_from) - 4 * 3600000).toISOString().slice(0, 19) }}"
+            },
+            {
+              "keyName": "kickoff_at",
+              "condition": "lt",
+              "keyValue": "={{ new Date(Date.parse($('Compute Windows').first().json.lineups_to) + 4 * 3600000).toISOString().slice(0, 19) }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e0ad8f88-50e1-4f6e-82af-f93c30e0f6ea",
+      "name": "Emit Fixtures (Lineups)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const w = $('Compute Windows').first().json, a = Date.parse(w.lineups_from), b = Date.parse(w.lineups_to);\nconst ids = [...new Set($('Read Fixtures (Lineups Band)').all().map(i => i.json).filter(f => f && f.fixture_id != null && Date.parse(f.kickoff_at) >= a && Date.parse(f.kickoff_at) < b).map(f => String(f.fixture_id)))];\nreturn (ids.length ? ids : ['-1']).map(id => ({ json: { fid: id } }));"
+      }
+    },
+    {
+      "id": "e61e8170-91f1-4199-a0a9-721a722237ff",
+      "name": "Read Lineups By Fixture",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "leIaTsvGiT2L3nxK"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.fid }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2536e3b6-d45b-405a-9970-f646cc1e7817",
+      "name": "Emit Lineup Deletes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const live = (() => { const r = $('Read Football Retention Mode').all().map(i => i.json).filter(x => x && x.setting_key === 'FOOTBALL_RETENTION_MODE' && x.is_enabled !== false).sort((a, b) => Number(b.id) - Number(a.id))[0]; return !!r && String(r.setting_value || '').trim().toUpperCase() === 'LIVE'; })();\nconst ids = live ? [...new Set($('Read Lineups By Fixture').all().map(i => i.json).filter(r => r && r.id != null).map(r => Number(r.id)))] : [];\nreturn (ids.length ? ids : [-1]).map(id => ({ json: { id } }));"
+      }
+    },
+    {
+      "id": "594a601b-5bd4-45ed-a8ba-2b40056d0b11",
+      "name": "Delete 07_lineups",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        2640,
+        220
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "leIaTsvGiT2L3nxK"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c746b1d9-0006-40b7-b4cd-60c95f82aa7c",
+      "name": "Read Fixtures (Events Band)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        2860,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "gte",
+              "keyValue": "={{ new Date(Date.parse($('Compute Windows').first().json.events_from) - 4 * 3600000).toISOString().slice(0, 19) }}"
+            },
+            {
+              "keyName": "kickoff_at",
+              "condition": "lt",
+              "keyValue": "={{ new Date(Date.parse($('Compute Windows').first().json.events_to) + 4 * 3600000).toISOString().slice(0, 19) }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "010c16b4-0bbb-478c-b560-d4985d321b46",
+      "name": "Emit Fixtures (Events)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const w = $('Compute Windows').first().json, a = Date.parse(w.events_from), b = Date.parse(w.events_to);\nconst ids = [...new Set($('Read Fixtures (Events Band)').all().map(i => i.json).filter(f => f && f.fixture_id != null && Date.parse(f.kickoff_at) >= a && Date.parse(f.kickoff_at) < b).map(f => String(f.fixture_id)))];\nreturn (ids.length ? ids : ['-1']).map(id => ({ json: { fid: id } }));"
+      }
+    },
+    {
+      "id": "371799ac-487a-44f4-a99a-07bd79d2f365",
+      "name": "Read Events By Fixture",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        3300,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "AJiefeycRN7rKKNX"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.fid }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "da430ca0-76ae-451c-bb32-a5794ee1bee9",
+      "name": "Emit Fixtures (Statistics)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const w = $('Compute Windows').first().json, a = Date.parse(w.events_from), b = Date.parse(w.events_to);\nconst ids = [...new Set($('Read Fixtures (Events Band)').all().map(i => i.json).filter(f => f && f.fixture_id != null && Date.parse(f.kickoff_at) >= a && Date.parse(f.kickoff_at) < b).map(f => String(f.fixture_id)))];\nreturn (ids.length ? ids : ['-1']).map(id => ({ json: { fid: id } }));"
+      }
+    },
+    {
+      "id": "987a7920-cb28-4dfd-be02-71e86e623cae",
+      "name": "Read Statistics By Fixture",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        3740,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CCFLzChEcAtRuK5e"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.fid }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b9a31fd3-1e08-4fcf-a0e0-eef9869e9d6e",
+      "name": "Emit Event Deletes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3960,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const live = (() => { const r = $('Read Football Retention Mode').all().map(i => i.json).filter(x => x && x.setting_key === 'FOOTBALL_RETENTION_MODE' && x.is_enabled !== false).sort((a, b) => Number(b.id) - Number(a.id))[0]; return !!r && String(r.setting_value || '').trim().toUpperCase() === 'LIVE'; })();\nconst ids = live ? [...new Set($('Read Events By Fixture').all().map(i => i.json).filter(r => r && r.id != null).map(r => Number(r.id)))] : [];\nreturn (ids.length ? ids : [-1]).map(id => ({ json: { id } }));"
+      }
+    },
+    {
+      "id": "2725b163-42aa-435b-bb6d-6504bc3fcf3a",
+      "name": "Delete 05_match_events",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        4180,
+        220
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "AJiefeycRN7rKKNX"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b92bc443-3b91-4230-bb1f-d91b697e6a0a",
+      "name": "Emit Statistics Deletes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const live = (() => { const r = $('Read Football Retention Mode').all().map(i => i.json).filter(x => x && x.setting_key === 'FOOTBALL_RETENTION_MODE' && x.is_enabled !== false).sort((a, b) => Number(b.id) - Number(a.id))[0]; return !!r && String(r.setting_value || '').trim().toUpperCase() === 'LIVE'; })();\nconst ids = live ? [...new Set($('Read Statistics By Fixture').all().map(i => i.json).filter(r => r && r.id != null).map(r => Number(r.id)))] : [];\nreturn (ids.length ? ids : [-1]).map(id => ({ json: { id } }));"
+      }
+    },
+    {
+      "id": "e116762c-eb9b-4837-b0c1-92f296abf1e7",
+      "name": "Delete 06_match_statistics",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        4620,
+        220
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CCFLzChEcAtRuK5e"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f322c8d7-d210-42e8-9fce-9c368f5a2376",
+      "name": "Football Retention Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4840,
+        220
+      ],
+      "parameters": {
+        "jsCode": "const n = name => { try { return $(name).all().map(i => i.json).filter(r => r && Number(r.id) > 0).length; } catch (e) { return 0; } };\nconst cnt = name => { try { return $(name).all().map(i => i.json).filter(r => r && r.id != null && Number(r.id) > 0).length; } catch (e) { return 0; } };\nconst plan = $('Plan Fixture Slimming').all().map(i => i.json);\nconst live = (() => { const r = $('Read Football Retention Mode').all().map(i => i.json).filter(x => x && x.setting_key === 'FOOTBALL_RETENTION_MODE' && x.is_enabled !== false).sort((a, b) => Number(b.id) - Number(a.id))[0]; return !!r && String(r.setting_value || '').trim().toUpperCase() === 'LIVE'; })();\nreturn [{ json: { mode: live ? 'LIVE' : 'DRY_RUN', windows: $('Compute Windows').first().json,\n  fixtures_to_slim: live ? plan.filter(p => p.id > 0).length : (plan[0].planned || 0), fixtures_slimmed: n('Slim Fixture raw_json'),\n  lineups_found: cnt('Read Lineups By Fixture'), lineups_deleted: n('Delete 07_lineups'),\n  events_found: cnt('Read Events By Fixture'), events_deleted: n('Delete 05_match_events'),\n  statistics_found: cnt('Read Statistics By Fixture'), statistics_deleted: n('Delete 06_match_statistics') } }];"
+      }
+    },
+    {
+      "id": "d7eb84ca-d5b6-4bac-8a92-60bbe60d76c2",
+      "name": "About WF-C23",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -380
+      ],
+      "parameters": {
+        "width": 600,
+        "height": 320,
+        "content": "## WF-C23 — Football Data Retention\nDaily 04:40 KSA, 2-day bands:\n- 04_fixtures: raw_json of fixtures 5–7 days old -> fixture, league, teams, goals, score (CAS on last_synced_at)\n- 07_lineups: rows of fixtures 7–9 days old deleted\n- 05_match_events + 06_match_statistics: fixtures 14–16 days old deleted\nAll writes only when 16_settings FOOTBALL_RETENTION_MODE (newest enabled row) is LIVE; otherwise counts only.\nBacklog cleared once by scripts/football_storage.py (2026-12-02)."
+      }
+    }
+  ],
+  "connections": {
+    "Daily 04:40 KSA": {
+      "main": [
+        [
+          {
+            "node": "Compute Windows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Run": {
+      "main": [
+        [
+          {
+            "node": "Compute Windows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Windows": {
+      "main": [
+        [
+          {
+            "node": "Read Football Retention Mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Football Retention Mode": {
+      "main": [
+        [
+          {
+            "node": "Read Fixtures (Slim Band)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Fixtures (Slim Band)": {
+      "main": [
+        [
+          {
+            "node": "Plan Fixture Slimming",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Fixture Slimming": {
+      "main": [
+        [
+          {
+            "node": "Slim Fixture raw_json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slim Fixture raw_json": {
+      "main": [
+        [
+          {
+            "node": "Read Fixtures (Lineups Band)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Fixtures (Lineups Band)": {
+      "main": [
+        [
+          {
+            "node": "Emit Fixtures (Lineups)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Fixtures (Lineups)": {
+      "main": [
+        [
+          {
+            "node": "Read Lineups By Fixture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Lineups By Fixture": {
+      "main": [
+        [
+          {
+            "node": "Emit Lineup Deletes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Lineup Deletes": {
+      "main": [
+        [
+          {
+            "node": "Delete 07_lineups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete 07_lineups": {
+      "main": [
+        [
+          {
+            "node": "Read Fixtures (Events Band)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Fixtures (Events Band)": {
+      "main": [
+        [
+          {
+            "node": "Emit Fixtures (Events)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Fixtures (Events)": {
+      "main": [
+        [
+          {
+            "node": "Read Events By Fixture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Events By Fixture": {
+      "main": [
+        [
+          {
+            "node": "Emit Fixtures (Statistics)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Fixtures (Statistics)": {
+      "main": [
+        [
+          {
+            "node": "Read Statistics By Fixture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Statistics By Fixture": {
+      "main": [
+        [
+          {
+            "node": "Emit Event Deletes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Event Deletes": {
+      "main": [
+        [
+          {
+            "node": "Delete 05_match_events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete 05_match_events": {
+      "main": [
+        [
+          {
+            "node": "Emit Statistics Deletes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Statistics Deletes": {
+      "main": [
+        [
+          {
+            "node": "Delete 06_match_statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete 06_match_statistics": {
+      "main": [
+        [
+          {
+            "node": "Football Retention Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 1800,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  },
+  "description": null
+}
