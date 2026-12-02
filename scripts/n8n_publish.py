@@ -161,7 +161,36 @@ def cmd_rollback(wid, version_id, yes):
 
 
 def code_sig(nodes):
-    return sorted((n['name'], n.get('parameters', {}).get('jsCode', '')) for n in nodes or [])
+    # Whole node config, not only Code-node jsCode: on 2026-12-01 WF-07 kept running a graph whose Data Table ids
+    # pointed at a deleted table, and a jsCode-only comparison reported it as the published version.
+    return sorted((n['name'], n.get('type', ''), json.dumps(n.get('parameters', {}), sort_keys=True), bool(n.get('disabled')))
+                  for n in nodes or [] if n.get('type') != 'n8n-nodes-base.stickyNote')
+
+
+def _subset(stored, ran):
+    """True when every value in the stored (published) parameters is present in the run's parameters.
+    n8n fills defaults into execution data (notice, mode, options, orderBy, ...), so extra keys in `ran` are fine."""
+    if isinstance(stored, dict):
+        return isinstance(ran, dict) and all(k in ran and _subset(v, ran[k]) for k, v in stored.items())
+    if isinstance(stored, list):
+        return isinstance(ran, list) and len(stored) == len(ran) and all(_subset(a, b) for a, b in zip(stored, ran))
+    return stored == ran
+
+
+def ran_published(active_nodes, run_nodes):
+    """Did an execution run the published graph? Same node names/types/disabled flags, and the published parameters
+    are a subset of the run's (defaults added by n8n ignored). Returns (ok, first difference)."""
+    A = {n['name']: n for n in active_nodes or [] if n.get('type') != 'n8n-nodes-base.stickyNote'}
+    R = {n['name']: n for n in run_nodes or [] if n.get('type') != 'n8n-nodes-base.stickyNote'}
+    if set(A) != set(R):
+        return False, f'nodes differ: published only {sorted(set(A) - set(R))}, run only {sorted(set(R) - set(A))}'
+    for name, a in A.items():
+        r = R[name]
+        if a.get('type') != r.get('type') or bool(a.get('disabled')) != bool(r.get('disabled')):
+            return False, f'{name}: type/disabled differ'
+        if not _subset(a.get('parameters', {}), r.get('parameters', {})):
+            return False, f'{name}: parameters differ'
+    return True, ''
 
 
 def cmd_verify(wid):
@@ -172,9 +201,9 @@ def cmd_verify(wid):
     if not ex:
         print(f"{live['name']}: no executions yet"); return 1
     e = call('GET', f"/executions/{ex[0]['id']}", {'includeData': 'true'})
-    ok = code_sig(e.get('workflowData', {}).get('nodes')) == code_sig(active)
+    ok, why = ran_published(active, e.get('workflowData', {}).get('nodes'))
     print(f"{live['name']}: execution {e['id']} {e.get('status')} at {e.get('startedAt')} "
-          f"{'RAN the published version ' + str(live.get('activeVersionId')) if ok else 'ran an OLDER graph (trigger not reloaded)'}")
+          f"{'RAN the published version ' + str(live.get('activeVersionId')) if ok else 'ran an OLDER graph (trigger not reloaded): ' + why}")
     return 0 if ok else 1
 
 
