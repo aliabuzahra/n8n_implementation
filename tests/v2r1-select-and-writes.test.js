@@ -13,7 +13,7 @@ const SELECT = read('src/v2r1/select-rows.js');
 const PLAN = read('src/v2r1/sha256.js') + '\n' + read('src/v2r1/plan-writes.js'); // node code = sha256 + plan-writes
 const CLEANUP = read('src/v2r1/cas-cleanup.js');
 const NOW = '2026-12-03T08:00:00.000Z';
-const MEDIA = 'https://vmi3593541.contaboserver.net/webhook/leaguesroundup-v2-media/';
+const MEDIA = 'https://vmi3593541.contaboserver.net/webhook/leaguesroundup-v2-media?asset=';
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -159,7 +159,7 @@ async function testPlan() {
   eq([uA.expected_status, uA.expected_updated_at], ['DRAFT', A.updated_at], 'CAS on id + status + updated_at');
   eq([uA.data.status, uA.data.status_reason, uA.data.updated_at], ['RENDERED', 'RENDERED_V2R1', NOW], 'row A RENDERED');
   const media = JSON.parse(uA.data.rendered_media_json);
-  eq(media, blobsA.map(b => ({ url: MEDIA + b.asset_key + '.jpg', sha256: b.sha256, width: 1080, height: 1350, slide_no: b.slide_no })), 'rendered_media_json: 4 URLs in slide order');
+  eq(media, blobsA.map(b => ({ url: MEDIA + b.asset_key, sha256: b.sha256, width: 1080, height: 1350, slide_no: b.slide_no })), 'rendered_media_json: 4 URLs in slide order');
   eq(uA.data.media_sha256, sA[0].sha256, 'media_sha256 = slide 1');
   const rk = crypto.createHash('sha256').update(sA.map(s => s.sha256).join(',')).digest('hex').slice(0, 16);
   eq(uA.data.render_key, 'v2r1:k:1:' + rk, 'render_key = v2r1:<publish_key>:<16 hex of joined slide hashes>');
@@ -208,7 +208,7 @@ async function testPlan() {
   const pg = await plan([G], [okSlide(9, 2), okSlide(9, 1)], [{ ...G, key_pool: P }]);
   eq(pg.blobs.map(b => [b.slide_no, b.asset_key]), [[1, P.slice(0, 32)], [2, P.slice(32, 64)]], 'two slides -> first two 32-hex keys of the pool, in order');
   ok(pg.blobs[0].asset_key !== pg.blobs[1].asset_key && pg.blobs.every(b => /^[0-9a-f]{32}$/.test(b.asset_key)), 'two distinct 32 lowercase hex keys');
-  eq(JSON.parse(pg.updates[0].data.rendered_media_json).map(m => m.url), [MEDIA + P.slice(0, 32) + '.jpg', MEDIA + P.slice(32, 64) + '.jpg'], 'media URLs use the pool keys');
+  eq(JSON.parse(pg.updates[0].data.rendered_media_json).map(m => m.url), [MEDIA + P.slice(0, 32), MEDIA + P.slice(32, 64)], 'media URLs use the pool keys');
   const pg2 = await plan([G, sel(10, 'card', { slides: [{}] })], [okSlide(9, 1), okSlide(9, 2), okSlide(10, 1)], [{ queue_row_id: '10', key_pool: 'b'.repeat(640) }, { ...G, key_pool: P }]);
   eq(pg2.blobs.map(b => b.asset_key), [P.slice(0, 32), P.slice(32, 64), 'b'.repeat(32)], 'pool found by queue_row_id (any order, id as string)');
   const failsPool = async (pools, m) => {
@@ -261,9 +261,13 @@ async function testCleanup(p) {
   c = await run([{ ...won(1), render_key: 'v2r1:k:1:0000000000000000' }, won(4), ...failedRows]);
   eq(c.asset_keys, keys(1), 'RENDERED by another render_key -> blobs deleted');
 
-  const other = JSON.parse(u(1).data.rendered_media_json).map(m => ({ ...m, url: MEDIA + 'a'.repeat(32) + '.jpg' }));
+  const other = JSON.parse(u(1).data.rendered_media_json).map(m => ({ ...m, url: MEDIA + 'a'.repeat(32) }));
   c = await run([{ ...won(1), rendered_media_json: JSON.stringify(other) }, won(4), ...failedRows]);
   eq(c.asset_keys, keys(1), 'same render_key but another run\'s URLs (concurrent run won) -> this run\'s blobs deleted');
+
+  const oldForm = JSON.parse(u(1).data.rendered_media_json).map(m => ({ ...m, url: m.url.replace('?asset=', '/') + '.jpg' }));
+  c = await run([{ ...won(1), rendered_media_json: JSON.stringify(oldForm) }, won(4), ...failedRows]);
+  eq(c.asset_keys, keys(1), 'URL in the old /<key>.jpg form is not this run\'s URL -> blobs deleted');
 
   c = await run([{ ...won(1), id: '1' }, won(4), ...failedRows]);
   eq(c.asset_keys, [], 'id compared as string');

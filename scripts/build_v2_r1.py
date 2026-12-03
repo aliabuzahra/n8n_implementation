@@ -28,7 +28,7 @@ T = {
 Q1 = ROOT / 'workflows' / 'LR-V2-Q1-Queue-Step-Enqueue-SHADOW-inactive__mOviNZ6LRBhJbuIP.json'
 R1_FILE, M1_FILE = 'LR-V2-R1-Renderer-SHADOW-inactive__NEW.json', 'LR-V2-M1-V2-Media-Delivery__NEW.json'
 R1_NAME, M1_NAME = 'LR V2-R1 — Renderer (SHADOW, inactive)', 'LR V2-M1 — V2 Media Delivery'
-MEDIA_PATH = 'leaguesroundup-v2-media/:asset_key'
+MEDIA_PATH = 'leaguesroundup-v2-media'  # static path; the key is ?asset=<32 hex> (WF-C15 pattern)
 ERROR_WORKFLOW = 'eCD4YLeC7sGIsiWt'  # WF-C02
 
 # Node code = these files joined with '\n', in this order (top comment of src/v2r1/sha256.js).
@@ -176,8 +176,8 @@ Source: n8n_implementation/src/v2r1/ (+ src/render/night-pitch-core.js, WF-27 st
 scripts/build_v2_r1.py; tests/v2r1-*.test.js. Spec: docs/superpowers/specs/2026-12-03-v2-r1-renderer-design.md"""
 
 M1_NOTE = """## LR V2-M1 — V2 Media Delivery
-Public, read-only: GET /webhook/leaguesroundup-v2-media/<asset_key>.jpg serves one V2_media_blobs JPEG.
-Serves only a 32-hex key with exactly one blob, whose V2_publish_queue row is alive (not SUPERSEDED / EXPIRED /
+Public, read-only: GET /webhook/leaguesroundup-v2-media?asset=<asset_key> serves one V2_media_blobs JPEG.
+Serves only a 32-lowercase-hex key with exactly one blob, whose V2_publish_queue row is alive (not SUPERSEDED / EXPIRED /
 CANCELLED / FAILED) and whose bytes match the stored SHA256. Anything else: 404, empty body. Always Cache-Control: no-store.
 No listing. Writes nothing. Same stance as WF-C15.
 Source: n8n_implementation/src/v2m1/, built by scripts/build_v2_r1.py; tests/v2m1-delivery.test.js, tests/v2r1-build.test.js"""

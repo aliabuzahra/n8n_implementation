@@ -17,7 +17,7 @@
 //   One row failing never stops the other rows.
 // Every update is a CAS: {id, expected_status, expected_updated_at, data}; the write must match id + status + updated_at.
 // A slide item for a row that is not in Select Rows throws (wiring bug, not a row failure).
-const MEDIA_BASE = 'https://vmi3593541.contaboserver.net/webhook/leaguesroundup-v2-media/';
+const MEDIA_BASE = 'https://vmi3593541.contaboserver.net/webhook/leaguesroundup-v2-media?asset='; // V2-M1: + <asset_key>
 const MAX_BYTES = 500000, MAX_RENDER_ATTEMPTS = 3, MAX_ERROR = 500, MAX_SLIDES = 20, KEY_HEX = 32;
 const SIZE = { card: [1080, 1350], upcoming_story: [1080, 1920], standings_story: [1080, 1920] };
 const sha256 = buf => sha256Hex(buf);
@@ -85,7 +85,7 @@ for (const q of rows) {
       width: Number(s.width), height: Number(s.height), bytes: buf.length, data_base64: s.jpg_base64, template: s.template,
       created_at: nowIso, is_test: q.is_test === true,
     });
-    media.push({ url: MEDIA_BASE + asset_key + '.jpg', sha256: s.sha256, width: Number(s.width), height: Number(s.height), slide_no: Number(s.slide_no) });
+    media.push({ url: MEDIA_BASE + asset_key, sha256: s.sha256, width: Number(s.width), height: Number(s.height), slide_no: Number(s.slide_no) });
   }
   const renderKey = 'v2r1:' + q.publish_key + ':' + sha256(media.map(m => m.sha256).join(',')).slice(0, 16);
   updates.push({ ...cas, data: {

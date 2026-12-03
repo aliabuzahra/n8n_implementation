@@ -21,7 +21,7 @@ for (const b of plan.blobs || []) {
 const mediaKeys = r => {
   try {
     const m = typeof r.rendered_media_json === 'string' ? JSON.parse(r.rendered_media_json || '[]') : (r.rendered_media_json || []);
-    return new Set((Array.isArray(m) ? m : []).map(x => (String((x && x.url) || '').match(/\/([0-9a-f]{32})\.jpg$/) || [])[1]).filter(Boolean));
+    return new Set((Array.isArray(m) ? m : []).map(x => (String((x && x.url) || '').match(/\/webhook\/leaguesroundup-v2-media\?asset=([0-9a-f]{32})$/) || [])[1]).filter(Boolean));
   } catch (e) { return new Set(); }
 };
 

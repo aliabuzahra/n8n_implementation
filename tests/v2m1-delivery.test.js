@@ -12,18 +12,21 @@ let checks = 0;
 const eq = (a, b, m) => { assert.deepStrictEqual(a, b, m); checks++; };
 
 const KEY = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+// GET /webhook/leaguesroundup-v2-media?asset=<32 hex> (static path, key in the query string as in WF-C15)
 for (const [label, item, want] of [
-  ['valid via params', { params: { asset_key: KEY + '.jpg' } }, { asset_key: KEY, valid: true }],
-  ['valid top-level asset_key', { asset_key: KEY + '.jpg' }, { asset_key: KEY, valid: true }],
-  ['missing suffix', { params: { asset_key: KEY } }, { asset_key: '', valid: false }],
-  ['uppercase hex', { params: { asset_key: KEY.toUpperCase() + '.jpg' } }, { asset_key: '', valid: false }],
-  ['31 chars', { params: { asset_key: KEY.slice(1) + '.jpg' } }, { asset_key: '', valid: false }],
-  ['33 chars', { params: { asset_key: KEY + '0.jpg' } }, { asset_key: '', valid: false }],
-  ['non-hex', { params: { asset_key: 'g'.repeat(32) + '.jpg' } }, { asset_key: '', valid: false }],
-  ['path traversal', { params: { asset_key: '../' + KEY + '.jpg' } }, { asset_key: '', valid: false }],
-  ['double suffix', { params: { asset_key: KEY + '.jpg.jpg' } }, { asset_key: '', valid: false }],
-  ['newline suffix', { params: { asset_key: KEY + '.jpg\n' } }, { asset_key: '', valid: false }],
-  ['empty', { params: {} }, { asset_key: '', valid: false }],
+  ['valid via query.asset', { query: { asset: KEY } }, { asset_key: KEY, valid: true }],
+  ['params ignored (query only)', { params: { asset_key: KEY } }, { asset_key: '', valid: false }],
+  ['top-level asset_key ignored', { asset_key: KEY }, { asset_key: '', valid: false }],
+  ['old .jpg suffix', { query: { asset: KEY + '.jpg' } }, { asset_key: '', valid: false }],
+  ['uppercase hex', { query: { asset: KEY.toUpperCase() } }, { asset_key: '', valid: false }],
+  ['31 chars', { query: { asset: KEY.slice(1) } }, { asset_key: '', valid: false }],
+  ['33 chars', { query: { asset: KEY + '0' } }, { asset_key: '', valid: false }],
+  ['non-hex', { query: { asset: 'g'.repeat(32) } }, { asset_key: '', valid: false }],
+  ['path traversal', { query: { asset: '../' + KEY } }, { asset_key: '', valid: false }],
+  ['newline suffix', { query: { asset: KEY + '\n' } }, { asset_key: '', valid: false }],
+  ['repeated asset param (array)', { query: { asset: [KEY, KEY] } }, { asset_key: '', valid: false }],
+  ['empty query', { query: {} }, { asset_key: '', valid: false }],
+  ['no query', {}, { asset_key: '', valid: false }],
 ]) eq(runNode(VALIDATE, {}, NOW, [item]), want, 'validate: ' + label);
 
 const bytes = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), crypto.randomBytes(300), Buffer.from([0xff, 0xd9])]);

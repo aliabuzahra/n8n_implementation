@@ -268,6 +268,7 @@ async function testWrites() {
   const keysDeep = (o, acc = new Set()) => { if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { acc.add(k); keysDeep(v, acc); } return acc; };
   const persisted = keysDeep({ blobs: plan.blobs, updates: plan.updates });
   ok(!persisted.has('model') && !persisted.has('action'), 'Plan Writes blobs/updates carry no model / action (slides had both)');
+  eq(JSON.parse(plan.updates[0].data.rendered_media_json).map(m => m.url), plan.blobs.map(b => 'https://vmi3593541.contaboserver.net/webhook/leaguesroundup-v2-media?asset=' + b.asset_key), 'media URL = V2-M1 static path + ?asset=<key>');
   ok(plan.updates.every(u => !/"(model|action)"/.test(String(u.data.rendered_media_json || ''))), 'rendered_media_json has no model / action');
   for (const n of ['Insert Blobs', ...cas]) ok(!cols(r1.node(n)).some(c => c === 'model' || c === 'action'), n + ': no model / action column');
 }
@@ -304,14 +305,14 @@ function testTriggers() {
 // 10. V2-M1
 async function testM1() {
   const wh = m1.node('Serve V2 Media');
-  eq([wh.type, wh.parameters.httpMethod, wh.parameters.path, wh.parameters.responseMode], ['n8n-nodes-base.webhook', 'GET', 'leaguesroundup-v2-media/:asset_key', 'responseNode'], 'webhook GET leaguesroundup-v2-media/:asset_key, respond via node');
+  eq([wh.type, wh.parameters.httpMethod, wh.parameters.path, wh.parameters.responseMode], ['n8n-nodes-base.webhook', 'GET', 'leaguesroundup-v2-media', 'responseNode'], 'webhook GET static path leaguesroundup-v2-media (key in ?asset=), respond via node');
   ok(/^[0-9a-f-]{36}$/.test(wh.webhookId), 'webhookId set');
   const order = ['Serve V2 Media', 'Validate Key', 'Key Valid?', 'Read One Blob', 'Read Queue Row', 'Authorize Delivery', 'Serve?', 'Prepare JPEG', 'Return JPEG'];
   for (let i = 0; i + 1 < order.length; i++) eq(m1.outs(order[i]), [order[i + 1]], `${order[i]} -> ${order[i + 1]}`);
   eq([m1.outs('Key Valid?', 1), m1.outs('Serve?', 1)], [['Return 404'], ['Return 404']], 'invalid key / not served -> Return 404');
   // the IFs read what the Code nodes produce
-  const vk = async asset_key => (await runNodeAsync(m1.node('Validate Key').parameters.jsCode, {}, NOW, { inputItems: [{ params: { asset_key } }] }))[0].json;
-  eq([ifTrue(m1.node('Key Valid?'), await vk('ab'.repeat(16) + '.jpg')), ifTrue(m1.node('Key Valid?'), await vk('../x.jpg'))], [true, false], 'Key Valid? follows Validate Key');
+  const vk = async asset_key => (await runNodeAsync(m1.node('Validate Key').parameters.jsCode, {}, NOW, { inputItems: [{ query: { asset: asset_key } }] }))[0].json;
+  eq([ifTrue(m1.node('Key Valid?'), await vk('ab'.repeat(16))), ifTrue(m1.node('Key Valid?'), await vk('../x'))], [true, false], 'Key Valid? follows Validate Key');
   eq([ifTrue(m1.node('Serve?'), { serve: true, jpg_base64: 'x' }), ifTrue(m1.node('Serve?'), { serve: false })], [true, false], 'Serve? follows Authorize Delivery');
   const blob = m1.node('Read One Blob'), q = m1.node('Read Queue Row');
   eq([blob.parameters.dataTableId.value, filters(blob), blob.parameters.returnAll, blob.parameters.limit, blob.executeOnce, blob.alwaysOutputData],
