@@ -13,7 +13,7 @@ const ROOT = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'v2r1-build-'));
 execFileSync('python3', [path.join(ROOT, 'scripts/build_v2_r1.py'), '--out', OUT], { encoding: 'utf8' });
-const R1_FILE = 'LR-V2-R1-Renderer-SHADOW-inactive__NEW.json', M1_FILE = 'LR-V2-M1-V2-Media-Delivery__NEW.json';
+const R1_FILE = 'LR-V2-R1-Renderer-SHADOW-inactive__DDGrTdSchQN4miCL.json', M1_FILE = 'LR-V2-M1-V2-Media-Delivery__VEH2KJA52Cs4BEI5.json';
 const R1 = JSON.parse(fs.readFileSync(path.join(OUT, R1_FILE), 'utf8'));
 const M1 = JSON.parse(fs.readFileSync(path.join(OUT, M1_FILE), 'utf8'));
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -21,7 +21,7 @@ const exportNodes = file => { const w = JSON.parse(read('workflows/' + file)); r
 const WF27 = exportNodes('WF-27-Standings-Story-Builder-auto-on-table-change__2W1w5D7WBfVlAwac.json');
 const Q1 = exportNodes('LR-V2-Q1-Queue-Step-Enqueue-SHADOW-inactive__mOviNZ6LRBhJbuIP.json');
 const NOW = '2026-12-03T08:00:00.000Z';
-const BLOBS = 'TBD_V2_MEDIA_BLOBS', QUEUE = '4uFYDFxF5nOptshQ';
+const BLOBS = 'swA8nS6vwvr1SxcG', QUEUE = '4uFYDFxF5nOptshQ';
 
 let checks = 0;
 const ok = (c, m) => { assert.ok(c, m); checks++; };
@@ -77,7 +77,10 @@ function testGeneral() {
   // The committed build output, when present, is exactly what the script builds now.
   for (const [file, wf] of [[R1_FILE, R1], [M1_FILE, M1]]) {
     const p = path.join(ROOT, 'workflows', file);
-    if (fs.existsSync(p)) eq(JSON.parse(fs.readFileSync(p, 'utf8')), wf, file + ' is up to date with scripts/build_v2_r1.py');
+    if (!fs.existsSync(p)) continue;
+    // The server export adds metadata (id, versionId, ...); its nodes and connections must equal the build output.
+    const live = JSON.parse(fs.readFileSync(p, 'utf8')), lv = live.activeVersion || live;
+    eq({ nodes: lv.nodes, connections: lv.connections }, { nodes: wf.nodes, connections: wf.connections }, file + ' (server export) matches scripts/build_v2_r1.py');
   }
   // The only placeholder is the new table's id, in the three nodes that touch V2_media_blobs.
   const withPlaceholder = wf => wf.nodes.filter(n => JSON.stringify(n).includes(BLOBS)).map(n => n.name);

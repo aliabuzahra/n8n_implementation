@@ -1,5 +1,25 @@
 {
+  "id": "DDGrTdSchQN4miCL",
   "name": "LR V2-R1 — Renderer (SHADOW, inactive)",
+  "description": null,
+  "active": false,
+  "isArchived": false,
+  "versionId": "a668abb8-0779-4b63-9b17-698d569ef058",
+  "activeVersionId": null,
+  "createdAt": "2026-12-03T07:05:26.253Z",
+  "updatedAt": "2026-12-03T07:05:26.253Z",
+  "tags": [],
+  "settings": {
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "executionTimeout": 600,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": null,
   "nodes": [
     {
       "id": "736cc830-3395-5ff3-8a9a-c34dc5779dff",
@@ -37,6 +57,8 @@
       "name": "Read V2 Settings",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         224,
         100
@@ -51,15 +73,15 @@
           "cachedResultName": "V2_settings"
         },
         "returnAll": true
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
+      }
     },
     {
       "id": "f6e3f279-a123-5d30-9c58-3989ee1b71df",
       "name": "Read Draft Rows",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         448,
         100
@@ -89,9 +111,7 @@
             }
           ]
         }
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
+      }
     },
     {
       "id": "79719634-eca2-5dfb-a23d-740294e12428",
@@ -142,6 +162,7 @@
       "name": "Read Fixtures",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "alwaysOutputData": true,
       "position": [
         1344,
         100
@@ -166,8 +187,7 @@
             }
           ]
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "71bd6d19-b20a-5dfc-ad00-3fe534ea1286",
@@ -188,6 +208,7 @@
       "name": "Read Standings",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "alwaysOutputData": true,
       "position": [
         1792,
         -100
@@ -222,14 +243,14 @@
             }
           ]
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "1a18df79-7731-53db-9c33-6033ce764b7a",
       "name": "Read Team Codes",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "alwaysOutputData": true,
       "position": [
         1792,
         100
@@ -258,14 +279,14 @@
             }
           ]
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "32fe202c-d4ad-5df2-9826-f48ac169bd44",
       "name": "Read H2H Cache",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "alwaysOutputData": true,
       "position": [
         1792,
         300
@@ -289,8 +310,7 @@
             }
           ]
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "547ee56d-ee2b-5f9b-a331-24ed38c3a84c",
@@ -527,6 +547,7 @@
       "name": "Render Standings Story",
       "type": "n8n-nodes-base.editImage",
       "typeVersion": 1.1,
+      "onError": "continueErrorOutput",
       "position": [
         3808,
         100
@@ -4783,22 +4804,21 @@
           "quality": 88,
           "fileName": "standings_story.jpg"
         }
-      },
-      "onError": "continueErrorOutput"
+      }
     },
     {
       "id": "6de8184e-a8ca-5ffe-b288-c0d18136ce45",
       "name": "Encode Story JPEG",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "onError": "continueErrorOutput",
       "position": [
         4032,
         100
       ],
       "parameters": {
         "jsCode": "// Keep only the rendered JPEG binary and expose its base64 + size for the media blob row.\nconst out = [];\nfor (const [k, it] of $input.all().entries()) {\n  const buf = await this.helpers.getBinaryDataBuffer(k, 'data');\n  if (!(buf[0] === 0xff && buf[1] === 0xd8)) throw new Error('Render did not produce a JPEG for ' + it.json.blob_key);\n  if (buf.length > 7 * 1024 * 1024) throw new Error('Story JPEG too large: ' + buf.length);\n  const j = it.json;\n  out.push({ json: { tracker_row_id: j.tracker_row_id, competition_id: j.competition_id, competition_name_en: j.competition_name_en, standings_hash: j.standings_hash, previous_hash: j.previous_hash,\n    media_id: j.media_id, blob_key: j.blob_key, image_url: j.image_url, team_count: j.team_count, byte_length: buf.length, data_base64: buf.toString('base64') },\n    binary: { data: it.binary.data } });\n}\nreturn out;\n"
-      },
-      "onError": "continueErrorOutput"
+      }
     },
     {
       "id": "841bf148-3013-57af-b5da-64a91ce144ee",
@@ -4875,6 +4895,7 @@
       "name": "Split Out Blobs",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
+      "alwaysOutputData": true,
       "position": [
         4928,
         0
@@ -4883,8 +4904,7 @@
         "fieldToSplitOut": "blobs",
         "include": "noOtherFields",
         "options": {}
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "5434c6af-3323-5621-bcb0-0616b1e9302c",
@@ -4933,7 +4953,7 @@
         "dataTableId": {
           "__rl": true,
           "mode": "id",
-          "value": "TBD_V2_MEDIA_BLOBS",
+          "value": "swA8nS6vwvr1SxcG",
           "cachedResultName": "V2_media_blobs"
         },
         "columns": {
@@ -4962,6 +4982,7 @@
       "name": "Plan For Updates",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "executeOnce": true,
       "position": [
         5600,
         0
@@ -4969,14 +4990,14 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "jsCode": "// Blobs inserted (or none): the CAS updates of Plan Writes, for Split Out Updates.\nreturn [{ json: { updates: $('Plan Writes').first().json.updates } }];\n"
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "6788b682-df3a-5966-9d9d-7ffaa89f636e",
       "name": "Split Out Updates",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
+      "alwaysOutputData": true,
       "position": [
         5824,
         0
@@ -4985,8 +5006,7 @@
         "fieldToSplitOut": "updates",
         "include": "noOtherFields",
         "options": {}
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "da42494c-1a3b-50f2-b31d-8d77b1601769",
@@ -5076,6 +5096,8 @@
       "name": "CAS Rendered",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
       "position": [
         6272,
         -200
@@ -5122,15 +5144,15 @@
           },
           "schema": []
         }
-      },
-      "alwaysOutputData": true,
-      "onError": "continueRegularOutput"
+      }
     },
     {
       "id": "00b0a043-4b57-5118-94b1-710446364bb7",
       "name": "CAS Failed",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
       "position": [
         6272,
         0
@@ -5175,15 +5197,15 @@
           },
           "schema": []
         }
-      },
-      "alwaysOutputData": true,
-      "onError": "continueRegularOutput"
+      }
     },
     {
       "id": "c1df601b-a527-559e-9211-8433b0717d6b",
       "name": "CAS Retry",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
       "position": [
         6272,
         200
@@ -5226,9 +5248,7 @@
           },
           "schema": []
         }
-      },
-      "alwaysOutputData": true,
-      "onError": "continueRegularOutput"
+      }
     },
     {
       "id": "0fe486e1-af3e-5d20-a5a4-e5c815abbbe6",
@@ -5263,6 +5283,7 @@
       "name": "Re-read Rows",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "alwaysOutputData": true,
       "position": [
         6944,
         0
@@ -5287,8 +5308,7 @@
             }
           ]
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "468e0092-9cb2-5992-8710-c93b1c7994fa",
@@ -5309,6 +5329,7 @@
       "name": "Split Out Asset Keys",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
+      "alwaysOutputData": true,
       "position": [
         7392,
         0
@@ -5319,8 +5340,7 @@
         "options": {
           "destinationFieldName": "asset_key"
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "3142e89e-5ffa-5d58-b55e-ab47be53abef",
@@ -5359,6 +5379,7 @@
       "name": "Delete Blobs",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "alwaysOutputData": true,
       "position": [
         7840,
         -100
@@ -5369,7 +5390,7 @@
         "dataTableId": {
           "__rl": true,
           "mode": "id",
-          "value": "TBD_V2_MEDIA_BLOBS",
+          "value": "swA8nS6vwvr1SxcG",
           "cachedResultName": "V2_media_blobs"
         },
         "matchType": "allConditions",
@@ -5382,14 +5403,14 @@
             }
           ]
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "20ba6246-86db-5bd1-9ff8-50021485e570",
       "name": "Build Logs",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "executeOnce": true,
       "position": [
         8064,
         0
@@ -5397,8 +5418,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "jsCode": "// ===== V2-R1 \"Build Logs\": v2_state_transitions rows + one v2_runs row, in the style of Q1's \"Build Logs\" =====\n// Reads $('Select Rows') (publish_key), $('Plan Writes') (the CAS updates and summary), $('Re-read Rows') (rows after the\n// writes) and $('CAS Cleanup') (lost rows, blobs to delete). A write is confirmed when the re-read row shows this run's\n// updated_at (compared as an instant) and, for a status change, the new status (RENDERED: also this run's render_key).\n// Output: {kind:'transition', ...v2_state_transitions columns} per confirmed status change (DRAFT/APPROVED -> RENDERED or\n// FAILED), then one {kind:'run', ...v2_runs columns}. Q1's Has Transitions? / Build Run Row nodes take it from there.\nconst runId = 'R1_' + new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 15) + '_' + String($execution.id);\nconst actor = 'LR V2-R1 Renderer';\nconst nowIso = new Date().toISOString();\nconst rowsOf = name => { try { return $(name).all().map(i => (i && i.json) || {}); } catch (e) { return []; } };\nconst plan = rowsOf('Plan Writes')[0] || {};\nconst summary = plan.summary || {};\nconst keyOf = new Map(rowsOf('Select Rows').map(r => [String(r.queue_row_id), String(r.publish_key || '')]));\nconst reread = new Map(rowsOf('Re-read Rows').filter(r => r.id != null).map(r => [String(r.id), r]));\nconst cleanup = rowsOf('CAS Cleanup')[0] || {};\nconst sameInstant = (a, b) => { const x = Date.parse(a || ''), y = Date.parse(b || ''); return Number.isFinite(x) && x === y; };\n\nconst trans = [];\nlet confirmed = 0, lostWrites = 0;\nfor (const u of plan.updates || []) {\n  const d = u.data || {}, r = reread.get(String(u.id));\n  const ok = !!r && sameInstant(r.updated_at, d.updated_at) && (!d.status || r.status === d.status)\n    && (d.status !== 'RENDERED' || r.render_key === d.render_key);\n  if (!ok) { lostWrites++; continue; }\n  confirmed++;\n  if (!d.status || d.status === u.expected_status) continue;\n  const publishKey = keyOf.get(String(u.id)) || '';\n  const details = d.status === 'RENDERED' ? { queue_row_id: u.id, render_key: d.render_key }\n    : { queue_row_id: u.id, render_attempts: d.render_attempts, last_error: d.last_error };\n  trans.push({\n    kind: 'transition',\n    transition_key: publishKey + '|' + u.expected_status + '>' + d.status + '|' + runId,\n    publish_key: publishKey,\n    from_status: u.expected_status,\n    to_status: d.status,\n    actor,\n    reason: d.status_reason,\n    run_id: runId,\n    at: nowIso,\n    details_json: JSON.stringify(details),\n  });\n}\n\nconst renderedConfirmed = trans.filter(t => t.to_status === 'RENDERED').length;\nconst run = {\n  kind: 'run',\n  run_id: runId,\n  workflow: actor,\n  mode: 'SHADOW',\n  started_at: summary.at || nowIso,\n  finished_at: nowIso,\n  planned_count: renderedConfirmed,\n  skipped_count: Number(summary.failed) || 0,\n  cap_remaining: null,\n  summary_json: JSON.stringify({\n    run_id: runId, ...summary, writes_confirmed: confirmed, writes_lost: lostWrites, transitions: trans.length,\n    blobs_deleted: (cleanup.asset_keys || []).length, lost: cleanup.lost || [], cleanup: cleanup.summary || null,\n  }),\n};\nreturn trans.concat([run]).map(x => ({ json: x }));\n"
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "2fa5b93b-b1ce-58c3-97cd-c8a1afa89a83",
@@ -5469,6 +5489,7 @@
       "name": "Build Run Row",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "executeOnce": true,
       "position": [
         8736,
         -100
@@ -5476,8 +5497,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "jsCode": "const items = $('Build Logs').all().map(i => i.json);\nconst run = items.find(x => x.kind === 'run');\nif (!run) throw new Error('LOG: missing v2_runs row from Build Logs');\nconst row = Object.assign({}, run);\ndelete row.kind;\nreturn [{ json: row }];\n"
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "5f5cc07c-f12a-518f-904a-effd3de1e649",
@@ -5548,6 +5568,7 @@
       "name": "Build Run Row (no trans)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "executeOnce": true,
       "position": [
         8736,
         100
@@ -5555,8 +5576,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "jsCode": "const items = $('Build Logs').all().map(i => i.json);\nif (items.some(x => x.kind === 'transition')) return [];\nconst run = items.find(x => x.kind === 'run');\nif (!run) return [];\nconst row = Object.assign({}, run);\ndelete row.kind;\nreturn [{ json: row }];\n"
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "8a9677eb-9ca2-5859-b455-040c4e5a4e0f",
@@ -6251,14 +6271,7 @@
       ]
     }
   },
-  "settings": {
-    "executionOrder": "v1",
-    "timezone": "Asia/Riyadh",
-    "errorWorkflow": "eCD4YLeC7sGIsiWt",
-    "saveManualExecutions": true,
-    "saveDataErrorExecution": "all",
-    "saveDataSuccessExecution": "none",
-    "executionTimeout": 600,
-    "availableInMCP": true
-  }
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
 }

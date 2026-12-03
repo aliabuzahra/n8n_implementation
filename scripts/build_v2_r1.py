@@ -2,7 +2,7 @@
 """Build the n8n JSON for LR V2-R1 Renderer and LR V2-M1 V2 Media Delivery from the tested Code-node files.
 
   python3 scripts/build_v2_r1.py [--out DIR]     (default DIR: workflows/)
-Writes DIR/LR-V2-R1-Renderer-SHADOW-inactive__NEW.json and DIR/LR-V2-M1-V2-Media-Delivery__NEW.json
+Writes DIR/LR-V2-R1-Renderer-SHADOW-inactive__DDGrTdSchQN4miCL.json and DIR/LR-V2-M1-V2-Media-Delivery__VEH2KJA52Cs4BEI5.json
 ({name, nodes, connections, settings}; create them on the server inactive, then rename the files with the real ids).
 Reads only repo files: src/v2r1, src/v2m1, src/render/night-pitch-core.js, the WF-27 export (story render chain, via
 scripts/copy_wf27_story_nodes.py) and the Q1 export (logging nodes). Writes nothing to any server.
@@ -15,7 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 from copy_wf27_story_nodes import story_nodes  # noqa: E402
 
-V2_MEDIA_BLOBS_TABLE_ID = 'TBD_V2_MEDIA_BLOBS'  # replaced by the controller once V2_media_blobs exists
+V2_MEDIA_BLOBS_TABLE_ID = 'swA8nS6vwvr1SxcG'  # V2_media_blobs, created 3 Dec
 T = {
     'settings': ('bl0jvgb6SXRemPcx', 'V2_settings'),
     'queue': ('4uFYDFxF5nOptshQ', 'V2_publish_queue'),
@@ -26,7 +26,7 @@ T = {
     'blobs': (V2_MEDIA_BLOBS_TABLE_ID, 'V2_media_blobs'),
 }
 Q1 = ROOT / 'workflows' / 'LR-V2-Q1-Queue-Step-Enqueue-SHADOW-inactive__mOviNZ6LRBhJbuIP.json'
-R1_FILE, M1_FILE = 'LR-V2-R1-Renderer-SHADOW-inactive__NEW.json', 'LR-V2-M1-V2-Media-Delivery__NEW.json'
+R1_FILE, M1_FILE = 'LR-V2-R1-Renderer-SHADOW-inactive__DDGrTdSchQN4miCL.json', 'LR-V2-M1-V2-Media-Delivery__VEH2KJA52Cs4BEI5.json'
 R1_NAME, M1_NAME = 'LR V2-R1 — Renderer (SHADOW, inactive)', 'LR V2-M1 — V2 Media Delivery'
 MEDIA_PATH = 'leaguesroundup-v2-media'  # static path; the key is ?asset=<32 hex> (WF-C15 pattern)
 ERROR_WORKFLOW = 'eCD4YLeC7sGIsiWt'  # WF-C02

@@ -1,9 +1,31 @@
 {
+  "id": "VEH2KJA52Cs4BEI5",
   "name": "LR V2-M1 — V2 Media Delivery",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "versionId": "9a44120f-534c-4808-aefe-85895c550dc6",
+  "activeVersionId": "9a44120f-534c-4808-aefe-85895c550dc6",
+  "createdAt": "2026-12-03T07:05:24.945Z",
+  "updatedAt": "2026-12-03T07:05:24.945Z",
+  "tags": [],
+  "settings": {
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "executionTimeout": 110,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  },
+  "meta": null,
   "nodes": [
     {
       "id": "984564e2-b993-5406-89c1-d6562815d0c5",
       "name": "Serve V2 Media",
+      "webhookId": "03f50cc4-4f05-5e8e-8e03-38aa5c5a00d5",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
@@ -16,8 +38,7 @@
         "authentication": "none",
         "responseMode": "responseNode",
         "options": {}
-      },
-      "webhookId": "03f50cc4-4f05-5e8e-8e03-38aa5c5a00d5"
+      }
     },
     {
       "id": "6591a7d3-9fb2-5435-915a-713c40c603cf",
@@ -70,6 +91,8 @@
       "name": "Read One Blob",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         672,
         0
@@ -80,7 +103,7 @@
         "dataTableId": {
           "__rl": true,
           "mode": "id",
-          "value": "TBD_V2_MEDIA_BLOBS",
+          "value": "swA8nS6vwvr1SxcG",
           "cachedResultName": "V2_media_blobs"
         },
         "returnAll": false,
@@ -95,15 +118,15 @@
             }
           ]
         }
-      },
-      "executeOnce": true,
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "58f3b036-494d-58e3-b19b-bbeae69aa849",
       "name": "Read Queue Row",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         896,
         0
@@ -128,9 +151,7 @@
             }
           ]
         }
-      },
-      "executeOnce": true,
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "12b3524f-ca3e-5fd6-afad-912047e1ace5",
@@ -366,15 +387,7 @@
       ]
     }
   },
-  "settings": {
-    "executionOrder": "v1",
-    "timezone": "Asia/Riyadh",
-    "errorWorkflow": "eCD4YLeC7sGIsiWt",
-    "saveManualExecutions": true,
-    "saveDataErrorExecution": "all",
-    "saveDataSuccessExecution": "none",
-    "executionTimeout": 110,
-    "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": true
-  }
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": true
 }

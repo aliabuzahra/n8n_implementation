@@ -15,7 +15,7 @@ import collections, datetime as dt, json, os, subprocess, sys, time, urllib.pars
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import n8n_export as ex  # noqa: E402
 
-V2_MEDIA_BLOBS_TABLE_ID = 'TBD_V2_MEDIA_BLOBS'  # replaced by the controller once V2_media_blobs exists
+V2_MEDIA_BLOBS_TABLE_ID = 'swA8nS6vwvr1SxcG'  # V2_media_blobs, created 3 Dec
 BLOBS, QUEUE = V2_MEDIA_BLOBS_TABLE_ID, '4uFYDFxF5nOptshQ'
 DEAD = {'SUPERSEDED', 'EXPIRED', 'CANCELLED', 'FAILED'}
 HEAVY = ('data_base64', 'payload_json', 'rendered_media_json', 'raw_json')
