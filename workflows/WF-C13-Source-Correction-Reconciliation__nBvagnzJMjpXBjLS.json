@@ -4,10 +4,10 @@
   "description": "Withdraw invalid sources and descendants: inactive events, explicitly withdrawn changes, corrected/reopened final results. Preserve newer observations, quarantine drafts/content, cancel unpublished queue entries. Exact-row optimistic updates.",
   "active": true,
   "isArchived": false,
-  "versionId": "a9311740-38a6-48e1-97f9-4f15626c0a15",
-  "activeVersionId": "4970ca5b-615b-465f-9ccd-4395e176553f",
+  "versionId": "54725671-a583-4995-a3d9-2fd3adc76f87",
+  "activeVersionId": "a9311740-38a6-48e1-97f9-4f15626c0a15",
   "createdAt": "2026-10-23T17:39:03.899Z",
-  "updatedAt": "2026-12-01T21:46:20.847Z",
+  "updatedAt": "2026-12-03T01:01:15.027Z",
   "tags": [],
   "settings": {
     "executionOrder": "v1",
@@ -928,8 +928,10 @@
     {
       "id": "5e827a13-ad23-5fd9-804a-b3a7100bc016",
       "name": "Read Changes By Event",
+      "notes": "2026-12-03: one read of changes detected in the last 4 days (was one lookup per non-current event key, up to 43 s). Plan Bad Changes runs the original full-table planner, so a superset of changes is safe; WF-C13 only handles events retired in the last 2 days, from fixtures within WF-06's 48 h window. WITHDRAWN changes are excluded here; recent ones come from Read Withdrawn Changes (2-day window).",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
       "alwaysOutputData": true,
       "position": [
         1024,
@@ -948,9 +950,14 @@
         "filters": {
           "conditions": [
             {
-              "keyName": "event_key",
-              "condition": "eq",
-              "keyValue": "={{ $json.key }}"
+              "keyName": "detected_at",
+              "condition": "gte",
+              "keyValue": "={{ new Date(Date.now() - 4 * 86400000).toISOString() }}"
+            },
+            {
+              "keyName": "processing_status",
+              "condition": "neq",
+              "keyValue": "WITHDRAWN"
             }
           ]
         }
@@ -1971,10 +1978,10 @@
   "folder": "06 Core Services (WF-C)",
   "published_same_as_draft": false,
   "activeVersion": {
-    "versionId": "4970ca5b-615b-465f-9ccd-4395e176553f",
-    "name": "Window non-current events to 7 days",
-    "description": "Read Non-Current Events now also requires last_synced_at >= now-7d (same window as Read Fixture Snapshots). After the WF-06 backfill (2,283 non-current events) the per-key lookups hit the 110 s limit. Rollback: ca7038c6-ab51-4009-bcec-0f287da22c9f.",
-    "createdAt": "2026-12-01T12:14:49.000Z",
+    "versionId": "a9311740-38a6-48e1-97f9-4f15626c0a15",
+    "name": "2-day window on non-current events and withdrawn changes",
+    "description": "Read Non-Current Events: last_synced_at >= now-2d (was 7d). Read Withdrawn Changes: detected_at >= now-2d (was unbounded). WF-06 only processes fixtures within 48h, so older corrections cannot arise. Idle runs were 50-100 s of a 110 s limit; WF-06/WF-10 cut off at hourly peaks. Rollback: 4970ca5b-615b-465f-9ccd-4395e176553f.",
+    "createdAt": "2026-12-01T21:46:20.852Z",
     "nodes": [
       {
         "id": "0a1c634f-8c7f-457c-9189-76a2d133d916",
@@ -2781,7 +2788,7 @@
               {
                 "keyName": "last_synced_at",
                 "condition": "gte",
-                "keyValue": "={{ new Date(Date.now() - 7*86400000).toISOString() }}"
+                "keyValue": "={{ new Date(Date.now() - 2*86400000).toISOString() }}"
               }
             ]
           }
@@ -2814,6 +2821,11 @@
                 "keyName": "processing_status",
                 "condition": "eq",
                 "keyValue": "WITHDRAWN"
+              },
+              {
+                "keyName": "detected_at",
+                "condition": "gte",
+                "keyValue": "={{ new Date(Date.now() - 2*86400000).toISOString() }}"
               }
             ]
           }

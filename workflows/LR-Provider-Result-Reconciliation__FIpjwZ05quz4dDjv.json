@@ -4,10 +4,10 @@
   "description": "Every 15 min: resolves UNKNOWN Instagram queue rows from provider evidence (media id / exact caption in the container lifetime window, container status). AUDIT unless newest 16_settings RECONCILIATION_MODE=LIVE. Never publishes.",
   "active": true,
   "isArchived": false,
-  "versionId": "e0cfc828-320a-47af-8537-70590c8d1161",
+  "versionId": "9ec3c835-5048-4ffd-8d60-8309c8ae4662",
   "activeVersionId": "e0cfc828-320a-47af-8537-70590c8d1161",
   "createdAt": "2026-11-30T03:10:51.137Z",
-  "updatedAt": "2026-11-30T03:56:21.718Z",
+  "updatedAt": "2026-12-03T00:58:32.799Z",
   "tags": [],
   "settings": {
     "executionOrder": "v1",
@@ -38,6 +38,8 @@
       "name": "Read Unknown Queue",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         448,
         0
@@ -61,9 +63,7 @@
         "operation": "get",
         "resource": "row",
         "returnAll": true
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
+      }
     },
     {
       "id": "34b33bd5-7b2e-4d74-902d-ec44e87acfdd",
@@ -189,6 +189,8 @@
       "name": "Read Reconciliation Mode",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         224,
         0
@@ -212,15 +214,15 @@
         "operation": "get",
         "resource": "row",
         "returnAll": true
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
+      }
     },
     {
       "id": "60eec5a1-a6a5-43b4-a202-2654a24a622a",
       "name": "Read Publications",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         672,
         0
@@ -234,9 +236,7 @@
         "operation": "get",
         "resource": "row",
         "returnAll": true
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
+      }
     },
     {
       "id": "c29fe83c-a531-42ca-912c-66ce96126b37",
@@ -289,6 +289,8 @@
       "name": "Read Instagram Media Window",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
       "position": [
         1344,
         0
@@ -352,9 +354,7 @@
           "id": "UKFfddKWAmOjzMa3",
           "name": "Simplified Custom Auth account"
         }
-      },
-      "onError": "continueRegularOutput",
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "55c96a66-0507-4e6e-9956-8cb8cea17ae2",
@@ -374,6 +374,7 @@
       "name": "Read Container Status (Live)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
+      "onError": "continueRegularOutput",
       "position": [
         1792,
         0
@@ -407,8 +408,7 @@
           "id": "UKFfddKWAmOjzMa3",
           "name": "Simplified Custom Auth account"
         }
-      },
-      "onError": "continueRegularOutput"
+      }
     },
     {
       "id": "f7b02fa5-2a7f-46c4-865a-a11bc79576d9",
@@ -420,7 +420,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "// Decide each UNKNOWN row from provider evidence only. Never guesses: a post is PUBLISHED only on an exact\n// match (media id returned by Instagram, or the exact caption that was sent) inside the container's lifetime window.\n// \"Not published\" is concluded only when publication was impossible (no container) or Instagram reports the\n// container unpublished (FINISHED / EXPIRED / ERROR) AND no post in the window matches.\nconst plan=$('Plan Reconciliation Batch').first().json;\nconst now=Date.now(),stamp=new Date(now).toISOString(),MIN_AGE=20*60000;\nconst norm=s=>String(s||'').replace(/\\s+/g,' ').trim();\nconst lc=s=>norm(s).toLowerCase();\n// --- Instagram media pages (fail closed if any page errored or pagination did not finish) ---\nlet pages=[];try{pages=$('Read Instagram Media Window').all().map(i=>i.json);}catch(e){pages=[];}\nconst mediaErr=pages.find(p=>p.error)||(!pages.length?{message:'NO_MEDIA_RESPONSE'}:null);\nconst lastPage=pages[pages.length-1]||{};\nconst mediaComplete=!mediaErr&&!lastPage.paging?.next;\nconst media=[];const seen=new Set();\nfor(const p of pages)for(const m of (Array.isArray(p.data)?p.data:[])){if(m&&m.id&&!seen.has(String(m.id))){seen.add(String(m.id));media.push(m);}}\n// --- media already linked to a publication / published queue row are never reused ---\nconst pubs=$('Read Publications').all().map(i=>i.json).filter(r=>r&&r.id!=null);\nconst linked=new Set(pubs.filter(p=>p.publication_status==='PUBLISHED').map(p=>String(p.platform_post_id||'')).filter(Boolean));\nconst pubIds=new Set(pubs.map(p=>String(p.publication_id||'')));\n// --- container status reads (paired by order with Emit Container Checks) ---\nlet checks=[],statuses=[];\ntry{checks=$('Emit Container Checks').all().map(i=>i.json);statuses=$('Read Container Status (Live)').all().map(i=>i.json);}catch(e){}\nconst statusByRow=new Map();\nchecks.forEach((c,i)=>{if(c&&c.row_id!=null){const s=statuses[i]||{};const ok=!s.error&&String(s.id||'')===String(c.container_id);statusByRow.set(Number(c.row_id),{container_id:c.container_id,verified:ok,status_code:ok?String(s.status_code||''):'',raw:ok?{status_code:s.status_code,status:String(s.status||'').slice(0,200)}:{error:s.error||s}});}});\nconst teamsFrom=h=>{const t=String(h||'').replace(/^[^:]*:\\s*/,'');let m=t.match(/^(.+?)\\s+\\d+\\s*-\\s*\\d+\\s+(.+)$/)||t.match(/^(.+?)\\s+vs\\.?\\s+(.+)$/i);return m?[lc(m[1]),lc(m[2])].filter(x=>x.length>=3):[];};\nconst rowsById=new Map($('Read Unknown Queue').all().map(i=>i.json).filter(r=>r&&r.id!=null).map(r=>[Number(r.id),r]));\nconst obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};\nconst decisions=[];\nfor(const c of plan.candidates||[]){\n  const row=rowsById.get(Number(c.row_id));if(!row)continue;\n  const inWindow=m=>{const t=Date.parse(m.timestamp||'');return Number.isFinite(t)&&t>=c.window_lo&&t<=c.window_hi;};\n  const wantType=c.is_carousel?'CAROUSEL_ALBUM':'IMAGE';\n  const pool=media.filter(m=>inWindow(m)&&!linked.has(String(m.id)));\n  const direct=c.direct_media_id?pool.filter(m=>String(m.id)===c.direct_media_id):[];\n  const exact=c.expected_caption?pool.filter(m=>norm(m.caption)===norm(c.expected_caption)):[];\n  const strong=[...new Map([...direct,...exact].filter(m=>String(m.media_type||'')===wantType).map(m=>[String(m.id),m])).values()];\n  const teams=teamsFrom(c.headline);\n  const weak=teams.length===2?pool.filter(m=>{const cap=lc(m.caption);return cap.includes(teams[0])&&cap.includes(teams[1]);}):[];\n  const st=statusByRow.get(Number(c.row_id));\n  const ev={checked_at:stamp,window:[new Date(c.window_lo).toISOString(),new Date(c.window_hi).toISOString()],media_scanned:media.length,media_complete:mediaComplete,strong_matches:strong.map(m=>m.id),weak_matches:weak.map(m=>({id:m.id,timestamp:m.timestamp,permalink:m.permalink})).slice(0,5),container:st||null,expected_caption_known:!!c.expected_caption,direct_media_id:c.direct_media_id||null};\n  let decision,reason;\n  if(!mediaComplete){decision='RECHECK';reason='MEDIA_LIST_INCOMPLETE';}\n  else if(strong.length===1){\n    const m=strong[0];decision='PUBLISHED';reason=direct.length?'PROVIDER_MEDIA_ID_IN_WINDOW':'EXACT_CAPTION_IN_WINDOW';\n  }\n  else if(strong.length>1){decision='MANUAL_REVIEW';reason='MULTIPLE_EXACT_MATCHES';}\n  else if(now-c.last_activity_ms<MIN_AGE){decision='RECHECK';reason='ATTEMPT_TOO_RECENT';}\n  else if(weak.length){decision='MANUAL_REVIEW';reason='TEAM_NAME_MATCH_ONLY';}\n  else if(!c.is_carousel&&!c.any_container_evidence){decision='NOT_PUBLISHED';reason='NO_CONTAINER_EVER_CREATED';}\n  else if(c.is_carousel&&!c.parent_known){decision='MANUAL_REVIEW';reason='CAROUSEL_PARENT_UNKNOWN';}\n  else if(!st||!st.verified){decision='RECHECK';reason='CONTAINER_STATUS_UNAVAILABLE';}\n  else if(st.status_code==='PUBLISHED'){decision='MANUAL_REVIEW';reason='CONTAINER_PUBLISHED_POST_NOT_MATCHED';}\n  else if(['FINISHED','EXPIRED','ERROR'].includes(st.status_code)){decision='NOT_PUBLISHED';reason='CONTAINER_'+st.status_code+'_NO_MATCHING_POST';}\n  else {decision='RECHECK';reason='CONTAINER_'+(st.status_code||'UNKNOWN');}\n  decisions.push({row_id:row.id,queue_id:row.queue_id,decision,reason,evidence:ev,_c:c,_row:row,_strong:strong,_direct:direct,_st:st});\n}\n// A post can belong to one queue row only: if two rows claim the same media, neither is auto-resolved.\nconst use=new Map();for(const d of decisions)if(d.decision==='PUBLISHED'){const id=String(d._strong[0].id);use.set(id,(use.get(id)||0)+1);}\nfor(const d of decisions)if(d.decision==='PUBLISHED'&&use.get(String(d._strong[0].id))>1){d.decision='MANUAL_REVIEW';d.reason='MEDIA_MATCHED_BY_SEVERAL_ROWS';}\nfor(const d of decisions){\n  const c=d._c,row=d._row,strong=d._strong,direct=d._direct,st=d._st,decision=d.decision,reason=d.reason,ev=d.evidence;let write=null;\n  const dj=obj(row.details_json);\n  const rec={at:stamp,decision,reason,evidence:ev,previous_last_error:row.last_error||''};\n  if(decision==='PUBLISHED'){\n    const m=strong[0];\n    const live={published_at:String(m.timestamp),verified_at:stamp,container_id:c.published_container_id||c.row_container_id,platform_post_id:String(m.id),permalink:String(m.permalink||''),media_type:String(m.media_type||''),reconciled:true,...(c.is_carousel?{children:String(dj.publish_attempt?.children||'')}:{})};\n    write={row_id:row.id,expected_status:'UNKNOWN',expected_updated_at:row.updated_at,queue_status:'PUBLISHED',provider_container_id:String(row.provider_container_id||''),provider_request_id:String(m.id),published_at:String(m.timestamp),last_error:'',details_json:JSON.stringify({...dj,reconciliation:{...rec,media_id:String(m.id)},live_publish:live}),updated_at:stamp,\n      publication:pubIds.has('PUB_'+row.queue_id)?null:{publication_id:'PUB_'+row.queue_id,queue_id:row.queue_id,content_id:row.content_id,media_id:row.media_id,platform:'INSTAGRAM',account_id:row.account_id,platform_post_id:String(m.id),platform_post_url:String(m.permalink||''),publication_status:'PUBLISHED',published_at:String(m.timestamp),verified_at:stamp,error_message:'',created_at:stamp,raw_json:JSON.stringify({reconciled:true,reason,queue_row_id:row.id,media_type:m.media_type,timestamp:m.timestamp,container_id:live.container_id,children:live.children||null}),draft_key:row.draft_key,idempotency_key:row.idempotency_key,provider_request_id:String(m.id)}};\n  } else if(decision==='NOT_PUBLISHED'){\n    // Same container may be reused only while Instagram still reports it FINISHED and it is under 23h old (24h lifetime). A carousel lead keeps\n    // its own child container; the abandoned parent stays only as evidence.\n    const keep=st&&st.status_code==='FINISHED'&&c.container_created_ms&&now-c.container_created_ms<23*3600000?String(row.provider_container_id||''):'';\n    write={row_id:row.id,expected_status:'UNKNOWN',expected_updated_at:row.updated_at,queue_status:'QUEUED',provider_container_id:keep,provider_request_id:'',published_at:null,last_error:'RECONCILED_NOT_PUBLISHED '+reason,details_json:JSON.stringify({...dj,reconciliation:rec}),updated_at:stamp,publication:null};\n  } else if(decision==='MANUAL_REVIEW'&&c.prior_decision!=='MANUAL_REVIEW'){\n    write={row_id:row.id,expected_status:'UNKNOWN',expected_updated_at:row.updated_at,queue_status:'UNKNOWN',provider_container_id:String(row.provider_container_id||''),provider_request_id:String(row.provider_request_id||''),published_at:null,last_error:'RECONCILIATION_MANUAL_REVIEW '+reason,details_json:JSON.stringify({...dj,reconciliation:rec}),updated_at:stamp,publication:null};\n  }\n  d.write=write;d.write_planned=!!write;delete d._c;delete d._row;delete d._strong;delete d._direct;delete d._st;\n}\nconst summary={};for(const d of decisions)summary[d.decision+':'+d.reason]=(summary[d.decision+':'+d.reason]||0)+1;\nreturn [{json:{mode:plan.mode,checked_at:stamp,unknown_total:plan.unknown_total,batch:decisions.length,media_scanned:media.length,media_complete:mediaComplete,media_error:mediaErr||null,summary,decisions:decisions.map(({write,...d})=>d),writes:plan.mode==='LIVE'?decisions.filter(d=>d.write).map(d=>d.write):[],writes_suppressed_in_audit:plan.mode==='LIVE'?0:decisions.filter(d=>d.write).length}}];\n"
+        "jsCode": "// Decide each UNKNOWN row from provider evidence only. Never guesses: a post is PUBLISHED only on an exact\n// match (media id returned by Instagram, or the exact caption that was sent) inside the container's lifetime window.\n// \"Not published\" is concluded only when publication was impossible (no container) or Instagram reports the\n// container unpublished (FINISHED / EXPIRED / ERROR) AND no post in the window matches.\nconst plan=$('Plan Reconciliation Batch').first().json;\nconst now=Date.now(),stamp=new Date(now).toISOString(),MIN_AGE=20*60000;\nconst norm=s=>String(s||'').replace(/\\s+/g,' ').trim();\nconst lc=s=>norm(s).toLowerCase();\n// --- Instagram media pages (fail closed if any page errored or pagination did not finish) ---\nlet pages=[];try{pages=$('Read Instagram Media Window').all().map(i=>i.json);}catch(e){pages=[];}\nconst mediaErr=pages.find(p=>p.error)||(!pages.length?{message:'NO_MEDIA_RESPONSE'}:null);\nconst lastPage=pages[pages.length-1]||{};\nconst mediaComplete=!mediaErr&&!lastPage.paging?.next;\nconst media=[];const seen=new Set();\nfor(const p of pages)for(const m of (Array.isArray(p.data)?p.data:[])){if(m&&m.id&&!seen.has(String(m.id))){seen.add(String(m.id));media.push(m);}}\n// --- media already linked to a publication / published queue row are never reused ---\nconst pubs=$('Read Publications').all().map(i=>i.json).filter(r=>r&&r.id!=null);\nconst linked=new Set(pubs.filter(p=>p.publication_status==='PUBLISHED').map(p=>String(p.platform_post_id||'')).filter(Boolean));\nconst pubIds=new Set(pubs.map(p=>String(p.publication_id||'')));\n// --- container status reads (paired by order with Emit Container Checks) ---\nlet checks=[],statuses=[];\ntry{checks=$('Emit Container Checks').all().map(i=>i.json);statuses=$('Read Container Status (Live)').all().map(i=>i.json);}catch(e){}\nconst statusByRow=new Map();\nchecks.forEach((c,i)=>{if(c&&c.row_id!=null){const s=statuses[i]||{};const ok=!s.error&&String(s.id||'')===String(c.container_id);statusByRow.set(Number(c.row_id),{container_id:c.container_id,verified:ok,status_code:ok?String(s.status_code||''):'',raw:ok?{status_code:s.status_code,status:String(s.status||'').slice(0,200)}:{error:s.error||s}});}});\nconst teamsFrom=h=>{const t=String(h||'').replace(/^[^:]*:\\s*/,'');let m=t.match(/^(.+?)\\s+\\d+\\s*-\\s*\\d+\\s+(.+)$/)||t.match(/^(.+?)\\s+vs\\.?\\s+(.+)$/i);return m?[lc(m[1]),lc(m[2])].filter(x=>x.length>=3):[];};\nconst rowsById=new Map($('Read Unknown Queue').all().map(i=>i.json).filter(r=>r&&r.id!=null).map(r=>[Number(r.id),r]));\nconst obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};\nconst decisions=[];\nfor(const c of plan.candidates||[]){\n  const row=rowsById.get(Number(c.row_id));if(!row)continue;\n  const inWindow=m=>{const t=Date.parse(m.timestamp||'');return Number.isFinite(t)&&t>=c.window_lo&&t<=c.window_hi;};\n  const wantType=c.is_carousel?'CAROUSEL_ALBUM':'IMAGE';\n  const pool=media.filter(m=>inWindow(m)&&!linked.has(String(m.id)));\n  const direct=c.direct_media_id?pool.filter(m=>String(m.id)===c.direct_media_id):[];\n  const exact=c.expected_caption?pool.filter(m=>norm(m.caption)===norm(c.expected_caption)):[];\n  const strong=[...new Map([...direct,...exact].filter(m=>String(m.media_type||'')===wantType).map(m=>[String(m.id),m])).values()];\n  const teams=teamsFrom(c.headline);\n  const weak=teams.length===2?pool.filter(m=>{const cap=lc(m.caption);return cap.includes(teams[0])&&cap.includes(teams[1]);}):[];\n  const st=statusByRow.get(Number(c.row_id));\n  const ev={checked_at:stamp,window:[new Date(c.window_lo).toISOString(),new Date(c.window_hi).toISOString()],media_scanned:media.length,media_complete:mediaComplete,strong_matches:strong.map(m=>m.id),weak_matches:weak.map(m=>({id:m.id,timestamp:m.timestamp,permalink:m.permalink})).slice(0,5),container:st||null,expected_caption_known:!!c.expected_caption,direct_media_id:c.direct_media_id||null};\n  let decision,reason;\n  if(!mediaComplete){decision='RECHECK';reason='MEDIA_LIST_INCOMPLETE';}\n  else if(strong.length===1){\n    const m=strong[0];decision='PUBLISHED';reason=direct.length?'PROVIDER_MEDIA_ID_IN_WINDOW':'EXACT_CAPTION_IN_WINDOW';\n  }\n  else if(strong.length>1){decision='MANUAL_REVIEW';reason='MULTIPLE_EXACT_MATCHES';}\n  else if(now-c.last_activity_ms<MIN_AGE){decision='RECHECK';reason='ATTEMPT_TOO_RECENT';}\n  else if(weak.length){decision='MANUAL_REVIEW';reason='TEAM_NAME_MATCH_ONLY';}\n  else if(!c.is_carousel&&!c.any_container_evidence){decision='NOT_PUBLISHED';reason='NO_CONTAINER_EVER_CREATED';}\n  else if(c.is_carousel&&!c.parent_known){decision='MANUAL_REVIEW';reason='CAROUSEL_PARENT_UNKNOWN';}\n  else if(!st||!st.verified){decision='RECHECK';reason='CONTAINER_STATUS_UNAVAILABLE';}\n  else if(st.status_code==='PUBLISHED'){decision='MANUAL_REVIEW';reason='CONTAINER_PUBLISHED_POST_NOT_MATCHED';}\n  else if(['FINISHED','EXPIRED','ERROR'].includes(st.status_code)){decision='NOT_PUBLISHED';reason='CONTAINER_'+st.status_code+'_NO_MATCHING_POST';}\n  else {decision='RECHECK';reason='CONTAINER_'+(st.status_code||'UNKNOWN');}\n  decisions.push({row_id:row.id,queue_id:row.queue_id,decision,reason,evidence:ev,_c:c,_row:row,_strong:strong,_direct:direct,_st:st});\n}\n// A post can belong to one queue row only: if two rows claim the same media, neither is auto-resolved.\nconst use=new Map();for(const d of decisions)if(d.decision==='PUBLISHED'){const id=String(d._strong[0].id);use.set(id,(use.get(id)||0)+1);}\nfor(const d of decisions)if(d.decision==='PUBLISHED'&&use.get(String(d._strong[0].id))>1){d.decision='MANUAL_REVIEW';d.reason='MEDIA_MATCHED_BY_SEVERAL_ROWS';}\n// 2026-12-03: a carousel that was never published is re-queued WITHOUT containers, lead and slides alike. Reusing\n// the failed attempt's child containers made the retry carousel fail (Copa del Rey, 1 Dec 23:20Z: parent ERROR), and\n// slides left holding old containers are skipped by WF-26 (it only builds containers for QUEUED rows without one).\nlet queuedRows=[];try{queuedRows=$('Read Queued Rows').all().map(i=>i.json).filter(r=>r&&r.id!=null&&r.queue_status==='QUEUED');}catch(e){}\n// Slides that are already part of a published carousel (same queue-id family) are never touched.\nconst publishedQueueIds=new Set();\nfor(const p of pubs){if(p.publication_status!=='PUBLISHED')continue;publishedQueueIds.add(String(p.queue_id||''));const m=String(p.queue_id||'').match(/^(QUEUE_.+_)(\\d+)(_[A-Z0-9]+)$/);if(!m)continue;for(const f of (obj(p.raw_json).fixture_ids||[]))publishedQueueIds.add(m[1]+f+m[3]);}\nfor(const d of decisions){\n  const c=d._c,row=d._row,strong=d._strong,direct=d._direct,st=d._st,decision=d.decision,reason=d.reason,ev=d.evidence;let write=null;\n  const dj=obj(row.details_json);\n  const rec={at:stamp,decision,reason,evidence:ev,previous_last_error:row.last_error||''};\n  if(decision==='PUBLISHED'){\n    const m=strong[0];\n    const live={published_at:String(m.timestamp),verified_at:stamp,container_id:c.published_container_id||c.row_container_id,platform_post_id:String(m.id),permalink:String(m.permalink||''),media_type:String(m.media_type||''),reconciled:true,...(c.is_carousel?{children:String(dj.publish_attempt?.children||'')}:{})};\n    write={row_id:row.id,expected_status:'UNKNOWN',expected_updated_at:row.updated_at,queue_status:'PUBLISHED',provider_container_id:String(row.provider_container_id||''),provider_request_id:String(m.id),published_at:String(m.timestamp),last_error:'',details_json:JSON.stringify({...dj,reconciliation:{...rec,media_id:String(m.id)},live_publish:live}),updated_at:stamp,\n      publication:pubIds.has('PUB_'+row.queue_id)?null:{publication_id:'PUB_'+row.queue_id,queue_id:row.queue_id,content_id:row.content_id,media_id:row.media_id,platform:'INSTAGRAM',account_id:row.account_id,platform_post_id:String(m.id),platform_post_url:String(m.permalink||''),publication_status:'PUBLISHED',published_at:String(m.timestamp),verified_at:stamp,error_message:'',created_at:stamp,raw_json:JSON.stringify({reconciled:true,reason,queue_row_id:row.id,media_type:m.media_type,timestamp:m.timestamp,container_id:live.container_id,children:live.children||null}),draft_key:row.draft_key,idempotency_key:row.idempotency_key,provider_request_id:String(m.id)}};\n  } else if(decision==='NOT_PUBLISHED'){\n    // Same container may be reused only while Instagram still reports it FINISHED and it is under 23h old (24h lifetime). A carousel lead keeps\n    // its own child container; the abandoned parent stays only as evidence.\n    const keep=!c.is_carousel&&st&&st.status_code==='FINISHED'&&c.container_created_ms&&now-c.container_created_ms<23*3600000?String(row.provider_container_id||''):'';\n    write={row_id:row.id,expected_status:'UNKNOWN',expected_updated_at:row.updated_at,queue_status:'QUEUED',provider_container_id:keep,provider_request_id:'',published_at:null,last_error:'RECONCILED_NOT_PUBLISHED '+reason,details_json:JSON.stringify({...dj,reconciliation:rec}),updated_at:stamp,publication:null};\n    if(c.is_carousel){\n      const kids=String(dj.publish_attempt?.children||'').split(',').map(x=>x.trim()).filter(Boolean);\n      d.sibling_writes=queuedRows.filter(q=>Number(q.id)!==Number(row.id)&&kids.includes(String(q.provider_container_id||'').trim())&&!publishedQueueIds.has(String(q.queue_id))).map(q=>{const qdj=obj(q.details_json);\n        return {row_id:q.id,expected_status:'QUEUED',expected_updated_at:q.updated_at,queue_status:'QUEUED',provider_container_id:'',provider_request_id:'',published_at:null,last_error:'RECONCILED_SIBLING_CONTAINER_CLEARED',\n          details_json:JSON.stringify({...qdj,reconciliation_sibling_reset:{at:stamp,lead_queue_id:row.queue_id,old_container_id:String(q.provider_container_id||''),reason}}),updated_at:stamp,publication:null};});\n    }\n  } else if(decision==='MANUAL_REVIEW'&&c.prior_decision!=='MANUAL_REVIEW'){\n    write={row_id:row.id,expected_status:'UNKNOWN',expected_updated_at:row.updated_at,queue_status:'UNKNOWN',provider_container_id:String(row.provider_container_id||''),provider_request_id:String(row.provider_request_id||''),published_at:null,last_error:'RECONCILIATION_MANUAL_REVIEW '+reason,details_json:JSON.stringify({...dj,reconciliation:rec}),updated_at:stamp,publication:null};\n  }\n  d.write=write;d.write_planned=!!write;d.sibling_resets=(d.sibling_writes||[]).map(w=>w.row_id);delete d._c;delete d._row;delete d._strong;delete d._direct;delete d._st;\n}\nconst summary={};for(const d of decisions)summary[d.decision+':'+d.reason]=(summary[d.decision+':'+d.reason]||0)+1;\nreturn [{json:{mode:plan.mode,checked_at:stamp,unknown_total:plan.unknown_total,batch:decisions.length,media_scanned:media.length,media_complete:mediaComplete,media_error:mediaErr||null,summary,decisions:decisions.map(({write,sibling_writes,...d})=>d),writes:plan.mode==='LIVE'?decisions.flatMap(d=>[...(d.write?[d.write]:[]),...(d.sibling_writes||[])]):[],writes_suppressed_in_audit:plan.mode==='LIVE'?0:decisions.reduce((n,d)=>n+(d.write?1:0)+(d.sibling_writes||[]).length,0)}}];\n"
       }
     },
     {
@@ -441,6 +441,7 @@
       "name": "CAS Update Queue Row",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
+      "alwaysOutputData": true,
       "position": [
         2464,
         0
@@ -490,8 +491,7 @@
         "operation": "update",
         "options": {},
         "resource": "row"
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "id": "7f609ba9-6b27-47cc-9825-d5176e0a95a2",
@@ -548,6 +548,38 @@
         "operation": "insert",
         "options": {},
         "resource": "row"
+      }
+    },
+    {
+      "id": "89102c10-bc37-4c24-90ff-6fcde24699cb",
+      "name": "Read Queued Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        448,
+        200
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "queue_status",
+              "keyValue": "QUEUED"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "operation": "get",
+        "resource": "row",
+        "returnAll": true
       }
     }
   ],
@@ -616,7 +648,7 @@
       "main": [
         [
           {
-            "node": "Read Publications",
+            "node": "Read Queued Rows",
             "type": "main",
             "index": 0
           }
@@ -732,9 +764,740 @@
           }
         ]
       ]
+    },
+    "Read Queued Rows": {
+      "main": [
+        [
+          {
+            "node": "Read Publications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "nodeGroups": [],
   "folder": "05 Publishing (review, queue, Instagram)",
-  "published_same_as_draft": true
+  "published_same_as_draft": false,
+  "activeVersion": {
+    "versionId": "e0cfc828-320a-47af-8537-70590c8d1161",
+    "name": "Evidence-based reconciliation (mode-gated)",
+    "description": "Release 2026-11-30. AUDIT run 1109437: 33/33 UNKNOWN classified NOT_PUBLISHED (22 no container ever; 11 container still FINISHED, no matching post among 380 media). Writes only when newest RECONCILIATION_MODE=LIVE.",
+    "createdAt": "2026-11-30T03:56:21.721Z",
+    "nodes": [
+      {
+        "id": "501635cb-18ce-4301-8546-d2e51ca28d25",
+        "name": "Manual Audit",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "a22d071f-5989-4908-833c-f1a6dedb4fed",
+        "name": "Read Unknown Queue",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          448,
+          0
+        ],
+        "parameters": {
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "uLmtugZdxiV2Dq1O"
+          },
+          "filters": {
+            "conditions": [
+              {
+                "condition": "eq",
+                "keyName": "queue_status",
+                "keyValue": "UNKNOWN"
+              }
+            ]
+          },
+          "matchType": "allConditions",
+          "operation": "get",
+          "resource": "row",
+          "returnAll": true
+        },
+        "alwaysOutputData": true,
+        "executeOnce": true
+      },
+      {
+        "id": "34b33bd5-7b2e-4d74-902d-ec44e87acfdd",
+        "name": "Every 15 Minutes",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          0,
+          -200
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "minutes",
+                "minutesInterval": 15
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "2a181766-c11f-40b7-aa8d-25e8f518e055",
+        "name": "Read Publishing Claims",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          220,
+          -400
+        ],
+        "parameters": {
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "uLmtugZdxiV2Dq1O"
+          },
+          "filters": {
+            "conditions": [
+              {
+                "condition": "eq",
+                "keyName": "queue_status",
+                "keyValue": "PUBLISHING"
+              }
+            ]
+          },
+          "matchType": "allConditions",
+          "operation": "get",
+          "resource": "row",
+          "returnAll": true
+        }
+      },
+      {
+        "id": "a09e30cb-b681-4d1e-808f-5c96f90cd08a",
+        "name": "Select Expired Claims",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          440,
+          -400
+        ],
+        "parameters": {
+          "jsCode": "return $input.all().filter(x=>x.json.id!=null && x.json.claim_token && Number.isFinite(Date.parse(x.json.lock_expires_at)) && Date.parse(x.json.lock_expires_at)<Date.now()-600000).map(x=>({json:{...x.json,stamp:new Date().toISOString()}}));"
+        }
+      },
+      {
+        "id": "51f7dcaf-2c3b-4b63-b23f-a8d17f277b60",
+        "name": "Quarantine Expired Claims",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          660,
+          -400
+        ],
+        "parameters": {
+          "columns": {
+            "mappingMode": "defineBelow",
+            "matchingColumns": [],
+            "schema": [],
+            "value": {
+              "claim_token": "",
+              "last_error": "PROVIDER_RESULT_RECONCILIATION_REQUIRED",
+              "lock_expires_at": null,
+              "queue_status": "UNKNOWN",
+              "updated_at": "={{ $json.stamp }}"
+            }
+          },
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "uLmtugZdxiV2Dq1O"
+          },
+          "filters": {
+            "conditions": [
+              {
+                "condition": "eq",
+                "keyName": "id",
+                "keyValue": "={{ $json.id }}"
+              },
+              {
+                "condition": "eq",
+                "keyName": "queue_status",
+                "keyValue": "PUBLISHING"
+              },
+              {
+                "condition": "eq",
+                "keyName": "claim_token",
+                "keyValue": "={{ $json.claim_token }}"
+              },
+              {
+                "condition": "eq",
+                "keyName": "updated_at",
+                "keyValue": "={{ $json.updated_at }}"
+              }
+            ]
+          },
+          "matchType": "allConditions",
+          "operation": "update",
+          "options": {}
+        }
+      },
+      {
+        "id": "e3158e7d-03a5-48be-a064-66a17ca73c17",
+        "name": "Read Reconciliation Mode",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          224,
+          0
+        ],
+        "parameters": {
+          "dataTableId": {
+            "__rl": true,
+            "mode": "id",
+            "value": "bZDqTPsDkxpNfFzk"
+          },
+          "filters": {
+            "conditions": [
+              {
+                "condition": "eq",
+                "keyName": "setting_key",
+                "keyValue": "RECONCILIATION_MODE"
+              }
+            ]
+          },
+          "matchType": "allConditions",
+          "operation": "get",
+          "resource": "row",
+          "returnAll": true
+        },
+        "alwaysOutputData": true,
+        "executeOnce": true
+      },
+      {
+        "id": "60eec5a1-a6a5-43b4-a202-2654a24a622a",
+        "name": "Read Publications",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          672,
+          0
+        ],
+        "parameters": {
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "O3O8yARWuWesw7PN"
+          },
+          "operation": "get",
+          "resource": "row",
+          "returnAll": true
+        },
+        "alwaysOutputData": true,
+        "executeOnce": true
+      },
+      {
+        "id": "c29fe83c-a531-42ca-912c-66ce96126b37",
+        "name": "Plan Reconciliation Batch",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          896,
+          0
+        ],
+        "parameters": {
+          "jsCode": "// Plan one reconciliation batch: UNKNOWN Instagram queue rows, newest first, with the time window each attempt\n// could have been published in. A container can only be published within 24h of its creation.\nconst obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};\nconst ms=v=>{const t=Date.parse(v||'');return Number.isFinite(t)?t:null;};\nconst BATCH=40,H=3600000;\nconst modeRows=$('Read Reconciliation Mode').all().map(i=>i.json).filter(r=>r&&r.id!=null&&r.is_enabled!==false).sort((a,b)=>Number(b.id)-Number(a.id));\nconst mode=String(modeRows[0]?.setting_value||'AUDIT').toUpperCase()==='LIVE'?'LIVE':'AUDIT';\nconst rows=$('Read Unknown Queue').all().map(i=>i.json).filter(r=>r&&r.id!=null&&r.queue_status==='UNKNOWN'&&String(r.platform).toUpperCase()==='INSTAGRAM'&&String(r.queue_id||'').startsWith('QUEUE_'));\nrows.sort((a,b)=>(ms(b.updated_at)||0)-(ms(a.updated_at)||0));\nconst candidates=rows.slice(0,BATCH).map(r=>{\n  const dj=obj(r.details_json),pa=dj.publish_attempt||{},pu=dj.publish_uncertain||{},lc=dj.live_container||{};\n  const isCarousel=pa.parent_container===true||!!pa.parent_container_id||lc.is_carousel_item===true;\n  const parentKnown=!!(pa.parent_container_id||(pa.parent_container===true&&pa.container_id));\n  const pubContainer=isCarousel?String(pa.parent_container_id||(pa.parent_container===true?pa.container_id:'')||(parentKnown?pu.container_id:'')||''):String(pu.container_id||pa.container_id||r.provider_container_id||lc.container_id||'');\n  const times=[pa.at,pu.at,lc.created_at,r.claimed_at,r.last_attempt_at].map(ms).filter(x=>x!=null);\n  const created=ms(lc.created_at);\n  const lo=(times.length?Math.min(...times):(ms(r.updated_at)||Date.now()))-2*60000;\n  const hi=Math.max(created!=null?created+24*H:0,...times.map(t=>t+2*H),lo+2*H)+H;\n  return {row_id:r.id,queue_id:r.queue_id,updated_at:r.updated_at,is_carousel:isCarousel,parent_known:parentKnown,published_container_id:/^\\d{6,}$/.test(pubContainer)?pubContainer:'',\n    row_container_id:String(r.provider_container_id||''),any_container_evidence:!!(r.provider_container_id||lc.container_id||pa.container_id||pa.parent_container_id||pu.container_id),direct_media_id:[r.provider_request_id,pu.media_id].map(x=>String(x??'')).find(x=>/^\\d{6,}$/.test(x))||'',\n    expected_caption:String(pa.caption||lc.caption||''),headline:String(obj(dj.content_snapshot).headline||''),container_created_ms:ms(lc.created_at)||ms(pa.at)||null,last_activity_ms:times.length?Math.max(...times):(ms(r.updated_at)||0),window_lo:lo,window_hi:hi,\n    prior_decision:String(dj.reconciliation?.decision||'')};\n});\nconst since=candidates.length?Math.floor(Math.min(...candidates.map(c=>c.window_lo))/1000):0;\nconst until=candidates.length?Math.ceil(Math.min(Date.now(),Math.max(...candidates.map(c=>c.window_hi)))/1000):0;\nreturn [{json:{mode,batch:candidates.length,unknown_total:rows.length,candidates,since:String(since),until:String(until),has_candidates:candidates.length>0}}];\n"
+        }
+      },
+      {
+        "id": "c4d68c5f-9d4b-40d9-a7db-77e373049cac",
+        "name": "Has Candidates",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1120,
+          0
+        ],
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $json.has_candidates === true }}",
+                "operator": {
+                  "operation": "true",
+                  "singleValue": true,
+                  "type": "boolean"
+                },
+                "rightValue": true
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            }
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "abc215de-d0b5-4e3d-b54b-7f793ed05194",
+        "name": "Read Instagram Media Window",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1344,
+          0
+        ],
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpTemplatedCustomAuth",
+          "method": "GET",
+          "options": {
+            "pagination": {
+              "pagination": {
+                "completeExpression": "={{ !$response.body.paging || !$response.body.paging.next || !!$response.body.error }}",
+                "limitPagesFetched": true,
+                "maxRequests": 30,
+                "paginationCompleteWhen": "other",
+                "parameters": {
+                  "parameters": [
+                    {
+                      "name": "after",
+                      "type": "qs",
+                      "value": "={{ $response.body.paging?.cursors?.after ?? '' }}"
+                    }
+                  ]
+                },
+                "requestInterval": 250
+              }
+            },
+            "response": {
+              "response": {
+                "neverError": true,
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 30000
+          },
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "fields",
+                "value": "id,caption,timestamp,permalink,media_type,username"
+              },
+              {
+                "name": "since",
+                "value": "={{ $json.since }}"
+              },
+              {
+                "name": "until",
+                "value": "={{ $json.until }}"
+              },
+              {
+                "name": "limit",
+                "value": "100"
+              }
+            ]
+          },
+          "sendQuery": true,
+          "url": "https://graph.instagram.com/v26.0/17841423534836858/media"
+        },
+        "credentials": {
+          "httpTemplatedCustomAuth": {
+            "id": "UKFfddKWAmOjzMa3",
+            "name": "Simplified Custom Auth account"
+          }
+        },
+        "onError": "continueRegularOutput",
+        "alwaysOutputData": true
+      },
+      {
+        "id": "55c96a66-0507-4e6e-9956-8cb8cea17ae2",
+        "name": "Emit Container Checks",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1568,
+          0
+        ],
+        "parameters": {
+          "jsCode": "// One container status read per candidate that has a published-container id. A harmless account read keeps the\n// chain alive when there is nothing to check (row_id null is ignored by the decision step).\nconst plan=$('Plan Reconciliation Batch').first().json;\nconst out=(plan.candidates||[]).filter(c=>c.published_container_id).map(c=>({json:{row_id:c.row_id,container_id:c.published_container_id,url:'https://graph.instagram.com/v26.0/'+c.published_container_id,fields:'id,status_code,status'}}));\nreturn out.length?out:[{json:{row_id:null,container_id:'',url:'https://graph.instagram.com/v26.0/17841423534836858',fields:'id'}}];"
+        }
+      },
+      {
+        "id": "d0f50fbc-fe58-48c1-8990-c0d39d19de26",
+        "name": "Read Container Status (Live)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1792,
+          0
+        ],
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpTemplatedCustomAuth",
+          "method": "GET",
+          "options": {
+            "response": {
+              "response": {
+                "neverError": true,
+                "responseFormat": "json"
+              }
+            },
+            "timeout": 15000
+          },
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "fields",
+                "value": "={{ $json.fields }}"
+              }
+            ]
+          },
+          "sendQuery": true,
+          "url": "={{ $json.url }}"
+        },
+        "credentials": {
+          "httpTemplatedCustomAuth": {
+            "id": "UKFfddKWAmOjzMa3",
+            "name": "Simplified Custom Auth account"
+          }
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "id": "f7b02fa5-2a7f-46c4-865a-a11bc79576d9",
+        "name": "Decide Reconciliation",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2016,
+          0
+        ],
+        "parameters": {
+          "jsCode": "// Decide each UNKNOWN row from provider evidence only. Never guesses: a post is PUBLISHED only on an exact\n// match (media id returned by Instagram, or the exact caption that was sent) inside the container's lifetime window.\n// \"Not published\" is concluded only when publication was impossible (no container) or Instagram reports the\n// container unpublished (FINISHED / EXPIRED / ERROR) AND no post in the window matches.\nconst plan=$('Plan Reconciliation Batch').first().json;\nconst now=Date.now(),stamp=new Date(now).toISOString(),MIN_AGE=20*60000;\nconst norm=s=>String(s||'').replace(/\\s+/g,' ').trim();\nconst lc=s=>norm(s).toLowerCase();\n// --- Instagram media pages (fail closed if any page errored or pagination did not finish) ---\nlet pages=[];try{pages=$('Read Instagram Media Window').all().map(i=>i.json);}catch(e){pages=[];}\nconst mediaErr=pages.find(p=>p.error)||(!pages.length?{message:'NO_MEDIA_RESPONSE'}:null);\nconst lastPage=pages[pages.length-1]||{};\nconst mediaComplete=!mediaErr&&!lastPage.paging?.next;\nconst media=[];const seen=new Set();\nfor(const p of pages)for(const m of (Array.isArray(p.data)?p.data:[])){if(m&&m.id&&!seen.has(String(m.id))){seen.add(String(m.id));media.push(m);}}\n// --- media already linked to a publication / published queue row are never reused ---\nconst pubs=$('Read Publications').all().map(i=>i.json).filter(r=>r&&r.id!=null);\nconst linked=new Set(pubs.filter(p=>p.publication_status==='PUBLISHED').map(p=>String(p.platform_post_id||'')).filter(Boolean));\nconst pubIds=new Set(pubs.map(p=>String(p.publication_id||'')));\n// --- container status reads (paired by order with Emit Container Checks) ---\nlet checks=[],statuses=[];\ntry{checks=$('Emit Container Checks').all().map(i=>i.json);statuses=$('Read Container Status (Live)').all().map(i=>i.json);}catch(e){}\nconst statusByRow=new Map();\nchecks.forEach((c,i)=>{if(c&&c.row_id!=null){const s=statuses[i]||{};const ok=!s.error&&String(s.id||'')===String(c.container_id);statusByRow.set(Number(c.row_id),{container_id:c.container_id,verified:ok,status_code:ok?String(s.status_code||''):'',raw:ok?{status_code:s.status_code,status:String(s.status||'').slice(0,200)}:{error:s.error||s}});}});\nconst teamsFrom=h=>{const t=String(h||'').replace(/^[^:]*:\\s*/,'');let m=t.match(/^(.+?)\\s+\\d+\\s*-\\s*\\d+\\s+(.+)$/)||t.match(/^(.+?)\\s+vs\\.?\\s+(.+)$/i);return m?[lc(m[1]),lc(m[2])].filter(x=>x.length>=3):[];};\nconst rowsById=new Map($('Read Unknown Queue').all().map(i=>i.json).filter(r=>r&&r.id!=null).map(r=>[Number(r.id),r]));\nconst obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};\nconst decisions=[];\nfor(const c of plan.candidates||[]){\n  const row=rowsById.get(Number(c.row_id));if(!row)continue;\n  const inWindow=m=>{const t=Date.parse(m.timestamp||'');return Number.isFinite(t)&&t>=c.window_lo&&t<=c.window_hi;};\n  const wantType=c.is_carousel?'CAROUSEL_ALBUM':'IMAGE';\n  const pool=media.filter(m=>inWindow(m)&&!linked.has(String(m.id)));\n  const direct=c.direct_media_id?pool.filter(m=>String(m.id)===c.direct_media_id):[];\n  const exact=c.expected_caption?pool.filter(m=>norm(m.caption)===norm(c.expected_caption)):[];\n  const strong=[...new Map([...direct,...exact].filter(m=>String(m.media_type||'')===wantType).map(m=>[String(m.id),m])).values()];\n  const teams=teamsFrom(c.headline);\n  const weak=teams.length===2?pool.filter(m=>{const cap=lc(m.caption);return cap.includes(teams[0])&&cap.includes(teams[1]);}):[];\n  const st=statusByRow.get(Number(c.row_id));\n  const ev={checked_at:stamp,window:[new Date(c.window_lo).toISOString(),new Date(c.window_hi).toISOString()],media_scanned:media.length,media_complete:mediaComplete,strong_matches:strong.map(m=>m.id),weak_matches:weak.map(m=>({id:m.id,timestamp:m.timestamp,permalink:m.permalink})).slice(0,5),container:st||null,expected_caption_known:!!c.expected_caption,direct_media_id:c.direct_media_id||null};\n  let decision,reason;\n  if(!mediaComplete){decision='RECHECK';reason='MEDIA_LIST_INCOMPLETE';}\n  else if(strong.length===1){\n    const m=strong[0];decision='PUBLISHED';reason=direct.length?'PROVIDER_MEDIA_ID_IN_WINDOW':'EXACT_CAPTION_IN_WINDOW';\n  }\n  else if(strong.length>1){decision='MANUAL_REVIEW';reason='MULTIPLE_EXACT_MATCHES';}\n  else if(now-c.last_activity_ms<MIN_AGE){decision='RECHECK';reason='ATTEMPT_TOO_RECENT';}\n  else if(weak.length){decision='MANUAL_REVIEW';reason='TEAM_NAME_MATCH_ONLY';}\n  else if(!c.is_carousel&&!c.any_container_evidence){decision='NOT_PUBLISHED';reason='NO_CONTAINER_EVER_CREATED';}\n  else if(c.is_carousel&&!c.parent_known){decision='MANUAL_REVIEW';reason='CAROUSEL_PARENT_UNKNOWN';}\n  else if(!st||!st.verified){decision='RECHECK';reason='CONTAINER_STATUS_UNAVAILABLE';}\n  else if(st.status_code==='PUBLISHED'){decision='MANUAL_REVIEW';reason='CONTAINER_PUBLISHED_POST_NOT_MATCHED';}\n  else if(['FINISHED','EXPIRED','ERROR'].includes(st.status_code)){decision='NOT_PUBLISHED';reason='CONTAINER_'+st.status_code+'_NO_MATCHING_POST';}\n  else {decision='RECHECK';reason='CONTAINER_'+(st.status_code||'UNKNOWN');}\n  decisions.push({row_id:row.id,queue_id:row.queue_id,decision,reason,evidence:ev,_c:c,_row:row,_strong:strong,_direct:direct,_st:st});\n}\n// A post can belong to one queue row only: if two rows claim the same media, neither is auto-resolved.\nconst use=new Map();for(const d of decisions)if(d.decision==='PUBLISHED'){const id=String(d._strong[0].id);use.set(id,(use.get(id)||0)+1);}\nfor(const d of decisions)if(d.decision==='PUBLISHED'&&use.get(String(d._strong[0].id))>1){d.decision='MANUAL_REVIEW';d.reason='MEDIA_MATCHED_BY_SEVERAL_ROWS';}\nfor(const d of decisions){\n  const c=d._c,row=d._row,strong=d._strong,direct=d._direct,st=d._st,decision=d.decision,reason=d.reason,ev=d.evidence;let write=null;\n  const dj=obj(row.details_json);\n  const rec={at:stamp,decision,reason,evidence:ev,previous_last_error:row.last_error||''};\n  if(decision==='PUBLISHED'){\n    const m=strong[0];\n    const live={published_at:String(m.timestamp),verified_at:stamp,container_id:c.published_container_id||c.row_container_id,platform_post_id:String(m.id),permalink:String(m.permalink||''),media_type:String(m.media_type||''),reconciled:true,...(c.is_carousel?{children:String(dj.publish_attempt?.children||'')}:{})};\n    write={row_id:row.id,expected_status:'UNKNOWN',expected_updated_at:row.updated_at,queue_status:'PUBLISHED',provider_container_id:String(row.provider_container_id||''),provider_request_id:String(m.id),published_at:String(m.timestamp),last_error:'',details_json:JSON.stringify({...dj,reconciliation:{...rec,media_id:String(m.id)},live_publish:live}),updated_at:stamp,\n      publication:pubIds.has('PUB_'+row.queue_id)?null:{publication_id:'PUB_'+row.queue_id,queue_id:row.queue_id,content_id:row.content_id,media_id:row.media_id,platform:'INSTAGRAM',account_id:row.account_id,platform_post_id:String(m.id),platform_post_url:String(m.permalink||''),publication_status:'PUBLISHED',published_at:String(m.timestamp),verified_at:stamp,error_message:'',created_at:stamp,raw_json:JSON.stringify({reconciled:true,reason,queue_row_id:row.id,media_type:m.media_type,timestamp:m.timestamp,container_id:live.container_id,children:live.children||null}),draft_key:row.draft_key,idempotency_key:row.idempotency_key,provider_request_id:String(m.id)}};\n  } else if(decision==='NOT_PUBLISHED'){\n    // Same container may be reused only while Instagram still reports it FINISHED and it is under 23h old (24h lifetime). A carousel lead keeps\n    // its own child container; the abandoned parent stays only as evidence.\n    const keep=st&&st.status_code==='FINISHED'&&c.container_created_ms&&now-c.container_created_ms<23*3600000?String(row.provider_container_id||''):'';\n    write={row_id:row.id,expected_status:'UNKNOWN',expected_updated_at:row.updated_at,queue_status:'QUEUED',provider_container_id:keep,provider_request_id:'',published_at:null,last_error:'RECONCILED_NOT_PUBLISHED '+reason,details_json:JSON.stringify({...dj,reconciliation:rec}),updated_at:stamp,publication:null};\n  } else if(decision==='MANUAL_REVIEW'&&c.prior_decision!=='MANUAL_REVIEW'){\n    write={row_id:row.id,expected_status:'UNKNOWN',expected_updated_at:row.updated_at,queue_status:'UNKNOWN',provider_container_id:String(row.provider_container_id||''),provider_request_id:String(row.provider_request_id||''),published_at:null,last_error:'RECONCILIATION_MANUAL_REVIEW '+reason,details_json:JSON.stringify({...dj,reconciliation:rec}),updated_at:stamp,publication:null};\n  }\n  d.write=write;d.write_planned=!!write;delete d._c;delete d._row;delete d._strong;delete d._direct;delete d._st;\n}\nconst summary={};for(const d of decisions)summary[d.decision+':'+d.reason]=(summary[d.decision+':'+d.reason]||0)+1;\nreturn [{json:{mode:plan.mode,checked_at:stamp,unknown_total:plan.unknown_total,batch:decisions.length,media_scanned:media.length,media_complete:mediaComplete,media_error:mediaErr||null,summary,decisions:decisions.map(({write,...d})=>d),writes:plan.mode==='LIVE'?decisions.filter(d=>d.write).map(d=>d.write):[],writes_suppressed_in_audit:plan.mode==='LIVE'?0:decisions.filter(d=>d.write).length}}];\n"
+        }
+      },
+      {
+        "id": "d1f716c9-5e3e-480f-9ea6-0136bc86f916",
+        "name": "Emit Writes (LIVE only)",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2240,
+          0
+        ],
+        "parameters": {
+          "jsCode": "const w=$('Decide Reconciliation').first().json.writes||[];\nreturn w.map(json=>({json}));"
+        }
+      },
+      {
+        "id": "9146d709-2d16-40d1-8dbb-4ce676c533a6",
+        "name": "CAS Update Queue Row",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          2464,
+          0
+        ],
+        "parameters": {
+          "columns": {
+            "mappingMode": "defineBelow",
+            "matchingColumns": [],
+            "schema": [],
+            "value": {
+              "claim_token": "",
+              "details_json": "={{ $json.details_json }}",
+              "last_error": "={{ $json.last_error }}",
+              "lock_expires_at": null,
+              "provider_container_id": "={{ $json.provider_container_id }}",
+              "provider_request_id": "={{ $json.provider_request_id }}",
+              "published_at": "={{ $json.published_at }}",
+              "queue_status": "={{ $json.queue_status }}",
+              "updated_at": "={{ $json.updated_at }}"
+            }
+          },
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "uLmtugZdxiV2Dq1O"
+          },
+          "filters": {
+            "conditions": [
+              {
+                "condition": "eq",
+                "keyName": "id",
+                "keyValue": "={{ $json.row_id }}"
+              },
+              {
+                "condition": "eq",
+                "keyName": "queue_status",
+                "keyValue": "={{ $json.expected_status }}"
+              },
+              {
+                "condition": "eq",
+                "keyName": "updated_at",
+                "keyValue": "={{ $json.expected_updated_at }}"
+              }
+            ]
+          },
+          "matchType": "allConditions",
+          "operation": "update",
+          "options": {},
+          "resource": "row"
+        },
+        "alwaysOutputData": true
+      },
+      {
+        "id": "7f609ba9-6b27-47cc-9825-d5176e0a95a2",
+        "name": "Build Publication Inserts",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2688,
+          0
+        ],
+        "parameters": {
+          "jsCode": "// Insert a publication record only for rows whose compare-and-swap update to PUBLISHED actually succeeded.\nconst writes=$('Decide Reconciliation').first().json.writes||[];\nconst updated=$input.all().map(i=>i.json).filter(r=>r&&r.id!=null);\nconst ok=new Set(updated.filter(r=>r.queue_status==='PUBLISHED').map(r=>Number(r.id)+'|'+String(r.updated_at)));\nconst seen=new Set();\nreturn writes.filter(w=>w.queue_status==='PUBLISHED'&&w.publication&&ok.has(Number(w.row_id)+'|'+String(w.updated_at))).filter(w=>{if(seen.has(w.publication.publication_id))return false;seen.add(w.publication.publication_id);return true;}).map(w=>({json:w.publication}));"
+        }
+      },
+      {
+        "id": "b2202c42-fbb5-4dca-9cb4-9b3dd02800ec",
+        "name": "Insert Publications (13)",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          2912,
+          0
+        ],
+        "parameters": {
+          "columns": {
+            "mappingMode": "defineBelow",
+            "matchingColumns": [],
+            "schema": [],
+            "value": {
+              "account_id": "={{ $json.account_id }}",
+              "content_id": "={{ $json.content_id }}",
+              "created_at": "={{ $json.created_at }}",
+              "draft_key": "={{ $json.draft_key }}",
+              "error_message": "={{ $json.error_message }}",
+              "idempotency_key": "={{ $json.idempotency_key }}",
+              "media_id": "={{ $json.media_id }}",
+              "platform": "={{ $json.platform }}",
+              "platform_post_id": "={{ $json.platform_post_id }}",
+              "platform_post_url": "={{ $json.platform_post_url }}",
+              "provider_request_id": "={{ $json.provider_request_id }}",
+              "publication_id": "={{ $json.publication_id }}",
+              "publication_status": "={{ $json.publication_status }}",
+              "published_at": "={{ $json.published_at }}",
+              "queue_id": "={{ $json.queue_id }}",
+              "raw_json": "={{ $json.raw_json }}",
+              "verified_at": "={{ $json.verified_at }}"
+            }
+          },
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "O3O8yARWuWesw7PN"
+          },
+          "operation": "insert",
+          "options": {},
+          "resource": "row"
+        }
+      }
+    ],
+    "connections": {
+      "Every 15 Minutes": {
+        "main": [
+          [
+            {
+              "node": "Read Publishing Claims",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Read Reconciliation Mode",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Publishing Claims": {
+        "main": [
+          [
+            {
+              "node": "Select Expired Claims",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Select Expired Claims": {
+        "main": [
+          [
+            {
+              "node": "Quarantine Expired Claims",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Manual Audit": {
+        "main": [
+          [
+            {
+              "node": "Read Reconciliation Mode",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Reconciliation Mode": {
+        "main": [
+          [
+            {
+              "node": "Read Unknown Queue",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Unknown Queue": {
+        "main": [
+          [
+            {
+              "node": "Read Publications",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Publications": {
+        "main": [
+          [
+            {
+              "node": "Plan Reconciliation Batch",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Plan Reconciliation Batch": {
+        "main": [
+          [
+            {
+              "node": "Has Candidates",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Candidates": {
+        "main": [
+          [
+            {
+              "node": "Read Instagram Media Window",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Instagram Media Window": {
+        "main": [
+          [
+            {
+              "node": "Emit Container Checks",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit Container Checks": {
+        "main": [
+          [
+            {
+              "node": "Read Container Status (Live)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Container Status (Live)": {
+        "main": [
+          [
+            {
+              "node": "Decide Reconciliation",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Decide Reconciliation": {
+        "main": [
+          [
+            {
+              "node": "Emit Writes (LIVE only)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit Writes (LIVE only)": {
+        "main": [
+          [
+            {
+              "node": "CAS Update Queue Row",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "CAS Update Queue Row": {
+        "main": [
+          [
+            {
+              "node": "Build Publication Inserts",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Publication Inserts": {
+        "main": [
+          [
+            {
+              "node": "Insert Publications (13)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": []
+  }
 }
