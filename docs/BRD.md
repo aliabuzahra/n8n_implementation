@@ -585,7 +585,7 @@ As found on 2026-12-03:
 | Open PRs | None. |
 | In-progress items inside the branch | V2-R1 plan Tasks 7 (build workflow, `V2_media_blobs`, `render_attempts`, `scripts/build_v2_r1.py`) and 8 (shadow run) not started; plan checkboxes all unchecked even for done Tasks 1–6. V2-M1 has logic only. Fixture-rescheduling tracker header stale ("0/15"); T04 and global T14 open. |
 | Pending n8n drafts on live workflows | Per the docs: WF-02, WF-14, WF-19, WF-20, WF-21, WF-25, WF-36 (another author), WF-C01. In the export, 19 of 46 active workflows have a draft that differs from the exported `activeVersion`, but those blocks are stale, so only a fresh export can say which drafts are really unpublished (SAD §1.4). |
-| This document | `docs/BRD.md` and `docs/SAD.md` are committed together on the local branch `claude/remaining-tasks-n3toi2` (not pushed). |
+| This document | `docs/BRD.md` and `docs/SAD.md` were committed together on branch `claude/remaining-tasks-n3toi2`, pushed, and proposed for `main` through a pull request. |
 
 ---
 
