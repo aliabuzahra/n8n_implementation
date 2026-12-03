@@ -23,7 +23,7 @@ V1 → V2 cutover cannot be planned. V2-R1 closes that gap.
 ## Non-goals
 
 - New visual design (later, separately).
-- Reels (V2-06 output, `format = REEL`): video rendering is out of scope; V2-R1 leaves REEL rows untouched.
+- Reels (V2-06 output, `format = REEL_9x16`, `content_type = REEL_*`): video rendering is out of scope; V2-R1 leaves REEL rows untouched.
 - Activating anything, switching `V2_settings.mode`, or publishing. Activation and cutover are separate decisions (G3).
 - Refactoring V1's renderer into a shared sub-workflow (approach ب) — deferred to the cutover, when V1 is retired.
 
@@ -53,7 +53,7 @@ shapes (from real rows 84–96 and V2-02's code):
 | content_type / format | payload | image(s) needed |
 |---|---|---|
 | UPCOMING / FEED_CAROUSEL (V2-01) | `slides[]`: fixture_id, home, away, kickoff_ksa, venue, status | one 1080×1350 **v4** card per slide |
-| POSTPONED, CANCELLED / FEED_CAROUSEL (V2-01, V2-02) | `slides[]` as above + competition; status PST/CANC/ABD… | one 1080×1350 card per slide; the v4/v3 upcoming card already prints POSTPONED / CANCELLED in its status cell |
+| POSTPONED, CANCELLED / FEED_CAROUSEL (V2-01, V2-02) | `slides[]` as above + competition; status PST/CANC/ABD… | one 1080×1350 **v4** card per slide. *Builder call:* the v4 status cell maps only NS/TBD/PST/CANC/SUSP, so the V2 glue passes ABD/AWD/WO → CANC and INT → SUSP into the model (input mapping, core unchanged), and for these two content types the glue **refuses the v3 fallback** (v3 has no status cell, a postponed match would look normal): a v4 failure fails the slide |
 | RESULTS / FEED_CAROUSEL (V2-02) | `slides[]`: fixture_id, home, away, score, status, kickoff_ksa | one 1080×1350 **v3 result** card per slide |
 | STANDINGS / STORY (V2-03) | `rows[]` standings table + title/round | one 1080×1920 standings story (WF-27 layout) |
 | UPCOMING / STORY (V2-01) | `rows[]` fixtures list | **open — see Open questions** |
@@ -73,17 +73,26 @@ never calls API-Football (no new API calls).
 - V2-R1's render Code node = that core + a small V2 glue. A repo script (`scripts/build_v2_renderer.py`) assembles the
   node from the file, and a test asserts that the core inside the published WF-17 node and inside V2-R1 are identical,
   so drift is caught by the test suite rather than by eye.
-- Standings story: WF-27 renders with an Edit Image `multiStep` node driven by expressions. V2-R1 reuses the same
-  node configuration (copied, with the same check that it matches WF-27's), fed from the V2 payload `rows[]` instead
-  of WF-27's tracker.
+- Standings story: WF-27 renders with an Edit Image `multiStep` node driven by expressions over per-row fields built
+  upstream (`team_id` for crests, standings `description` for zone colours, a COUNTRY subtitle map, `AFTER MATCHDAY R`,
+  row height / crest / font size from the row count). V2-03's `rows[]` lacks `team_id` and `description`.
+  *Builder call:* the numbers (rank, P, W/D/L, GD, points, form) come only from the V2 payload, so the story shows
+  exactly what V2-03 planned; V2-R1 joins `08_standings` (competition + season + team name) only for the cosmetic
+  fields `team_id` and `description`. A team not found renders with the transparent crest and no zone colour. V2-R1's
+  "Prepare Story Rows" node rebuilds the fields WF-27's node expects; the Edit Image node is copied unchanged and a test
+  checks it matches WF-27's. V2-03 makes one story per group (`:pN`), so V2-R1 allows 4–36 rows (WF-27 refuses < 10
+  because it merges groups); competitions outside the COUNTRY map use the competition name as subtitle. V2-03 is not
+  changed.
 
 ### Flow (one run)
 
 1. Manual trigger (later: schedule every 10 min, inactive until G3). Read `V2_settings`; fail closed unless
    `mode = SHADOW` and `publish_enabled = false` (same guard as Q4).
-2. Acquire the queue lease via Q0 (same pattern as Q1/Q2), so V2-R1 never races Q1.
-3. Pick up to **N = 3 rows** per run (`DRAFT`, Instagram, not REEL, `dry_run = true`, not expired by Q1's
-   `validUntil` rule), oldest `scheduled_at` first. Small batches keep DB writes and CPU low (render ≈ 1–2 s/card).
+2. No queue lease (*builder call*): Q0 only allows its three keys and caps the TTL at 600 s, and V2-R1 only touches
+   `DRAFT`/`APPROVED` rows, which Q1/Q2/Q3 never write; every write is a CAS on `id + status + updated_at`. Q0 and
+   `V2_queue_locks` stay unchanged.
+3. Pick up to **N = 3 rows** per run (`DRAFT` or `APPROVED`, Instagram, `format` not `REEL_*`, `dry_run = true`, not
+   expired by Q1's `validUntil` rule), oldest `scheduled_at` first. Small batches keep DB writes and CPU low (render ≈ 1–2 s/card plus crest fetches; tune N after the first timed run).
 4. For each row and each slide: build the model, render, JPEG-encode (same quality loop as V1: ≤ 450 KB target,
    500 KB hard cap), SHA256.
 5. Insert each image into **`V2_media_blobs`** (new table): `asset_key` (random 32 hex, unguessable), `queue_row_id`,
@@ -92,15 +101,20 @@ never calls API-Football (no new API calls).
 6. CAS update the queue row (`id` + `status = DRAFT` + `updated_at` unchanged) to `status = RENDERED`,
    `rendered_media_json = [{url, sha256, width, height, slide_no}]`, `render_key`, `media_sha256` (of the first image),
    `status_reason = RENDERED_V2R1`. If the CAS loses (row changed meanwhile), delete the blobs just written.
-7. Any slide failing → row stays `DRAFT`, `last_error` set, `attempt_count + 1`; after `max_attempts` →
-   `status = FAILED`, `status_reason = RENDER_FAILED`. Log a row in `v2_runs` and transitions in
+7. Any slide failing → row keeps its status, `last_error` set, **`render_attempts` + 1** (new column, so render tries
+   never use up Q2's publish attempts in `attempt_count`); after 3 render tries → `status = FAILED`,
+   `status_reason = RENDER_FAILED` (so Q1 stops waiting on it for the day's batch). This makes V2-R1 the second writer
+   of DRAFT rows (Q3's note says planner-owned); the note is updated, and planners only ever insert new rows, so CAS
+   covers the overlap. *Builder call.* Log a row in `v2_runs` and transitions in
    `v2_state_transitions` like Q1 does.
 
 ### Delivery webhook
 
 New workflow **LR V2-M1 — V2 Media Delivery**: `GET /webhook/leaguesroundup-v2-media/<asset_key>.jpg`.
 Serves the blob only if: key format valid; exactly one blob row; its queue row exists and is not
-`SUPERSEDED/EXPIRED/CANCELLED/FAILED`; SHA256 of the bytes matches. Otherwise 404 with no detail. No listing, no
+`SUPERSEDED/EXPIRED/CANCELLED/FAILED`; SHA256 of the bytes matches. V2 has no approval step today (Q1 treats DRAFT and
+APPROVED alike), so V2-M1 checks no approval; if one is added before cutover, V2-M1 gains that check then.
+*Builder call.* Otherwise 404 with no detail. No listing, no
 cache headers beyond `no-store` (same stance as WF-C15). This must be active for URLs to resolve, but it is read-only
 and serves only V2 rows — activating it is part of this work (Ali approves at the end).
 
@@ -134,6 +148,12 @@ Rollback: deactivate V2-M1, delete V2-R1 and `V2_media_blobs`; queue rows go bac
 1. **UPCOMING / STORY** has no V1 equivalent (V1 posts only standings stories). Options: (a) skip — V2-R1 leaves those
    rows as DRAFT and V2-01 stops planning them for now; (b) reuse the standings-story frame with a fixtures list
    (new layout in V1's style); (c) post the first v4 card resized to 1080×1920.
+
+## Review (builder check, 3 Dec)
+
+A reviewer read this against the exports. Answered in the text above as builder calls: standings-story data (join
+08_standings for crest/zone only), no Q0 lease, separate `render_attempts`, POSTPONED/CANCELLED status mapping and no
+v3 fallback, no approval check in V2-M1, reel format names, crest fetch time. Left for Ali: UPCOMING / STORY.
 
 ## Left to the builder
 
