@@ -3,8 +3,11 @@
 // (V2_publish_queue rows re-read by id after the updates). A RENDERED row's blobs are kept only if its re-read shows
 // status RENDERED, this run's render_key, and a rendered_media_json that names every one of those asset_keys (two runs
 // rendering the same row give the same render_key; only the run whose URLs were written keeps its blobs). Otherwise
-// (row superseded/changed between read and write, gone, or another run won) its asset_keys are returned for deletion.
+// (row superseded/changed between read and write, or another run won) its asset_keys are returned for deletion.
 // Failed rows have no blobs, so nothing is deleted for them (Review Focus 4).
+// Re-read Rows reads every selected row by id. If it returns no item for a row this run wrote (one update per selected
+// row), the re-read is not trustworthy: throw REREAD_MISSING (run fails, nothing deleted; v2_media_cleanup.py removes
+// blobs of rows that are really gone).
 // Output: one item {asset_keys, lost:[{id, status, asset_keys}], summary}; asset_keys may be empty.
 const plan = $('Plan Writes').first().json || {};
 const reread = new Map($('Re-read Rows').all().map(i => i.json).filter(r => r && r.id != null).map(r => [String(r.id), r]));
@@ -21,6 +24,9 @@ const mediaKeys = r => {
     return new Set((Array.isArray(m) ? m : []).map(x => (String((x && x.url) || '').match(/\/([0-9a-f]{32})\.jpg$/) || [])[1]).filter(Boolean));
   } catch (e) { return new Set(); }
 };
+
+const missing = (plan.updates || []).map(u => String(u.id)).filter(id => !reread.has(id));
+if (missing.length) throw new Error('REREAD_MISSING: ' + missing.join(',') + ' - selected rows not returned by Re-read Rows; nothing deleted');
 
 const asset_keys = [], lost = [];
 let kept = 0;

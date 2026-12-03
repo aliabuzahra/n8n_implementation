@@ -1,0 +1,380 @@
+{
+  "name": "LR V2-M1 — V2 Media Delivery",
+  "nodes": [
+    {
+      "id": "984564e2-b993-5406-89c1-d6562815d0c5",
+      "name": "Serve V2 Media",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "leaguesroundup-v2-media/:asset_key",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "03f50cc4-4f05-5e8e-8e03-38aa5c5a00d5"
+    },
+    {
+      "id": "6591a7d3-9fb2-5435-915a-713c40c603cf",
+      "name": "Validate Key",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// ===== V2-M1 \"Validate Key\": webhook path param -> bare asset key =====\n// GET /webhook/leaguesroundup-v2-media/:asset_key arrives as params.asset_key including the \".jpg\" suffix.\n// Valid only for ^[0-9a-f]{32}\\.jpg$; output {asset_key (bare 32 hex, '' when invalid), valid}.\nconst j = $input.first().json || {};\nconst raw = String((j.params && j.params.asset_key) ?? j.asset_key ?? '');\nconst m = /^([0-9a-f]{32})\\.jpg$/.exec(raw);\nreturn [{ json: { asset_key: m ? m[1] : '', valid: !!m } }];\n"
+      }
+    },
+    {
+      "id": "133224d1-b95e-57c9-b47a-2b8f064cdfd4",
+      "name": "Key Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c24b5caf-0ddd-58f6-81b8-e418d8682e76",
+      "name": "Read One Blob",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "TBD_V2_MEDIA_BLOBS",
+          "cachedResultName": "V2_media_blobs"
+        },
+        "returnAll": false,
+        "limit": 2,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "asset_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Validate Key').first().json.asset_key }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "58f3b036-494d-58e3-b19b-bbeae69aa849",
+      "name": "Read Queue Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Read One Blob').first().json.queue_row_id ?? -1 }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "12b3524f-ca3e-5fd6-afad-912047e1ace5",
+      "name": "Authorize Delivery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// ===== V2-R1 / V2-M1 shared \"sha256\": pure-JS SHA-256 (the server's Code nodes disallow the crypto module) =====\n// sha256Hex(bytes: Uint8Array | Buffer | string) -> 64 lowercase hex. A string is hashed as its UTF-8 bytes.\n// Uses no require and no globals beyond standard JS. Defines only the top-level name sha256Hex.\n// Node code that hashes = this file's text concatenated in front of the node code:\n//   Render Cards / Render Upcoming Story: night-pitch-core.js + sha256.js + glue-common.js + glue\n//   Plan Writes: sha256.js + plan-writes.js    Emit Story Slide: sha256.js + emit-story-slide.js\n//   Authorize Delivery (V2-M1): sha256.js + authorize.js\nconst sha256Hex = (() => {\n  const K = new Uint32Array([\n    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,\n    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,\n    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,\n    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,\n    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,\n    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,\n    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,\n    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,\n  ]);\n  const utf8 = s => {\n    const out = [];\n    for (let i = 0; i < s.length; i++) {\n      let c = s.charCodeAt(i);\n      if (c >= 0xd800 && c < 0xdc00 && i + 1 < s.length) {\n        const d = s.charCodeAt(i + 1);\n        if (d >= 0xdc00 && d < 0xe000) { c = 0x10000 + ((c - 0xd800) << 10) + (d - 0xdc00); i++; }\n      }\n      if (c >= 0xd800 && c < 0xe000) c = 0xfffd; // lone surrogate, as Buffer.from(s, 'utf8') does\n      if (c < 0x80) out.push(c);\n      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));\n      else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n      else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n    }\n    return Uint8Array.from(out);\n  };\n  return input => {\n    const msg = typeof input === 'string' ? utf8(input) : input;\n    // isView, not instanceof: n8n's sandbox may hand in a Buffer from another realm.\n    if (!(ArrayBuffer.isView(msg) && msg.BYTES_PER_ELEMENT === 1)) throw new TypeError('sha256Hex: expected Uint8Array, Buffer or string');\n    const len = msg.length;\n    const total = Math.ceil((len + 9) / 64) * 64;\n    const p = new Uint8Array(total);\n    p.set(msg);\n    p[len] = 0x80;\n    const bits = len * 8; // exact up to 2^53 bits\n    const hi = Math.floor(bits / 0x100000000), lo = bits >>> 0;\n    p[total - 8] = hi >>> 24; p[total - 7] = hi >>> 16; p[total - 6] = hi >>> 8; p[total - 5] = hi;\n    p[total - 4] = lo >>> 24; p[total - 3] = lo >>> 16; p[total - 2] = lo >>> 8; p[total - 1] = lo;\n    const H = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);\n    const W = new Uint32Array(64);\n    for (let o = 0; o < total; o += 64) {\n      for (let t = 0; t < 16; t++) { const j = o + t * 4; W[t] = (p[j] << 24) | (p[j + 1] << 16) | (p[j + 2] << 8) | p[j + 3]; }\n      for (let t = 16; t < 64; t++) {\n        const a = W[t - 15], b = W[t - 2];\n        const s0 = ((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3);\n        const s1 = ((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10);\n        W[t] = W[t - 16] + s0 + W[t - 7] + s1;\n      }\n      let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];\n      for (let t = 0; t < 64; t++) {\n        const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));\n        const t1 = (h + S1 + ((e & f) ^ (~e & g)) + K[t] + W[t]) | 0;\n        const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));\n        const t2 = (S0 + ((a & b) ^ (a & c) ^ (b & c))) | 0;\n        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n      }\n      H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;\n    }\n    let hex = '';\n    for (let i = 0; i < 8; i++) hex += H[i].toString(16).padStart(8, '0');\n    return hex;\n  };\n})();\n\n// ===== V2-M1 \"Authorize Delivery\": serve the blob only if it is intact and its queue row is alive =====\n// Node code = sha256.js + this file.\n// Reads $('Validate Key') (the requested key), $('Read One Blob') (V2_media_blobs rows for the key) and\n// $('Read Queue Row') (V2_publish_queue rows).\n// Output {serve:true, jpg_base64, sha256} or {serve:false} (no reason, so a caller learns nothing).\n// Serves only when: the requested key is 32 lowercase hex, exactly one blob row and its asset_key equals the requested\n// key, exactly one queue row with id = blob.queue_row_id, that row has a non-blank status that is not\n// SUPERSEDED/EXPIRED/CANCELLED/FAILED, and SHA256 of the decoded bytes equals the stored sha256.\nconst rows = (name, col) => { try { return $(name).all().map(i => i.json).filter(r => r && r[col] != null && r[col] !== ''); } catch (e) { return []; } };\nconst deny = () => [{ json: { serve: false } }];\n\nconst requested = (() => { try { return String($('Validate Key').first().json.asset_key || ''); } catch (e) { return ''; } })();\nif (!/^[0-9a-f]{32}$/.test(requested)) return deny();\nconst blobs = rows('Read One Blob', 'asset_key');\nif (blobs.length !== 1) return deny();\nconst blob = blobs[0];\nif (blob.asset_key !== requested) return deny();\nconst b64 = blob.data_base64;\nif (typeof b64 !== 'string' || !b64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return deny();\nconst stored = String(blob.sha256 || '').toLowerCase();\nif (!/^[0-9a-f]{64}$/.test(stored)) return deny();\n\nconst queue = rows('Read Queue Row', 'id').filter(r => String(r.id) === String(blob.queue_row_id));\nif (queue.length !== 1) return deny();\nconst status = String(queue[0].status ?? '').trim().toUpperCase();\nif (!status || ['SUPERSEDED', 'EXPIRED', 'CANCELLED', 'FAILED'].includes(status)) return deny();\n\nconst buf = Buffer.from(b64, 'base64');\nif (!buf.length || buf.toString('base64') !== b64) return deny();\nif (sha256Hex(buf) !== stored) return deny();\nreturn [{ json: { serve: true, jpg_base64: b64, sha256: stored } }];\n"
+      }
+    },
+    {
+      "id": "6047ba15-a209-54bd-bc40-965bf9507662",
+      "name": "Serve?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.serve === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2ceb029c-f94d-5d6f-8a41-5c31c8f4007a",
+      "name": "Prepare JPEG",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        -100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// ===== V2-M1 \"Prepare JPEG\": Authorize Delivery's base64 -> binary property 'data' for Respond to Webhook (WF-C15 style) =====\n// Runs only on the serve branch; Authorize Delivery has already checked the bytes against the stored SHA256.\nconst buf = Buffer.from(String($input.first().json.jpg_base64 || ''), 'base64');\nconst key = String($('Validate Key').first().json.asset_key);\nreturn [{ json: { bytes: buf.length }, binary: { data: await this.helpers.prepareBinaryData(buf, key + '.jpg', 'image/jpeg') } }];\n"
+      }
+    },
+    {
+      "id": "8c621e19-82fb-5599-9c03-ad3938d77ec2",
+      "name": "Return JPEG",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1792,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "binary",
+        "responseDataSource": "set",
+        "inputFieldName": "data",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "image/jpeg"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "b85481b1-9014-55aa-95e0-1c568c0ad4c0",
+      "name": "Return 404",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1792,
+        200
+      ],
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 404,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "58fc7197-4234-5a97-9240-4acecc4624c5",
+      "name": "About V2-M1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        -380
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 300,
+        "content": "## LR V2-M1 — V2 Media Delivery\nPublic, read-only: GET /webhook/leaguesroundup-v2-media/<asset_key>.jpg serves one V2_media_blobs JPEG.\nServes only a 32-hex key with exactly one blob, whose V2_publish_queue row is alive (not SUPERSEDED / EXPIRED /\nCANCELLED / FAILED) and whose bytes match the stored SHA256. Anything else: 404, empty body. Always Cache-Control: no-store.\nNo listing. Writes nothing. Same stance as WF-C15.\nSource: n8n_implementation/src/v2m1/, built by scripts/build_v2_r1.py; tests/v2m1-delivery.test.js, tests/v2r1-build.test.js"
+      }
+    }
+  ],
+  "connections": {
+    "Serve V2 Media": {
+      "main": [
+        [
+          {
+            "node": "Validate Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Key": {
+      "main": [
+        [
+          {
+            "node": "Key Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Key Valid?": {
+      "main": [
+        [
+          {
+            "node": "Read One Blob",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return 404",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read One Blob": {
+      "main": [
+        [
+          {
+            "node": "Read Queue Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue Row": {
+      "main": [
+        [
+          {
+            "node": "Authorize Delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorize Delivery": {
+      "main": [
+        [
+          {
+            "node": "Serve?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Serve?": {
+      "main": [
+        [
+          {
+            "node": "Prepare JPEG",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return 404",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare JPEG": {
+      "main": [
+        [
+          {
+            "node": "Return JPEG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Riyadh",
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "executionTimeout": 110,
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  }
+}

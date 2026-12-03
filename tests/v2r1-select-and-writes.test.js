@@ -245,21 +245,27 @@ async function testCleanup(p) {
   let c = await run([won(1), won(4), { id: 2, status: 'DRAFT' }, { id: 3, status: 'FAILED' }]);
   eq([c.asset_keys, c.lost], [[], []], 'all CAS won -> nothing to delete');
 
-  c = await run([{ id: 1, status: 'SUPERSEDED', render_key: '', rendered_media_json: '' }, won(4)]);
+  // Rows 2 and 3 failed (no blobs) but were selected: the re-read must still return them.
+  const failedRows = [{ id: 2, status: 'DRAFT' }, { id: 3, status: 'FAILED' }];
+  c = await run([{ id: 1, status: 'SUPERSEDED', render_key: '', rendered_media_json: '' }, won(4), ...failedRows]);
   eq(c.asset_keys, keys(1), 'row 1 superseded between read and write -> its 4 blobs deleted');
   eq(c.lost, [{ id: 1, status: 'SUPERSEDED', asset_keys: 4 }], 'lost row reported');
 
-  c = await run([won(1)]);
-  eq(c.asset_keys, keys(4), 'row missing from re-read -> its blobs deleted');
+  // Re-read returns no item for a selected row -> run failure (throw), never a delete (Task 7 guard).
+  const missing = reread => runNodeAsync(CLEANUP, { 'Plan Writes': [p], 'Re-read Rows': reread }, NOW);
+  await rejects(missing([won(1), ...failedRows]), /REREAD_MISSING: 4/, 'rendered row missing from re-read -> throws, nothing deleted');
+  await rejects(missing([won(1), won(4), { id: 2, status: 'DRAFT' }]), /REREAD_MISSING: 3/, 'failed row (no blobs) missing from re-read -> throws');
+  await rejects(missing([{}]), /REREAD_MISSING: 1,2,3,4/, 're-read gave only the empty alwaysOutputData item -> throws');
+  await rejects(missing([]), /REREAD_MISSING/, 're-read gave nothing -> throws');
 
-  c = await run([{ ...won(1), render_key: 'v2r1:k:1:0000000000000000' }, won(4)]);
+  c = await run([{ ...won(1), render_key: 'v2r1:k:1:0000000000000000' }, won(4), ...failedRows]);
   eq(c.asset_keys, keys(1), 'RENDERED by another render_key -> blobs deleted');
 
   const other = JSON.parse(u(1).data.rendered_media_json).map(m => ({ ...m, url: MEDIA + 'a'.repeat(32) + '.jpg' }));
-  c = await run([{ ...won(1), rendered_media_json: JSON.stringify(other) }, won(4)]);
+  c = await run([{ ...won(1), rendered_media_json: JSON.stringify(other) }, won(4), ...failedRows]);
   eq(c.asset_keys, keys(1), 'same render_key but another run\'s URLs (concurrent run won) -> this run\'s blobs deleted');
 
-  c = await run([{ ...won(1), id: '1' }, won(4)]);
+  c = await run([{ ...won(1), id: '1' }, won(4), ...failedRows]);
   eq(c.asset_keys, [], 'id compared as string');
   eq(c.summary, { checked: 2, kept: 2, lost: 0, delete: 0 }, 'cleanup summary');
   const none = await runNodeAsync(CLEANUP, { 'Plan Writes': [{ blobs: [], updates: [], summary: {} }], 'Re-read Rows': [] }, NOW);
