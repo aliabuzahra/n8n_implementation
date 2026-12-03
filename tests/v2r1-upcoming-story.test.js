@@ -11,7 +11,7 @@ const { runNodeAsync } = require('./harness-async');
 
 const ROOT = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
-const CORE = read('src/render/night-pitch-core.js') + '\n' + read('src/v2r1/glue-common.js');
+const CORE = read('src/render/night-pitch-core.js') + '\n' + read('src/v2r1/sha256.js') + '\n' + read('src/v2r1/glue-common.js');
 const CODE = CORE + '\n' + read('src/v2r1/render-upcoming-story.js');
 const R91 = JSON.parse(read('tests/fixtures/v2r1/upcoming-story-91.json'));
 const NOW = '2026-12-01T06:00:00Z';

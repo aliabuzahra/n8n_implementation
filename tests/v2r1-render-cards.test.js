@@ -8,6 +8,7 @@ const { runNodeAsync } = require('./harness-async');
 
 const ROOT = path.join(__dirname, '..');
 const CODE = fs.readFileSync(path.join(ROOT, 'src/render/night-pitch-core.js'), 'utf8') + '\n' +
+  fs.readFileSync(path.join(ROOT, 'src/v2r1/sha256.js'), 'utf8') + '\n' +
   fs.readFileSync(path.join(ROOT, 'src/v2r1/glue-common.js'), 'utf8') + '\n' +
   fs.readFileSync(path.join(ROOT, 'src/v2r1/render-cards.js'), 'utf8');
 const FIX = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/v2r1/fixtures.json'), 'utf8'));

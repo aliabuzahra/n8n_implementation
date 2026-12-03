@@ -1,4 +1,4 @@
-// ===== V2-R1 glue: upcoming fixtures story, 1080x1920 (node code = WF-17 render core + glue-common + this glue) =====
+// ===== V2-R1 glue: upcoming fixtures story, 1080x1920 (node code = WF-17 render core + sha256 + glue-common + this glue) =====
 // Layout decided by Ali (3 Dec): WF-27 standings-story frame and colours (#0b1626 background, #27d7a4 12 px top bar,
 // #13243b header panel y 90-250 with an 8 px #27d7a4 left accent, alternating #13243b / #0f1d31 rows, #8fa0b8 footer),
 // drawn with V1's Barlow fonts. Header: competition crest + name + "UPCOMING FIXTURES". Body: a date line per KSA day,

@@ -16,7 +16,7 @@ const { runNodeAsync } = require('./harness-async');
 const ROOT = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const PREP = read('src/v2r1/prepare-story-rows.js');
-const EMIT = read('src/v2r1/emit-story-slide.js');
+const EMIT = read('src/v2r1/sha256.js') + '\n' + read('src/v2r1/emit-story-slide.js');
 const R96 = JSON.parse(read('tests/fixtures/v2r1/standings-story-96.json'));
 const WF27 = JSON.parse(read('workflows/WF-27-Standings-Story-Builder-auto-on-table-change__2W1w5D7WBfVlAwac.json'));
 const WF27_NODES = Object.fromEntries(((WF27.activeVersion && WF27.activeVersion.nodes) || WF27.nodes).map(n => [n.name, n]));

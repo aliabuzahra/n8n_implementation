@@ -2,7 +2,7 @@
 // UPCOMING -> v4 (v4 error -> v3 upcoming). POSTPONED / CANCELLED -> v4 only, no v3 fallback (v3 has no status cell).
 // RESULTS -> v3 result; the fixture must be FT/AET/PEN in 04_fixtures. Every slide gives one item, ok:true or ok:false.
 // v4 context is assembled like WF-17 "Build v4 Context" from Read Standings / Read Team Codes / Read H2H Cache (no API calls).
-// Crests, JPEG quality loop, sha256: src/v2r1/glue-common.js (node code = core + glue-common + this file).
+// Crests, JPEG quality loop, sha256: src/v2r1/glue-common.js (node code = core + sha256 + glue-common + this file).
 // Select Rows items of another kind (upcoming_story, standings_story) are skipped: $('Select Rows') returns every row.
 const STATUS_V4 = { ABD: 'CANC', AWD: 'CANC', WO: 'CANC', INT: 'SUSP' };
 const NOT_PLAYED = ['PST', 'CANC', 'ABD', 'AWD', 'WO', 'INT', 'SUSP', 'TBD'];

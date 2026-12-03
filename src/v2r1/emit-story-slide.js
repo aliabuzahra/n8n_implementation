@@ -2,7 +2,7 @@
 // Encode Story JPEG keeps only WF-27's fields (no queue_row_id), so the queue row is found by blob_key
 // (V2R1_STORY_<queue_row_id>, set by Prepare Story Rows). Bytes come from its data_base64.
 // WF-27 renders at fixed JPEG quality 88 (no quality loop in the Edit Image node): > 500 KB fails the slide.
-const crypto = require('crypto');
+// Node code = sha256.js + this file.
 const W = 1080, H = 1920, MAX_BYTES = 500000;
 const queueRow = new Map($('Prepare Story Rows').all().map(i => i.json).filter(j => j && j.action === 'RENDER').map(j => [j.blob_key, j.queue_row_id]));
 
@@ -29,5 +29,5 @@ return $input.all().map(it => {
   if (size.w !== W || size.h !== H) return { json: { ...base, ok: false, error: `BAD_JPEG_SIZE: ${size.w}x${size.h}` } };
   if (buf.length > MAX_BYTES) return { json: { ...base, ok: false, error: 'JPEG_TOO_LARGE: ' + buf.length } };
   return { json: { ...base, ok: true, template: 'standings_story', width: W, height: H, bytes: buf.length,
-    sha256: crypto.createHash('sha256').update(buf).digest('hex'), jpg_base64: buf.toString('base64') } };
+    sha256: sha256Hex(buf), jpg_base64: buf.toString('base64') } };
 });

@@ -1,12 +1,11 @@
-// ===== V2-R1 shared glue helpers. Node code = WF-17 render core + this file + one glue (render-cards / render-upcoming-story) =====
-// Crests: allow-listed api-sports PNGs only, V1's transparent 1x1 PNG on any failure. JPEG: V1's quality loop. sha256 via crypto.
-const crypto = require('crypto');
+// ===== V2-R1 shared glue helpers. Node code = WF-17 render core + sha256.js + this file + one glue (render-cards / render-upcoming-story) =====
+// Crests: allow-listed api-sports PNGs only, V1's transparent 1x1 PNG on any failure. JPEG: V1's quality loop. sha256 via sha256.js (no require).
 const TRANSPARENT = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const CREST_URL = /^https:\/\/media\.api-sports\.io\/football\/(teams|leagues)\/\d+\.png$/;
 const safe = f => { try { return f(); } catch (e) { return null; } };
 const all = n => safe(() => $(n).all().map(i => i.json).filter(r => r && Object.keys(r).length)) || [];
 const errText = e => String(e && e.message || e).slice(0, 300);
-const sha256 = buf => crypto.createHash('sha256').update(buf).digest('hex');
+const sha256 = buf => sha256Hex(buf);
 
 // Any failure -> transparent 1x1 PNG, which safeDecode turns into null (= no crest drawn). Each URL fetched once per run.
 const crestCache = {};

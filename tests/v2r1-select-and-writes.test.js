@@ -10,7 +10,7 @@ const { runNodeAsync } = require('./harness-async');
 const ROOT = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const SELECT = read('src/v2r1/select-rows.js');
-const PLAN = read('src/v2r1/plan-writes.js');
+const PLAN = read('src/v2r1/sha256.js') + '\n' + read('src/v2r1/plan-writes.js'); // node code = sha256 + plan-writes
 const CLEANUP = read('src/v2r1/cas-cleanup.js');
 const NOW = '2026-12-03T08:00:00.000Z';
 const MEDIA = 'https://vmi3593541.contaboserver.net/webhook/leaguesroundup-v2-media/';
@@ -128,7 +128,10 @@ const okSlide = (qid, no, o = {}) => {
 };
 const sel = (id, kind, o = {}) => ({ queue_row_id: id, publish_key: `k:${id}`, content_type: kind === 'card' ? 'UPCOMING' : 'STANDINGS', format: kind === 'card' ? 'FEED_CAROUSEL' : 'STORY',
   updated_at: `2026-12-03T07:00:00.00${id % 10}Z`, status: 'DRAFT', render_attempts: 0, is_test: false, competition_name: 'C', kind, ...o });
-const plan = (selected, slides) => runNodeAsync(PLAN, { 'Select Rows': selected }, NOW, { inputItems: slides }).then(r => { eq(r.length, 1, 'plan writes gives one item'); return r[0].json; });
+// Generate Key Pool (n8n Crypto node, generate hex, 640 chars): the Select Rows item + key_pool.
+const pool = () => crypto.randomBytes(320).toString('hex');
+const plan = (selected, slides, pools = selected.map(s => ({ ...s, key_pool: pool() }))) =>
+  runNodeAsync(PLAN, { 'Select Rows': selected, 'Generate Key Pool': pools }, NOW, { inputItems: slides }).then(r => { eq(r.length, 1, 'plan writes gives one item'); return r[0].json; });
 const BLOB_KEYS = ['asset_key', 'queue_row_id', 'publish_key', 'slide_no', 'sha256', 'width', 'height', 'bytes', 'data_base64', 'template', 'created_at', 'is_test'].sort();
 
 async function testPlan() {
@@ -199,6 +202,34 @@ async function testPlan() {
   const long = await one(E, [{ queue_row_id: 5, slide_no: 1, ok: false, error: 'x'.repeat(400) }, { queue_row_id: 5, slide_no: 2, ok: false, error: 'y'.repeat(400) }]);
   ok(long.last_error.length <= 500 && long.last_error.startsWith('slide 1: xxx'), 'last_error capped at 500 chars');
   await rejects(plan([E], [okSlide(99, 1)]), /UNKNOWN_QUEUE_ROW: 99/, 'slide item for an unselected row throws (wiring bug)');
+  // Asset keys come from the row's key pool: slide n = key_pool.slice(32*(n-1), 32*n).
+  const G = sel(9, 'card', { slides: [{}, {}] });
+  const P = pool();
+  const pg = await plan([G], [okSlide(9, 2), okSlide(9, 1)], [{ ...G, key_pool: P }]);
+  eq(pg.blobs.map(b => [b.slide_no, b.asset_key]), [[1, P.slice(0, 32)], [2, P.slice(32, 64)]], 'two slides -> first two 32-hex keys of the pool, in order');
+  ok(pg.blobs[0].asset_key !== pg.blobs[1].asset_key && pg.blobs.every(b => /^[0-9a-f]{32}$/.test(b.asset_key)), 'two distinct 32 lowercase hex keys');
+  eq(JSON.parse(pg.updates[0].data.rendered_media_json).map(m => m.url), [MEDIA + P.slice(0, 32) + '.jpg', MEDIA + P.slice(32, 64) + '.jpg'], 'media URLs use the pool keys');
+  const pg2 = await plan([G, sel(10, 'card', { slides: [{}] })], [okSlide(9, 1), okSlide(9, 2), okSlide(10, 1)], [{ queue_row_id: '10', key_pool: 'b'.repeat(640) }, { ...G, key_pool: P }]);
+  eq(pg2.blobs.map(b => b.asset_key), [P.slice(0, 32), P.slice(32, 64), 'b'.repeat(32)], 'pool found by queue_row_id (any order, id as string)');
+  const failsPool = async (pools, m) => {
+    const r = await plan([G], [okSlide(9, 1), okSlide(9, 2)], pools);
+    eq([r.blobs, r.updates[0].data.last_error, r.updates[0].data.render_attempts, r.summary.failed], [[], 'KEY_POOL_MISSING', 1, 1], m);
+  };
+  await failsPool([{ ...G, key_pool: P.slice(0, 63) }], 'short pool (63 < 64 for 2 slides) -> KEY_POOL_MISSING, counts as an attempt');
+  await failsPool([], 'no pool item for the row -> KEY_POOL_MISSING');
+  await failsPool([{ ...G }], 'pool item without key_pool -> KEY_POOL_MISSING');
+  await failsPool([{ ...G, key_pool: P.toUpperCase() }], 'uppercase hex pool -> KEY_POOL_MISSING');
+  await failsPool([{ ...G, key_pool: 'g' + P.slice(1) }], 'non-hex pool -> KEY_POOL_MISSING');
+  await failsPool([{ ...G, key_pool: P }, { ...G, key_pool: pool() }], 'two pools for one row -> KEY_POOL_MISSING');
+  const fp = await plan([G], [okSlide(9, 1), okSlide(9, 2)], [{ ...G, key_pool: P.slice(0, 63) }].map(x => ({ ...x, render_attempts: 2 })));
+  eq(fp.updates[0].data.render_attempts, 1, 'render_attempts from Select Rows, not the pool item');
+  const Hs = sel(11, 'card', { render_attempts: 2, slides: Array.from({ length: 21 }, () => ({})) });
+  const h = await plan([Hs], Array.from({ length: 21 }, (_, i) => okSlide(11, i + 1)), [{ ...Hs, key_pool: P + P }]);
+  eq([h.blobs, h.updates[0].data.last_error, h.updates[0].data.status], [[], 'TOO_MANY_SLIDES: 21 > 20', 'FAILED'], '21 slides -> row fails (max 20)');
+  const t = sel(12, 'card', { slides: Array.from({ length: 20 }, () => ({})) });
+  const tw = await plan([t], Array.from({ length: 20 }, (_, i) => okSlide(12, i + 1)), [{ ...t, key_pool: P }]);
+  eq(tw.blobs.map(b => b.asset_key), Array.from({ length: 20 }, (_, i) => P.slice(32 * i, 32 * i + 32)), '20 slides use the whole 640-hex pool');
+
   const empty = await plan([], []);
   eq([empty.blobs, empty.updates, empty.summary.selected], [[], [], 0], 'nothing selected -> empty plan');
   return p;

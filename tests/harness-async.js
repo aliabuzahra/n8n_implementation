@@ -1,4 +1,5 @@
 // Async variant of harness.js: runs a Code node body as an async function, returns the full item array.
+// No require is passed: node code must not need it.
 function runNodeAsync(code, nodes, nowIso, { http, inputItems = [] } = {}) {
   const RealDate = Date;
   const fixed = RealDate.parse(nowIso);
@@ -16,6 +17,6 @@ function runNodeAsync(code, nodes, nowIso, { http, inputItems = [] } = {}) {
   };
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const fn = new AsyncFunction('$', 'Date', '$execution', '$input', 'require', code);
-  return fn.call({ helpers }, $, FakeDate, { id: 'test' }, $input, require);
+  return fn.call({ helpers }, $, FakeDate, { id: 'test' }, $input, undefined);
 }
 module.exports = { runNodeAsync };

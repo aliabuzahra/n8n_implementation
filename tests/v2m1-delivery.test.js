@@ -6,7 +6,7 @@ const path = require('path');
 const { runNode } = require('./harness');
 
 const VALIDATE = path.join(__dirname, '../src/v2m1/validate-key.js');
-const AUTH = path.join(__dirname, '../src/v2m1/authorize.js');
+const AUTH = [path.join(__dirname, '../src/v2r1/sha256.js'), path.join(__dirname, '../src/v2m1/authorize.js')]; // node code = sha256 + authorize
 const NOW = '2026-12-03T08:00:00.000Z';
 let checks = 0;
 const eq = (a, b, m) => { assert.deepStrictEqual(a, b, m); checks++; };
@@ -32,7 +32,7 @@ const SHA = crypto.createHash('sha256').update(bytes).digest('hex');
 const blob = (o = {}) => ({ asset_key: KEY, queue_row_id: 7, publish_key: 'pk', slide_no: 1, sha256: SHA, width: 1080, height: 1350,
   bytes: bytes.length, data_base64: B64, template: 'v4', created_at: NOW, is_test: false, ...o });
 const q = (o = {}) => ({ id: 7, status: 'RENDERED', ...o });
-const run = (blobs, queue) => runNode(AUTH, { 'Read One Blob': blobs, 'Read Queue Row': queue }, NOW);
+const run = (blobs, queue, requested = KEY) => runNode(AUTH, { 'Validate Key': [{ asset_key: requested, valid: requested !== '' }], 'Read One Blob': blobs, 'Read Queue Row': queue }, NOW);
 const DENY = { serve: false };
 
 eq(run([blob()], [q()]), { serve: true, jpg_base64: B64, sha256: SHA }, 'valid -> serve');
@@ -53,4 +53,14 @@ eq(run([blob({ data_base64: '' })], [q()]), DENY, 'empty data');
 eq(run([blob({ sha256: SHA.replace(/^./, c => (c === '0' ? '1' : '0')) })], [q()]), DENY, 'wrong stored sha');
 eq(run([blob({ sha256: null })], [q()]), DENY, 'missing sha');
 eq(Object.keys(run([blob()], [q({ status: 'FAILED' })])), ['serve'], 'deny output has no reason');
+// Task 6b hardening: the one blob must be the requested one; the queue row needs a non-blank status.
+const OTHER = 'f'.repeat(32);
+eq(run([blob()], [q()], OTHER), DENY, 'blob asset_key != requested key (Read One Blob filter dropped)');
+eq(run([blob({ asset_key: OTHER })], [q()]), DENY, 'blob asset_key != requested key (other blob returned)');
+eq(run([blob({ asset_key: KEY.toUpperCase() })], [q()]), DENY, 'blob asset_key differs only in case');
+eq(run([blob()], [q()], ''), DENY, 'invalid request (Validate Key gave no key)');
+eq(runNode(AUTH, { 'Read One Blob': [blob()], 'Read Queue Row': [q()] }, NOW), DENY, 'Validate Key output missing');
+for (const st of ['', '   ', null, undefined]) eq(run([blob()], [q({ status: st })]), DENY, 'blank status ' + JSON.stringify(st));
+eq(run([blob()], [q({ status: ' failed ' })]), DENY, 'dead status trimmed and case-folded');
+eq(run([blob()], [q({ status: ' RENDERED ' })]).serve, true, 'alive status with whitespace still serves');
 console.log(`V2-M1 delivery: ${checks}/${checks} checks passed`);
