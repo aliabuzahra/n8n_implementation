@@ -110,7 +110,7 @@ never calls API-Football (no new API calls).
 
 ### Delivery webhook
 
-New workflow **LR V2-M1 — V2 Media Delivery**: `GET /webhook/leaguesroundup-v2-media/<asset_key>.jpg`.
+New workflow **LR V2-M1 — V2 Media Delivery**: `GET /webhook/leaguesroundup-v2-media?asset=<asset_key>` (static path + query, like V1 WF-C15; n8n prefixes a webhook id to paths with parameters).
 Serves the blob only if: key format valid; exactly one blob row; its queue row exists and is not
 `SUPERSEDED/EXPIRED/CANCELLED/FAILED`; SHA256 of the bytes matches. V2 has no approval step today (Q1 treats DRAFT and
 APPROVED alike), so V2-M1 checks no approval; if one is added before cutover, V2-M1 gains that check then.
@@ -118,7 +118,7 @@ APPROVED alike), so V2-M1 checks no approval; if one is added before cutover, V2
 cache headers beyond `no-store` (same stance as WF-C15). This must be active for URLs to resolve, but it is read-only
 and serves only V2 rows — activating it is part of this work (Ali approves at the end).
 
-URL in `rendered_media_json`: `https://vmi3593541.contaboserver.net/webhook/leaguesroundup-v2-media/<asset_key>.jpg`.
+URL in `rendered_media_json`: `https://vmi3593541.contaboserver.net/webhook/leaguesroundup-v2-media?asset=<asset_key>`.
 
 ### Retention
 
