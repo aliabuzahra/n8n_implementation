@@ -12,7 +12,7 @@ function runNode(file, nodes, nowIso, inputItems = []) {
     return { all: () => arr, first: () => arr[0] };
   };
   const $input = { all: () => inputItems.map(json => ({ json })), first: () => ({ json: inputItems[0] }) };
-  const fn = new Function('$', 'Date', '$execution', '$input', code);
-  return fn($, FakeDate, { id: 'test' }, $input)[0].json;
+  const fn = new Function('$', 'Date', '$execution', '$input', 'require', code);
+  return fn($, FakeDate, { id: 'test' }, $input, require)[0].json;
 }
 module.exports = { runNode };
