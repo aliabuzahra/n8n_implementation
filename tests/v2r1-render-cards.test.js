@@ -167,6 +167,29 @@ const v4Breaker = row => { const r = JSON.parse(JSON.stringify(row)); const raw 
     okCard(out[1], 'v3', 'Logrones');
     eq([out[1].model.home, out[1].model.away], ['Amorebieta', 'UD Logroñés'], 'Logrones: model names');
   }
+  // POSTPONED / CANCELLED slide whose fixture is back to a normal status -> ok:false STATUS_CHANGED (no upcoming card)
+  {
+    const out = await run([qrow(121, 'POSTPONED', [NS]), qrow(122, 'CANCELLED', [FT])], [byId(NS), byId(FT)]);
+    for (const o of out) {
+      eq(o.ok, false, 'status changed: ok:false (' + o.queue_row_id + ')');
+      ok(/^STATUS_CHANGED/.test(o.error), 'status changed: error (' + o.error + ')');
+    }
+  }
+  // queue row with missing / empty / string-encoded slides
+  {
+    const out = await run([
+      { queue_row_id: 131, content_type: 'UPCOMING', format: 'FEED_CAROUSEL' },
+      qrow(132, 'UPCOMING', []),
+      { ...qrow(133, 'UPCOMING', []), slides: JSON.stringify([{ fixture_id: NS }]) },
+      { ...qrow(134, 'UPCOMING', []), slides: 'not json' },
+    ], [byId(NS)]);
+    eq(out.length, 4, 'slides: one item per row');
+    eq(out[0], { queue_row_id: 131, slide_no: 1, ok: false, error: 'NO_SLIDES' }, 'slides missing -> NO_SLIDES');
+    eq(out[1], { queue_row_id: 132, slide_no: 1, ok: false, error: 'NO_SLIDES' }, 'slides empty -> NO_SLIDES');
+    eq(out[2].queue_row_id, 133, 'slides string: row id');
+    okCard(out[2], 'v4', 'slides string-encoded');
+    eq(out[3], { queue_row_id: 134, slide_no: 1, ok: false, error: 'NO_SLIDES' }, 'slides bad string -> NO_SLIDES');
+  }
   // unknown content type -> ok:false
   {
     const out = await run([qrow(111, 'STANDINGS', [NS])], [byId(NS)]);

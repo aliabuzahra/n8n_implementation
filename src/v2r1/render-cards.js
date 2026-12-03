@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const TRANSPARENT = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const CREST_URL = /^https:\/\/media\.api-sports\.io\/football\/(teams|leagues)\/\d+\.png$/;
 const STATUS_V4 = { ABD: 'CANC', AWD: 'CANC', WO: 'CANC', INT: 'SUSP' };
+const NOT_PLAYED = ['PST', 'CANC', 'ABD', 'AWD', 'WO', 'INT', 'SUSP', 'TBD'];
 const safe = f => { try { return f(); } catch (e) { return null; } };
 const all = n => safe(() => $(n).all().map(i => i.json).filter(r => r && Object.keys(r).length)) || [];
 const fixtures = all('Read Fixtures'), standings = all('Read Standings'), teamCodes = all('Read Team Codes'), h2hCache = all('Read H2H Cache');
@@ -61,11 +62,13 @@ const v4Context = (row, slideIdx, slideTotal) => {
   return ctx;
 };
 
+// POSTPONED/CANCELLED only: the fixture must still be in a "not played" status (else STATUS_CHANGED).
 // v4 status cell maps only NS/TBD/PST/CANC/SUSP: map the other "not played" codes on a copy of the row.
 const withV4Status = row => {
   const raw = typeof row.raw_json === 'string' ? JSON.parse(row.raw_json || '{}') : (row.raw_json || {});
   const fx = raw.fixture || {}, st = fx.status || {};
   const code = String(st.short || row.match_status || '');
+  if (!NOT_PLAYED.includes(code)) throw new Error('STATUS_CHANGED: fixture ' + row.fixture_id + ' is ' + (code || 'empty') + ', not postponed/cancelled');
   const mapped = STATUS_V4[code];
   if (!mapped) return row;
   return { ...row, match_status: mapped, raw_json: { ...raw, fixture: { ...fx, status: { ...st, short: mapped } } } };
@@ -107,7 +110,9 @@ const renderSlide = async (q, slide, idx, total) => {
 
 const out = [];
 for (const q of $('Select Rows').all().map(i => i.json)) {
-  const slides = Array.isArray(q.slides) ? q.slides : [];
+  let slides = q.slides;
+  if (typeof slides === 'string') slides = safe(() => JSON.parse(slides));
+  if (!Array.isArray(slides) || !slides.length) { out.push({ json: { queue_row_id: q.queue_row_id, slide_no: 1, ok: false, error: 'NO_SLIDES' } }); continue; }
   for (let i = 0; i < slides.length; i++) {
     const base = { queue_row_id: q.queue_row_id, slide_no: i + 1 };
     try {
