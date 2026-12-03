@@ -1,8 +1,9 @@
 // ===== V2-R1 "Prepare Story Rows": STANDINGS / STORY queue rows -> the items WF-27's render chain reads =====
 // Replaces WF-27's "Verify Fresh Table" for V2. Its RENDER items go through the copied WF-27 nodes
 // (Story Rows Ready? -> Fetch Story Crests -> Resize Crests -> Group Crests Per League -> Render Standings Story ->
-// Encode Story JPEG -> Emit Story Slide); its failure items are already slide items ({queue_row_id, slide_no: 1,
-// ok: false, error}) and leave by the gate's false output, bypassing the render chain.
+// Encode Story JPEG -> Emit Story Slide); its failure items are slide items ({action: 'FAIL', queue_row_id, slide_no: 1,
+// ok: false, error}; action is a string so the gate's strict check never sees undefined) and leave by the gate's false
+// output, bypassing the render chain.
 // Numbers (rank, P, W, D, L, GD, points) come only from the V2 payload. 08_standings ("Read Standings") is joined on
 // competition_id + season_year + team name (trimmed, case-insensitive; the payload group's row first) only for the
 // cosmetic team_id (crest) and description (zone colour); a team not found gets no crest and no zone colour.
@@ -14,7 +15,8 @@ const MIN_ROWS = 4, MAX_ROWS = 36;
 const key = s => String(s == null ? '' : s).trim().toLowerCase();
 const parse = v => { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch (e) { return undefined; } };
 
-const standings = (() => { try { return $('Read Standings').all().map(i => i.json).filter(r => r && r.team_name != null); } catch (e) { return []; } })();
+// No try/catch: a missing or misnamed Read Standings node must fail the run, not render every story without crests.
+const standings = $('Read Standings').all().map(i => i.json).filter(r => r && r.team_name != null);
 // "competition|season|team" -> 08 rows for that key
 const byTeam = new Map();
 for (const s of standings) {
@@ -96,7 +98,7 @@ for (const q of $('Select Rows').all().map(i => i.json)) {
   try {
     out.push({ json: prepare(q) });
   } catch (e) {
-    out.push({ json: { queue_row_id: q.queue_row_id, slide_no: 1, ok: false, error: String(e && e.message || e).slice(0, 300) } });
+    out.push({ json: { action: 'FAIL', queue_row_id: q.queue_row_id, slide_no: 1, ok: false, error: String(e && e.message || e).slice(0, 300) } });
   }
 }
 return out;

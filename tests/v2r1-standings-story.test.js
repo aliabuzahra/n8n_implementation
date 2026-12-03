@@ -63,7 +63,7 @@ const code = name => COPIED.nodes.find(n => n.name === name).parameters.jsCode;
 
 // Runs the copied chain on prepared items: Fetch -> (Resize = pass-through) -> Group -> Render (expressions only) -> Encode -> Emit.
 async function runChain(prepared, jpegFor) {
-  const renderItems = prepared.filter(j => j.action === 'RENDER').map(json => ({ json }));
+  const renderItems = gate(prepared)[0].map(json => ({ json }));
   const urls = [];
   const http = async o => { urls.push(o.url); const m = o.url.match(/\/(teams|leagues)\/(\d+)\.png$/); if (!m) throw new Error('404'); return m[1] === 'leagues' ? pngOf(120, 100) : pngOf(48, 40); };
   const fetched = await runBinaryNode(code('Fetch Story Crests'), {}, renderItems, http);
@@ -72,6 +72,19 @@ async function runChain(prepared, jpegFor) {
   const encoded = await runBinaryNode(code('Encode Story JPEG'), {}, rendered);
   const slides = await runBinaryNode(EMIT, { 'Prepare Story Rows': prepared.map(json => ({ json })) }, encoded);
   return { urls, fetched, grouped, encoded, slides: slides.map(i => i.json) };
+}
+// Story Rows Ready? (copy of WF-27 Fresh Table Ready?): strict string equals on $json.action. Returns [true, false] outputs.
+function gate(items) {
+  const c = COPIED.gate.parameters.conditions;
+  eq([c.options.typeValidation, c.combinator, c.conditions.length, c.conditions[0].operator], ['strict', 'and', 1, { type: 'string', operation: 'equals' }], 'gate: one strict string-equals condition');
+  const expr = c.conditions[0].leftValue.slice(3, -2).trim();
+  const t = [], f = [];
+  for (const j of items) {
+    const v = new Function('$json', 'return (' + expr + ')')(j);
+    ok(typeof v === 'string', 'gate: left value is a string for queue row ' + j.queue_row_id + ' (strict validation)');
+    (v === c.conditions[0].rightValue ? t : f).push(j);
+  }
+  return [t, f];
 }
 // Every `={{ ... }}` expression in Render Standings Story, evaluated on one Group output item.
 function renderExpressions() {
@@ -167,8 +180,8 @@ function renderExpressions() {
 
   // Row count 4..36
   {
-    eq(await prep([q96({ rows: fakeRows(3) })]), [{ queue_row_id: 96, slide_no: 1, ok: false, error: 'ROW_COUNT: 3 (allowed 4-36)' }], '3 rows -> ROW_COUNT');
-    eq(await prep([q96({ rows: fakeRows(37) })]), [{ queue_row_id: 96, slide_no: 1, ok: false, error: 'ROW_COUNT: 37 (allowed 4-36)' }], '37 rows -> ROW_COUNT');
+    eq(await prep([q96({ rows: fakeRows(3) })]), [{ action: 'FAIL', queue_row_id: 96, slide_no: 1, ok: false, error: 'ROW_COUNT: 3 (allowed 4-36)' }], '3 rows -> ROW_COUNT');
+    eq(await prep([q96({ rows: fakeRows(37) })]), [{ action: 'FAIL', queue_row_id: 96, slide_no: 1, ok: false, error: 'ROW_COUNT: 37 (allowed 4-36)' }], '37 rows -> ROW_COUNT');
     const four = await prep([q96({ rows: fakeRows(4) })]);
     eq([four[0].action, four[0].slots.length, four[0].row_h, four[0].crest_px, four[0].font_px], ['RENDER', 4, 78, 48, 30], '4 rows render');
     const rows36 = fakeRows(36); rows36[0].team = 'Borussia Mönchengladbach II';
@@ -178,7 +191,7 @@ function renderExpressions() {
     const r = await runChain(many, () => jpegOf(1080, 1920));
     eq(r.slides[0].ok, true, '36 rows: chain gives a slide');
     for (const rows of [undefined, [], 'not json']) {
-      eq(await prep([q96({ rows })]), [{ queue_row_id: 96, slide_no: 1, ok: false, error: 'ROW_COUNT: 0 (allowed 4-36)' }], 'no rows: ' + JSON.stringify(rows));
+      eq(await prep([q96({ rows })]), [{ action: 'FAIL', queue_row_id: 96, slide_no: 1, ok: false, error: 'ROW_COUNT: 0 (allowed 4-36)' }], 'no rows: ' + JSON.stringify(rows));
     }
   }
 
@@ -203,6 +216,11 @@ function renderExpressions() {
     eq(out[0].slots.filter(s => s.team_id === '').length, 0, 'join: trimmed, case-insensitive names all match');
     const none = await prep([q96()], []);
     eq([none[0].action, none[0].slots.every(s => s.team_id === '' && s.zone === '#2a3a52')], ['RENDER', true], 'join: empty 08_standings -> no crests, no zones, still renders');
+  }
+
+  // Missing Read Standings node -> the run fails (wiring error), not a story without crests
+  {
+    await assert.rejects(runNodeAsync(PREP, { 'Select Rows': [q96()] }, NOW, {}), /no node Read Standings/); checks++;
   }
 
   // Same team name in two groups of one competition -> the row of the payload's group wins
@@ -238,11 +256,11 @@ function renderExpressions() {
   // Bad payload -> failure item (no throw)
   {
     const rows = clone(p96.rows); rows[5].points = 'x';
-    eq(await prep([q96({ rows })]), [{ queue_row_id: 96, slide_no: 1, ok: false, error: 'BAD_ROW: 6 points' }], 'non-numeric points');
+    eq(await prep([q96({ rows })]), [{ action: 'FAIL', queue_row_id: 96, slide_no: 1, ok: false, error: 'BAD_ROW: 6 points' }], 'non-numeric points');
     const rows2 = clone(p96.rows); rows2[0].team = ' ';
-    eq(await prep([q96({ rows: rows2 })]), [{ queue_row_id: 96, slide_no: 1, ok: false, error: 'BAD_ROW: 1 team' }], 'empty team name');
-    eq(await prep([q96({ competition_id: null })]), [{ queue_row_id: 96, slide_no: 1, ok: false, error: 'BAD_PAYLOAD: competition_id' }], 'no competition_id');
-    eq(await prep([q96({ season_year: 'x' })]), [{ queue_row_id: 96, slide_no: 1, ok: false, error: 'BAD_PAYLOAD: season_year' }], 'no season_year');
+    eq(await prep([q96({ rows: rows2 })]), [{ action: 'FAIL', queue_row_id: 96, slide_no: 1, ok: false, error: 'BAD_ROW: 1 team' }], 'empty team name');
+    eq(await prep([q96({ competition_id: null })]), [{ action: 'FAIL', queue_row_id: 96, slide_no: 1, ok: false, error: 'BAD_PAYLOAD: competition_id' }], 'no competition_id');
+    eq(await prep([q96({ season_year: 'x' })]), [{ action: 'FAIL', queue_row_id: 96, slide_no: 1, ok: false, error: 'BAD_PAYLOAD: season_year' }], 'no season_year');
   }
 
   // Only STANDINGS/STORY items; a failing row does not stop the next one; failures bypass the render chain
@@ -250,8 +268,11 @@ function renderExpressions() {
     const card = { queue_row_id: 5, content_type: 'RESULTS', format: 'FEED_CAROUSEL', slides: [{ fixture_id: 1 }] };
     const up = { queue_row_id: 6, content_type: 'UPCOMING', format: 'STORY', rows: [] };
     const out = await prep([card, q96({ queue_row_id: 7, rows: fakeRows(3) }), up, q96(), q96({ queue_row_id: 8, competition_id: 39, competition_name: 'Premier League', rows: fakeRows(20) })]);
-    eq(out.map(o => [o.queue_row_id, o.action || o.ok]), [[7, false], [96, 'RENDER'], [8, 'RENDER']], 'mixed: only standings stories, in order');
-    eq(new Set(out.map(o => o.blob_key)).size, 3, 'mixed: blob keys unique');
+    eq(out.map(o => [o.queue_row_id, o.action]), [[7, 'FAIL'], [96, 'RENDER'], [8, 'RENDER']], 'mixed: only standings stories, in order');
+    const [yes, no] = gate(out);
+    eq(yes.map(o => o.queue_row_id), [96, 8], 'mixed: RENDER items take the gate true branch');
+    eq(no, [{ action: 'FAIL', queue_row_id: 7, slide_no: 1, ok: false, error: 'ROW_COUNT: 3 (allowed 4-36)' }], 'mixed: failure item takes the false branch unchanged');
+    eq(new Set(yes.map(o => o.blob_key)).size, 2, 'mixed: blob keys unique');
     const r = await runChain(out, j => jpegOf(1080, 1920, j.queue_row_id));
     eq(r.slides.map(s => [s.queue_row_id, s.ok, s.bytes]), [[96, true, 96 + 23], [8, true, 8 + 23]], 'mixed: chain maps each JPEG back to its queue row');
     eq(r.urls.filter(u => /leagues/.test(u)), ['https://media.api-sports.io/football/leagues/61.png', 'https://media.api-sports.io/football/leagues/39.png'], 'mixed: league crests per story');
