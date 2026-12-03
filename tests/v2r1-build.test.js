@@ -331,13 +331,13 @@ function testReads() {
   const rd = r1.node('Read Draft Rows');
   eq([rd.parameters.dataTableId.value, rd.parameters.matchType, filters(rd), rd.executeOnce], [QUEUE, 'anyCondition', [['status', 'eq', 'DRAFT'], ['status', 'eq', 'APPROVED']], true], 'Read Draft Rows: DRAFT or APPROVED');
   eq([r1.node('Read V2 Settings').parameters.dataTableId.value, r1.node('Read V2 Settings').executeOnce], ['bl0jvgb6SXRemPcx', true], 'Read V2 Settings: V2_settings');
-  const perItem = { 'Read Fixtures': ['Aj3qo0erZYZh5cEF', 'allConditions', [['fixture_id', 'eq', '={{ $json.fixture_id }}']]],
-    'Read Standings': ['zOfDyM5LURQBGcfk', 'anyCondition', [['team_id', 'eq', '={{ $json.home_team_id }}'], ['team_id', 'eq', '={{ $json.away_team_id }}'], ['competition_id', 'eq', '={{ $json.competition_id }}']]],
-    'Read Team Codes': ['SLKM8RXLiJfCkM7D', 'anyCondition', [['team_id', 'eq', '={{ $json.home_team_id }}'], ['team_id', 'eq', '={{ $json.away_team_id }}']]],
-    'Read H2H Cache': ['jeJvSdJrhfcIsTwA', 'allConditions', [['fixture_id', 'eq', '={{ $json.fixture_id }}']]] };
+  const perItem = { 'Read Fixtures': ['Aj3qo0erZYZh5cEF', 'allConditions', [['fixture_id', 'eq', '={{ String($json.fixture_id) }}']]],
+    'Read Standings': ['zOfDyM5LURQBGcfk', 'anyCondition', [['team_id', 'eq', '={{ String($json.home_team_id) }}'], ['team_id', 'eq', '={{ String($json.away_team_id) }}'], ['competition_id', 'eq', '={{ String($json.competition_id) }}']]],
+    'Read Team Codes': ['SLKM8RXLiJfCkM7D', 'anyCondition', [['team_id', 'eq', '={{ String($json.home_team_id) }}'], ['team_id', 'eq', '={{ String($json.away_team_id) }}']]],
+    'Read H2H Cache': ['jeJvSdJrhfcIsTwA', 'allConditions', [['fixture_id', 'eq', '={{ String($json.fixture_id) }}']]] };
   for (const [name, [tid, match, f]] of Object.entries(perItem)) {
     const n = r1.node(name);
-    eq([n.parameters.dataTableId.value, n.parameters.matchType, filters(n), !!n.executeOnce, n.alwaysOutputData, n.parameters.returnAll], [tid, match, f, false, true, true], name + ': table, filter, once per key item, alwaysOutputData');
+    eq([n.parameters.dataTableId.value, n.parameters.matchType, filters(n), !!n.executeOnce, n.alwaysOutputData, n.parameters.returnAll], [tid, match, f, false, true, true], name + ': table, filter (String() as WF-17: string key columns), once per key item, alwaysOutputData');
   }
   eq(exportNodes('WF-17-Original-Image-Production__gMx3XqV3cyqAjYE1.json')['Read v4 H2H Cache'].parameters.dataTableId.value, 'jeJvSdJrhfcIsTwA', 'H2H table id = WF-17 Read v4 H2H Cache');
   eq([r1.ins('Read Fixtures'), r1.ins('Read Standings'), r1.ins('Read Team Codes'), r1.ins('Read H2H Cache')],

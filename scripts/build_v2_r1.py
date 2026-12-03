@@ -195,14 +195,14 @@ def build_r1():
     b.add('Generate Key Pool', 'n8n-nodes-base.crypto',
           {'action': 'generate', 'dataPropertyName': 'key_pool', 'encodingType': 'hex', 'stringLength': 640}, [X(4), 100], 2)
     b.code('Fixture Keys', [X(5), 100])
-    read(b, 'Read Fixtures', 'fixtures', [X(6), 100], [cond('fixture_id', '={{ $json.fixture_id }}')], once=False)
+    read(b, 'Read Fixtures', 'fixtures', [X(6), 100], [cond('fixture_id', '={{ String($json.fixture_id) }}')], once=False)
     b.code('Context Keys', [X(7), 100])
-    read(b, 'Read Standings', 'standings', [X(8), -100], [cond('team_id', '={{ $json.home_team_id }}'),
-         cond('team_id', '={{ $json.away_team_id }}'), cond('competition_id', '={{ $json.competition_id }}')],
+    read(b, 'Read Standings', 'standings', [X(8), -100], [cond('team_id', '={{ String($json.home_team_id) }}'),
+         cond('team_id', '={{ String($json.away_team_id) }}'), cond('competition_id', '={{ String($json.competition_id) }}')],
          match='anyCondition', once=False)
-    read(b, 'Read Team Codes', 'team_codes', [X(8), 100], [cond('team_id', '={{ $json.home_team_id }}'),
-         cond('team_id', '={{ $json.away_team_id }}')], match='anyCondition', once=False)
-    read(b, 'Read H2H Cache', 'h2h', [X(8), 300], [cond('fixture_id', '={{ $json.fixture_id }}')], once=False)
+    read(b, 'Read Team Codes', 'team_codes', [X(8), 100], [cond('team_id', '={{ String($json.home_team_id) }}'),
+         cond('team_id', '={{ String($json.away_team_id) }}')], match='anyCondition', once=False)
+    read(b, 'Read H2H Cache', 'h2h', [X(8), 300], [cond('fixture_id', '={{ String($json.fixture_id) }}')], once=False)
     merge(b, 'Context Read', 3, [X(9), 100])
     b.code('Rows For Render', [X(10), 100])
     switch(b, 'Route by Kind', [('card', "$json.kind === 'card'"), ('upcoming_story', "$json.kind === 'upcoming_story'"),

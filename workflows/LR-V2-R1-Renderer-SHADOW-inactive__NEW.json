@@ -134,7 +134,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// ===== V2-R1 \"Fixture Keys\": one item per fixture_id the selected rows need from 04_fixtures =====\n// Read Fixtures runs once per item of this node (filter fixture_id = item), so it reads only these fixtures.\n// card: payload slides[].fixture_id (render-cards); upcoming_story: payload rows[].fixture_id (render-upcoming-story).\n// Standings stories need no fixture. No fixture at all -> one item {fixture_id: -1}, which matches nothing, so the\n// nodes after Read Fixtures still run.\nconst list = v => {\n  if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { return []; } }\n  return Array.isArray(v) ? v : [];\n};\nconst ids = [];\nfor (const q of $('Select Rows').all().map(i => i.json)) {\n  const src = q.kind === 'card' ? list(q.slides) : q.kind === 'upcoming_story' ? list(q.rows) : [];\n  for (const s of src) {\n    const f = String((s && s.fixture_id) ?? '').trim();\n    if (/^\\d+$/.test(f) && !ids.includes(f)) ids.push(f);\n  }\n}\nreturn (ids.length ? ids : ['-1']).map(f => ({ json: { fixture_id: Number(f) } }));\n"
+        "jsCode": "// ===== V2-R1 \"Fixture Keys\": one item per fixture_id the selected rows need from 04_fixtures =====\n// Read Fixtures runs once per item of this node (filter fixture_id = item), so it reads only these fixtures.\n// card: payload slides[].fixture_id (render-cards); upcoming_story: payload rows[].fixture_id (render-upcoming-story).\n// Standings stories need no fixture. No fixture at all -> one item {fixture_id: '-1'}, which matches nothing, so the\n// nodes after Read Fixtures still run. Keys are strings: 04_fixtures.fixture_id is a string column.\nconst list = v => {\n  if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { return []; } }\n  return Array.isArray(v) ? v : [];\n};\nconst ids = [];\nfor (const q of $('Select Rows').all().map(i => i.json)) {\n  const src = q.kind === 'card' ? list(q.slides) : q.kind === 'upcoming_story' ? list(q.rows) : [];\n  for (const s of src) {\n    const f = String((s && s.fixture_id) ?? '').trim();\n    if (/^\\d+$/.test(f) && !ids.includes(f)) ids.push(f);\n  }\n}\nreturn (ids.length ? ids : ['-1']).map(f => ({ json: { fixture_id: f } }));\n"
       }
     },
     {
@@ -162,7 +162,7 @@
             {
               "keyName": "fixture_id",
               "condition": "eq",
-              "keyValue": "={{ $json.fixture_id }}"
+              "keyValue": "={{ String($json.fixture_id) }}"
             }
           ]
         }
@@ -180,7 +180,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// ===== V2-R1 \"Context Keys\": one item per lookup for Read Standings / Read Team Codes / Read H2H Cache =====\n// Each of those reads runs once per item of this node, so they read only what this run renders (-1 matches nothing):\n//   card fixture: {fixture_id, home_team_id, away_team_id, competition_id: -1}; teams from the newest 04_fixtures row\n//     per fixture_id (the row render-cards uses); a fixture without a row gets teams -1 (render-cards fails that slide).\n//     Read Standings / Read Team Codes match team_id = home or away, Read H2H Cache matches fixture_id.\n//   standings story: {fixture_id: -1, home_team_id: -1, away_team_id: -1, competition_id}; Read Standings matches\n//     competition_id (prepare-story-rows joins on competition + season + team name).\n// Upcoming stories need no context. Nothing to look up -> one all -1 item so the reads still run.\nconst list = v => {\n  if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { return []; } }\n  return Array.isArray(v) ? v : [];\n};\nconst num = v => (/^\\d+$/.test(String(v ?? '').trim()) ? Number(String(v).trim()) : -1);\nconst newest = new Map();\nfor (const r of $('Read Fixtures').all().map(i => i.json)) {\n  if (!r || r.fixture_id == null) continue;\n  const k = String(r.fixture_id), cur = newest.get(k);\n  if (!cur || Number(r.id || 0) > Number(cur.id || 0)) newest.set(k, r);\n}\nconst out = [], seen = new Set();\nconst add = item => { const k = JSON.stringify(item); if (!seen.has(k)) { seen.add(k); out.push({ json: item }); } };\nconst rows = $('Select Rows').all().map(i => i.json);\nfor (const q of rows.filter(q => q.kind === 'card')) {\n  for (const s of list(q.slides)) {\n    const fid = num(s && s.fixture_id);\n    if (fid < 0) continue;\n    const f = newest.get(String(fid)) || {};\n    add({ fixture_id: fid, home_team_id: num(f.home_team_id), away_team_id: num(f.away_team_id), competition_id: -1 });\n  }\n}\nfor (const q of rows.filter(q => q.kind === 'standings_story')) {\n  const c = num(q.competition_id);\n  if (c >= 0) add({ fixture_id: -1, home_team_id: -1, away_team_id: -1, competition_id: c });\n}\nreturn out.length ? out : [{ json: { fixture_id: -1, home_team_id: -1, away_team_id: -1, competition_id: -1 } }];\n"
+        "jsCode": "// ===== V2-R1 \"Context Keys\": one item per lookup for Read Standings / Read Team Codes / Read H2H Cache =====\n// Each of those reads runs once per item of this node, so they read only what this run renders ('-1' matches nothing).\n// Keys are strings: fixture_id / team_id / competition_id are string columns in 04_fixtures, 08_standings, 03_teams and\n// 28_fixture_h2h_cache.\n//   card fixture: {fixture_id, home_team_id, away_team_id, competition_id: '-1'}; teams from the newest 04_fixtures row\n//     per fixture_id (the row render-cards uses); a fixture without a row gets teams -1 (render-cards fails that slide).\n//     Read Standings / Read Team Codes match team_id = home or away, Read H2H Cache matches fixture_id.\n//   standings story: {fixture_id: '-1', home_team_id: '-1', away_team_id: '-1', competition_id}; Read Standings matches\n//     competition_id (prepare-story-rows joins on competition + season + team name).\n// Upcoming stories need no context. Nothing to look up -> one all -1 item so the reads still run.\nconst list = v => {\n  if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { return []; } }\n  return Array.isArray(v) ? v : [];\n};\nconst key = v => (/^\\d+$/.test(String(v ?? '').trim()) ? String(v).trim() : '-1');\nconst newest = new Map();\nfor (const r of $('Read Fixtures').all().map(i => i.json)) {\n  if (!r || r.fixture_id == null) continue;\n  const k = String(r.fixture_id), cur = newest.get(k);\n  if (!cur || Number(r.id || 0) > Number(cur.id || 0)) newest.set(k, r);\n}\nconst out = [], seen = new Set();\nconst add = item => { const k = JSON.stringify(item); if (!seen.has(k)) { seen.add(k); out.push({ json: item }); } };\nconst rows = $('Select Rows').all().map(i => i.json);\nfor (const q of rows.filter(q => q.kind === 'card')) {\n  for (const s of list(q.slides)) {\n    const fid = key(s && s.fixture_id);\n    if (fid === '-1') continue;\n    const f = newest.get(fid) || {};\n    add({ fixture_id: fid, home_team_id: key(f.home_team_id), away_team_id: key(f.away_team_id), competition_id: '-1' });\n  }\n}\nfor (const q of rows.filter(q => q.kind === 'standings_story')) {\n  const c = key(q.competition_id);\n  if (c !== '-1') add({ fixture_id: '-1', home_team_id: '-1', away_team_id: '-1', competition_id: c });\n}\nreturn out.length ? out : [{ json: { fixture_id: '-1', home_team_id: '-1', away_team_id: '-1', competition_id: '-1' } }];\n"
       }
     },
     {
@@ -208,17 +208,17 @@
             {
               "keyName": "team_id",
               "condition": "eq",
-              "keyValue": "={{ $json.home_team_id }}"
+              "keyValue": "={{ String($json.home_team_id) }}"
             },
             {
               "keyName": "team_id",
               "condition": "eq",
-              "keyValue": "={{ $json.away_team_id }}"
+              "keyValue": "={{ String($json.away_team_id) }}"
             },
             {
               "keyName": "competition_id",
               "condition": "eq",
-              "keyValue": "={{ $json.competition_id }}"
+              "keyValue": "={{ String($json.competition_id) }}"
             }
           ]
         }
@@ -249,12 +249,12 @@
             {
               "keyName": "team_id",
               "condition": "eq",
-              "keyValue": "={{ $json.home_team_id }}"
+              "keyValue": "={{ String($json.home_team_id) }}"
             },
             {
               "keyName": "team_id",
               "condition": "eq",
-              "keyValue": "={{ $json.away_team_id }}"
+              "keyValue": "={{ String($json.away_team_id) }}"
             }
           ]
         }
@@ -285,7 +285,7 @@
             {
               "keyName": "fixture_id",
               "condition": "eq",
-              "keyValue": "={{ $json.fixture_id }}"
+              "keyValue": "={{ String($json.fixture_id) }}"
             }
           ]
         }

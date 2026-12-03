@@ -1,5 +1,5 @@
 // V2-R1 Task 7a: the small Code nodes the build adds around the tested renderers:
-// Fixture Keys / Context Keys (what the per-item reads look up), Story Error Slides (error output of the copied WF-27
+// Fixture Keys / Context Keys (what the per-item reads look up; keys are strings: the key columns of 04/08/03/28 are string), Story Error Slides (error output of the copied WF-27
 // render/encode nodes -> failed slide items), Build Logs (v2_runs + v2_state_transitions, Q1 style) and V2-M1's Prepare JPEG.
 const assert = require('assert');
 const fs = require('fs');
@@ -26,34 +26,37 @@ const stStory = (id, comp, season = 2026) => ({ queue_row_id: id, kind: 'standin
 
 async function testFixtureKeys() {
   let out = await run(FIXTURE_KEYS, { 'Select Rows': [card(1, [101, 102]), upStory(2, [201, 101]), stStory(3, 61)] });
-  eq(out, [{ fixture_id: 101 }, { fixture_id: 102 }, { fixture_id: 201 }], 'card slides + upcoming story rows, deduplicated, story excluded');
+  eq(out, [{ fixture_id: '101' }, { fixture_id: '102' }, { fixture_id: '201' }], 'card slides + upcoming story rows, deduplicated, story excluded');
   out = await run(FIXTURE_KEYS, { 'Select Rows': [{ ...card(1, []), slides: JSON.stringify([{ fixture_id: '7' }, { fixture_id: ' 8 ' }]) }] });
-  eq(out, [{ fixture_id: 7 }, { fixture_id: 8 }], 'slides as JSON string, ids as strings');
+  eq(out, [{ fixture_id: '7' }, { fixture_id: '8' }], 'slides as JSON string, ids as strings');
   out = await run(FIXTURE_KEYS, { 'Select Rows': [card(1, [null, 'abc', 5.5, -3]), { queue_row_id: 2, kind: 'card', slides: 'not json' }] });
-  eq(out, [{ fixture_id: -1 }], 'no valid fixture id -> one item matching nothing');
+  eq(out, [{ fixture_id: '-1' }], 'no valid fixture id -> one item matching nothing');
   out = await run(FIXTURE_KEYS, { 'Select Rows': [stStory(3, 61)] });
-  eq(out, [{ fixture_id: -1 }], 'standings story only -> one item matching nothing');
+  eq(out, [{ fixture_id: '-1' }], 'standings story only -> one item matching nothing');
   out = await run(FIXTURE_KEYS, { 'Select Rows': [{ ...card(1, [101]), kind: 'upcoming_story' }] });
-  eq(out, [{ fixture_id: -1 }], 'kind decides the field: an upcoming_story item reads rows, not slides');
+  eq(out, [{ fixture_id: '-1' }], 'kind decides the field: an upcoming_story item reads rows, not slides');
 }
 
 async function testContextKeys() {
   const fx = [
-    { id: 10, fixture_id: 101, home_team_id: 1, away_team_id: 2, competition_id: 39 },
-    { id: 12, fixture_id: 101, home_team_id: 11, away_team_id: 12, competition_id: 39 }, // newest row wins, as in render-cards
-    { id: 11, fixture_id: 201, home_team_id: 5, away_team_id: 6, competition_id: 39 },
+    { id: 10, fixture_id: '101', home_team_id: '1', away_team_id: '2', competition_id: '39' },
+    { id: 12, fixture_id: '101', home_team_id: '11', away_team_id: '12', competition_id: '39' }, // newest row wins, as in render-cards
+    { id: 11, fixture_id: '201', home_team_id: '5', away_team_id: '6', competition_id: '39' },
   ];
   let out = await run(CONTEXT_KEYS, { 'Select Rows': [card(1, [101, 102]), upStory(2, [201]), stStory(3, 61), stStory(4, 61), stStory(5, 140)], 'Read Fixtures': fx });
   eq(out, [
-    { fixture_id: 101, home_team_id: 11, away_team_id: 12, competition_id: -1 },
-    { fixture_id: 102, home_team_id: -1, away_team_id: -1, competition_id: -1 },
-    { fixture_id: -1, home_team_id: -1, away_team_id: -1, competition_id: 61 },
-    { fixture_id: -1, home_team_id: -1, away_team_id: -1, competition_id: 140 },
+    { fixture_id: '101', home_team_id: '11', away_team_id: '12', competition_id: '-1' },
+    { fixture_id: '102', home_team_id: '-1', away_team_id: '-1', competition_id: '-1' },
+    { fixture_id: '-1', home_team_id: '-1', away_team_id: '-1', competition_id: '61' },
+    { fixture_id: '-1', home_team_id: '-1', away_team_id: '-1', competition_id: '140' },
   ], 'card fixtures (newest 04 row; no row -> teams -1), story competitions deduplicated, upcoming story needs no context');
   out = await run(CONTEXT_KEYS, { 'Select Rows': [upStory(2, [201])], 'Read Fixtures': [{}] });
-  eq(out, [{ fixture_id: -1, home_team_id: -1, away_team_id: -1, competition_id: -1 }], 'nothing to look up -> one item matching nothing');
+  eq(out, [{ fixture_id: '-1', home_team_id: '-1', away_team_id: '-1', competition_id: '-1' }], 'nothing to look up -> one item matching nothing');
   out = await run(CONTEXT_KEYS, { 'Select Rows': [card(1, [101, 101])], 'Read Fixtures': [{ id: 1, fixture_id: '101', home_team_id: '', away_team_id: null }] });
-  eq(out, [{ fixture_id: 101, home_team_id: -1, away_team_id: -1, competition_id: -1 }], 'blank team ids -> -1; fixture once');
+  eq(out, [{ fixture_id: '101', home_team_id: '-1', away_team_id: '-1', competition_id: '-1' }], 'blank team ids -> -1; fixture once');
+  out = await run(CONTEXT_KEYS, { 'Select Rows': [card(1, [101])], 'Read Fixtures': [{ id: 1, fixture_id: 101, home_team_id: 40, away_team_id: 50 }] });
+  eq(out, [{ fixture_id: '101', home_team_id: '40', away_team_id: '50', competition_id: '-1' }], 'numeric values in a fixture row still give string keys');
+  ok(out.every(o => Object.values(o).every(v => typeof v === 'string')), 'every key is a string (string columns)');
 }
 
 async function testStoryErrors() {
