@@ -1,31 +1,11 @@
-// ===== V2-R1 glue: one 1080x1350 Night Pitch card per slide (node code = WF-17 render core + this glue) =====
+// ===== V2-R1 glue: one 1080x1350 Night Pitch card per slide (node code = WF-17 render core + glue-common + this glue) =====
 // UPCOMING -> v4 (v4 error -> v3 upcoming). POSTPONED / CANCELLED -> v4 only, no v3 fallback (v3 has no status cell).
 // RESULTS -> v3 result; the fixture must be FT/AET/PEN in 04_fixtures. Every slide gives one item, ok:true or ok:false.
 // v4 context is assembled like WF-17 "Build v4 Context" from Read Standings / Read Team Codes / Read H2H Cache (no API calls).
-const crypto = require('crypto');
-const TRANSPARENT = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-const CREST_URL = /^https:\/\/media\.api-sports\.io\/football\/(teams|leagues)\/\d+\.png$/;
+// Crests, JPEG quality loop, sha256: src/v2r1/glue-common.js (node code = core + glue-common + this file).
 const STATUS_V4 = { ABD: 'CANC', AWD: 'CANC', WO: 'CANC', INT: 'SUSP' };
 const NOT_PLAYED = ['PST', 'CANC', 'ABD', 'AWD', 'WO', 'INT', 'SUSP', 'TBD'];
-const safe = f => { try { return f(); } catch (e) { return null; } };
-const all = n => safe(() => $(n).all().map(i => i.json).filter(r => r && Object.keys(r).length)) || [];
 const fixtures = all('Read Fixtures'), standings = all('Read Standings'), teamCodes = all('Read Team Codes'), h2hCache = all('Read H2H Cache');
-const errText = e => String(e && e.message || e).slice(0, 300);
-
-// Crests: allow-listed api-sports PNGs only; any failure -> V1's transparent 1x1 PNG (decodes to null = no crest drawn).
-const crestCache = {};
-const pngSize = buf => { try { if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47) return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) }; } catch (e) {} return null; };
-const crest = async url => {
-  url = String(url || '');
-  if (!(url in crestCache)) crestCache[url] = (async () => {
-    let buf = null;
-    if (CREST_URL.test(url)) { try { buf = Buffer.from(await this.helpers.httpRequest({ method: 'GET', url, encoding: 'arraybuffer', json: false, timeout: 10000 })); } catch (e) { buf = null; } }
-    const size = buf ? pngSize(buf) : null;
-    if (!buf || !size || size.w > 400 || size.h > 400) buf = Buffer.from(TRANSPARENT, 'base64');
-    return safeDecode(buf);
-  })();
-  return crestCache[url];
-};
 
 const v4Context = (row, slideIdx, slideTotal) => {
   const raw = typeof row.raw_json === 'string' ? safe(() => JSON.parse(row.raw_json || '{}')) || {} : (row.raw_json || {});
@@ -74,13 +54,6 @@ const withV4Status = row => {
   return { ...row, match_status: mapped, raw_json: { ...raw, fixture: { ...fx, status: { ...st, short: mapped } } } };
 };
 
-const encode = cv => {
-  let q = 92, jpg = encodeJPEG(cv.px, 1080, 1350, q);
-  while (jpg.length > 450000 && q > 70) { q -= 8; jpg = encodeJPEG(cv.px, 1080, 1350, q); }
-  if (jpg.length > 500000) throw new Error('JPEG too large ' + jpg.length);
-  return Buffer.from(jpg);
-};
-
 const renderSlide = async (q, slide, idx, total) => {
   const ct = String(q.content_type || '');
   const kind = { UPCOMING: 'upcoming', POSTPONED: 'v4only', CANCELLED: 'v4only', RESULTS: 'result' }[ct];
@@ -96,7 +69,7 @@ const renderSlide = async (q, slide, idx, total) => {
   if (kind !== 'result') {
     try {
       const m = buildModelV4(kind === 'v4only' ? withV4Status(row) : row, v4Context(row, idx, total));
-      const jpg = encode(renderCardV4(m, FONTS, imgs));
+      const jpg = encodeJpeg(renderCardV4(m, FONTS, imgs));
       return { template: 'v4', jpg, model: { fixture_id: m.fixture_id, home: m.home, away: m.away, home_abbr: m.home_abbr, away_abbr: m.away_abbr, form_home: m.form_home.join(''), form_away: m.form_away.join(''), h2h: m.h2h, status: m.cells[5].v } };
     } catch (e4) {
       if (kind === 'v4only') throw e4;
@@ -104,7 +77,7 @@ const renderSlide = async (q, slide, idx, total) => {
   }
   const mode = kind === 'result' ? 'result' : 'upcoming';
   const m = buildModel(row, mode);
-  const jpg = encode(renderCard(m, FONTS, imgs));
+  const jpg = encodeJpeg(renderCard(m, FONTS, imgs));
   return { template: 'v3', jpg, model: { fixture_id: m.fixture_id, home: m.home, away: m.away, mode, score: mode === 'result' ? m.home_goals + '-' + m.away_goals : null } };
 };
 
@@ -117,7 +90,7 @@ for (const q of $('Select Rows').all().map(i => i.json)) {
     const base = { queue_row_id: q.queue_row_id, slide_no: i + 1 };
     try {
       const r = await renderSlide(q, slides[i], i + 1, slides.length);
-      out.push({ json: { ...base, ok: true, template: r.template, width: 1080, height: 1350, bytes: r.jpg.length, sha256: crypto.createHash('sha256').update(r.jpg).digest('hex'), jpg_base64: r.jpg.toString('base64'), model: r.model } });
+      out.push({ json: { ...base, ok: true, template: r.template, width: 1080, height: 1350, bytes: r.jpg.length, sha256: sha256(r.jpg), jpg_base64: r.jpg.toString('base64'), model: r.model } });
     } catch (e) {
       out.push({ json: { ...base, ok: false, error: errText(e) } });
     }
