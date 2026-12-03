@@ -1,6 +1,6 @@
 # V2-R1 renderer — design (2026-12-03)
 
-Status: draft for Ali's approval. Approach (أ) chosen by Ali on 3 Dec; "same look as V1" chosen by Ali on 3 Dec.
+Status: for Ali's approval. Approach (أ) chosen by Ali on 3 Dec; "same look as V1" chosen by Ali on 3 Dec.
 
 ## Why
 
@@ -22,7 +22,7 @@ V1 → V2 cutover cannot be planned. V2-R1 closes that gap.
 
 ## Non-goals
 
-- New visual design (later, separately).
+- New visual design (later, separately), except the upcoming fixtures story Ali asked for.
 - Reels (V2-06 output, `format = REEL_9x16`, `content_type = REEL_*`): video rendering is out of scope; V2-R1 leaves REEL rows untouched.
 - Activating anything, switching `V2_settings.mode`, or publishing. Activation and cutover are separate decisions (G3).
 - Refactoring V1's renderer into a shared sub-workflow (approach ب) — deferred to the cutover, when V1 is retired.
@@ -56,7 +56,7 @@ shapes (from real rows 84–96 and V2-02's code):
 | POSTPONED, CANCELLED / FEED_CAROUSEL (V2-01, V2-02) | `slides[]` as above + competition; status PST/CANC/ABD… | one 1080×1350 **v4** card per slide. *Builder call:* the v4 status cell maps only NS/TBD/PST/CANC/SUSP, so the V2 glue passes ABD/AWD/WO → CANC and INT → SUSP into the model (input mapping, core unchanged), and for these two content types the glue **refuses the v3 fallback** (v3 has no status cell, a postponed match would look normal): a v4 failure fails the slide |
 | RESULTS / FEED_CAROUSEL (V2-02) | `slides[]`: fixture_id, home, away, score, status, kickoff_ksa | one 1080×1350 **v3 result** card per slide |
 | STANDINGS / STORY (V2-03) | `rows[]` standings table + title/round | one 1080×1920 standings story (WF-27 layout) |
-| UPCOMING / STORY (V2-01) | `rows[]` fixtures list | **open — see Open questions** |
+| UPCOMING / STORY (V2-01) | `rows[]` fixtures list | one 1080×1920 **fixtures story** in the standings-story frame (Ali, 3 Dec) — see below |
 | REEL (V2-06) | — | not rendered (non-goal) |
 
 The renderer reads the fixture row from `04_fixtures` by `fixture_id` (V1's card builders take that row:
@@ -143,17 +143,19 @@ scheduling it is part of the G3 / cutover decision.
 Rollback: deactivate V2-M1, delete V2-R1 and `V2_media_blobs`; queue rows go back with a reset of
 `RENDERED → DRAFT` (script). V1 is never touched.
 
-## Open questions (Ali)
+## Upcoming fixtures story (decided by Ali, 3 Dec)
 
-1. **UPCOMING / STORY** has no V1 equivalent (V1 posts only standings stories). Options: (a) skip — V2-R1 leaves those
-   rows as DRAFT and V2-01 stops planning them for now; (b) reuse the standings-story frame with a fixtures list
-   (new layout in V1's style); (c) post the first v4 card resized to 1080×1920.
+V1 has no upcoming story. Ali chose a new layout in the standings-story style: same 1080×1920 frame, background,
+header band, fonts and colours as WF-27, with one row per fixture: home crest + name, kickoff time (KSA), away
+crest + name, and the competition crest/name in the header (V2-01 stories are per competition). Up to 8 rows per
+story (V2-01's payload today has ≤ 8; more → row fails with a clear error rather than overflowing). This is the only
+new visual in V2-R1: a preview image is shown to Ali for approval before it is used in any shadow run.
 
 ## Review (builder check, 3 Dec)
 
 A reviewer read this against the exports. Answered in the text above as builder calls: standings-story data (join
 08_standings for crest/zone only), no Q0 lease, separate `render_attempts`, POSTPONED/CANCELLED status mapping and no
-v3 fallback, no approval check in V2-M1, reel format names, crest fetch time. Left for Ali: UPCOMING / STORY.
+v3 fallback, no approval check in V2-M1, reel format names, crest fetch time. UPCOMING / STORY: decided by Ali (fixtures story, below).
 
 ## Left to the builder
 
