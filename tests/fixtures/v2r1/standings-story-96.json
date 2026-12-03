@@ -1,0 +1,214 @@
+{
+ "note": "Real V2_publish_queue row 96 (STANDINGS / STORY, Ligue 1, 18 rows) and its 18 real 08_standings rows (selected columns), read once, read-only, on 3 Dec 2026. 08_standings was synced after the payload, so some points differ (the story must show the payload numbers).",
+ "queue_row": {
+  "id": 96,
+  "publish_key": "standings:61:2026-12-01:story",
+  "content_type": "STANDINGS",
+  "format": "STORY",
+  "competition_name": "Ligue 1",
+  "league_id": "61",
+  "payload_json": "{\"title\":\"Ligue 1 STANDINGS\",\"size\":\"1080x1920\",\"competition_id\":61,\"season_year\":2026,\"round\":\"Regular Season - 12\",\"group\":\"Ligue 1\",\"round_key\":\"61|2026|Regular Season - 12|Ligue 1\",\"round_order_at\":\"2026-11-28T22:45:00+03:00\",\"round_completed_at\":\"2026-11-30T00:37:00+03:00\",\"standings_synced_at\":\"2026-12-01T09:30:27.136Z\",\"rows\":[{\"rank\":1,\"team\":\"Paris Saint Germain\",\"played\":12,\"won\":9,\"drawn\":2,\"lost\":1,\"gd\":15,\"points\":29,\"form\":\"WWWWW\"},{\"rank\":2,\"team\":\"Paris FC\",\"played\":12,\"won\":7,\"drawn\":2,\"lost\":3,\"gd\":10,\"points\":23,\"form\":\"LWWWL\"},{\"rank\":3,\"team\":\"Marseille\",\"played\":12,\"won\":7,\"drawn\":0,\"lost\":5,\"gd\":9,\"points\":21,\"form\":\"WLWWW\"},{\"rank\":4,\"team\":\"Stade Brestois 29\",\"played\":12,\"won\":6,\"drawn\":3,\"lost\":3,\"gd\":8,\"points\":21,\"form\":\"WWWWL\"},{\"rank\":5,\"team\":\"Lille\",\"played\":12,\"won\":6,\"drawn\":3,\"lost\":3,\"gd\":5,\"points\":21,\"form\":\"LLWWD\"},{\"rank\":6,\"team\":\"Nice\",\"played\":12,\"won\":6,\"drawn\":2,\"lost\":4,\"gd\":5,\"points\":20,\"form\":\"WLWWW\"},{\"rank\":7,\"team\":\"Lyon\",\"played\":12,\"won\":6,\"drawn\":2,\"lost\":4,\"gd\":5,\"points\":20,\"form\":\"LWLWL\"},{\"rank\":8,\"team\":\"Monaco\",\"played\":12,\"won\":5,\"drawn\":5,\"lost\":2,\"gd\":4,\"points\":20,\"form\":\"WDDLD\"},{\"rank\":9,\"team\":\"Lens\",\"played\":12,\"won\":5,\"drawn\":2,\"lost\":5,\"gd\":5,\"points\":17,\"form\":\"WDLLW\"},{\"rank\":10,\"team\":\"Toulouse\",\"played\":12,\"won\":4,\"drawn\":5,\"lost\":3,\"gd\":2,\"points\":17,\"form\":\"WDWLD\"},{\"rank\":11,\"team\":\"Rennes\",\"played\":12,\"won\":5,\"drawn\":2,\"lost\":5,\"gd\":-1,\"points\":17,\"form\":\"LDLLW\"},{\"rank\":12,\"team\":\"Lorient\",\"played\":12,\"won\":4,\"drawn\":4,\"lost\":4,\"gd\":-1,\"points\":16,\"form\":\"LDWLD\"},{\"rank\":13,\"team\":\"Le Mans\",\"played\":12,\"won\":3,\"drawn\":5,\"lost\":4,\"gd\":-5,\"points\":14,\"form\":\"WWDLD\"},{\"rank\":14,\"team\":\"Strasbourg\",\"played\":12,\"won\":4,\"drawn\":1,\"lost\":7,\"gd\":-3,\"points\":13,\"form\":\"WLLWL\"},{\"rank\":15,\"team\":\"Estac Troyes\",\"played\":12,\"won\":3,\"drawn\":2,\"lost\":7,\"gd\":-11,\"points\":11,\"form\":\"LWLWD\"},{\"rank\":16,\"team\":\"Auxerre\",\"played\":12,\"won\":3,\"drawn\":2,\"lost\":7,\"gd\":-13,\"points\":11,\"form\":\"LDLLD\"},{\"rank\":17,\"team\":\"Angers\",\"played\":12,\"won\":2,\"drawn\":2,\"lost\":8,\"gd\":-17,\"points\":8,\"form\":\"LLLLD\"},{\"rank\":18,\"team\":\"Le Havre\",\"played\":12,\"won\":0,\"drawn\":2,\"lost\":10,\"gd\":-17,\"points\":2,\"form\":\"LLLLL\"}]}",
+  "status": "DRAFT",
+  "updated_at": "2026-12-01T11:28:55.958Z"
+ },
+ "standings": [
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 1,
+   "team_id": "85",
+   "team_name": "Paris Saint Germain",
+   "played": 12,
+   "points": 29,
+   "description": "Champions League league stage"
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 2,
+   "team_id": "114",
+   "team_name": "Paris FC",
+   "played": 12,
+   "points": 23,
+   "description": "Champions League league stage"
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 3,
+   "team_id": "81",
+   "team_name": "Marseille",
+   "played": 12,
+   "points": 21,
+   "description": "Champions League league stage"
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 4,
+   "team_id": "106",
+   "team_name": "Stade Brestois 29",
+   "played": 12,
+   "points": 21,
+   "description": " Qualifying"
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 5,
+   "team_id": "79",
+   "team_name": "Lille",
+   "played": 12,
+   "points": 21,
+   "description": "Europa League league stage"
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 6,
+   "team_id": "84",
+   "team_name": "Nice",
+   "played": 12,
+   "points": 20,
+   "description": "Play-offs"
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 7,
+   "team_id": "80",
+   "team_name": "Lyon",
+   "played": 12,
+   "points": 20,
+   "description": ""
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 8,
+   "team_id": "91",
+   "team_name": "Monaco",
+   "played": 12,
+   "points": 20,
+   "description": ""
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 9,
+   "team_id": "116",
+   "team_name": "Lens",
+   "played": 12,
+   "points": 17,
+   "description": ""
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 10,
+   "team_id": "96",
+   "team_name": "Toulouse",
+   "played": 12,
+   "points": 17,
+   "description": ""
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 11,
+   "team_id": "94",
+   "team_name": "Rennes",
+   "played": 12,
+   "points": 17,
+   "description": ""
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 12,
+   "team_id": "97",
+   "team_name": "Lorient",
+   "played": 12,
+   "points": 16,
+   "description": ""
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 13,
+   "team_id": "1298",
+   "team_name": "Le Mans",
+   "played": 12,
+   "points": 14,
+   "description": ""
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 14,
+   "team_id": "95",
+   "team_name": "Strasbourg",
+   "played": 12,
+   "points": 13,
+   "description": ""
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 15,
+   "team_id": "110",
+   "team_name": "Estac Troyes",
+   "played": 12,
+   "points": 11,
+   "description": ""
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 16,
+   "team_id": "108",
+   "team_name": "Auxerre",
+   "played": 12,
+   "points": 11,
+   "description": "Relegation Playoffs"
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 17,
+   "team_id": "77",
+   "team_name": "Angers",
+   "played": 12,
+   "points": 8,
+   "description": "Relegation"
+  },
+  {
+   "competition_id": "61",
+   "season_year": 2026,
+   "group_name": "Ligue 1",
+   "rank_position": 18,
+   "team_id": "111",
+   "team_name": "Le Havre",
+   "played": 12,
+   "points": 2,
+   "description": "Relegation"
+  }
+ ]
+}
