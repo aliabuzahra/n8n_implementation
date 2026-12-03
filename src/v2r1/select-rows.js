@@ -41,7 +41,7 @@ function validUntil(r) {
 
 const CARD_TYPES = ['UPCOMING', 'POSTPONED', 'CANCELLED', 'RESULTS'];
 const kindOf = r => {
-  const ct = ctype(r), f = fmt(r);
+  const ct = String(r.content_type || ''), f = String(r.format || ''); // exact case: the renderers compare exact strings
   if (f === 'STORY') {
     if (ct === 'STANDINGS') return 'standings_story';
     if (ct === 'UPCOMING') return upcomingStoryEnabled ? 'upcoming_story' : null;

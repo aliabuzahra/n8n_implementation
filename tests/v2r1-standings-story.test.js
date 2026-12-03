@@ -290,5 +290,13 @@ function renderExpressions() {
     await assert.rejects(runBinaryNode(EMIT, { 'Prepare Story Rows': prepared.map(json => ({ json })) }, enc), /UNKNOWN_BLOB_KEY: V2R1_STORY_404/); checks++;
   }
 
+  // kind decides too: an item of another kind is skipped even with STANDINGS/STORY fields
+  {
+    const out = await prep([q96({ queue_row_id: 1, kind: 'card' }), q96({ queue_row_id: 2, kind: 'upcoming_story' }), q96()]);
+    eq(out.map(o => [o.queue_row_id, o.action]), [[96, 'RENDER']], 'kind card / upcoming_story: no prep item');
+    const up = { queue_row_id: 3, content_type: 'UPCOMING', format: 'STORY', kind: 'upcoming_story', rows: [] };
+    const card = { queue_row_id: 4, content_type: 'RESULTS', format: 'FEED_CAROUSEL', kind: 'card', slides: [] };
+    eq(await prep([up, card]), [], 'other kinds only -> no items');
+  }
   console.log('V2-R1 standings story: ' + checks + '/' + checks + ' checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

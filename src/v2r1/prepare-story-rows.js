@@ -1,4 +1,5 @@
 // ===== V2-R1 "Prepare Story Rows": STANDINGS / STORY queue rows -> the items WF-27's render chain reads =====
+// Only Select Rows items with content_type STANDINGS and format STORY (and kind standings_story when kind is set).
 // Replaces WF-27's "Verify Fresh Table" for V2. Its RENDER items go through the copied WF-27 nodes
 // (Story Rows Ready? -> Fetch Story Crests -> Resize Crests -> Group Crests Per League -> Render Standings Story ->
 // Encode Story JPEG -> Emit Story Slide); its failure items are slide items ({action: 'FAIL', queue_row_id, slide_no: 1,
@@ -94,7 +95,7 @@ const prepare = q => {
 
 const out = [];
 for (const q of $('Select Rows').all().map(i => i.json)) {
-  if (String(q.content_type) !== 'STANDINGS' || String(q.format) !== 'STORY') continue;
+  if ((q.kind && q.kind !== 'standings_story') || String(q.content_type) !== 'STANDINGS' || String(q.format) !== 'STORY') continue;
   try {
     out.push({ json: prepare(q) });
   } catch (e) {

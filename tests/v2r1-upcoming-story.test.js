@@ -180,5 +180,13 @@ const longRow = (i, day) => ({ fixture_id: 9000 + i, home: 'Borussia Mönchengla
     const out = await run([card, { ...q91(), queue_row_id: 7, rows: [] }, standings, q91()], fx91());
     eq(out.map(o => [o.queue_row_id, o.ok]), [[7, false], [91, true]], 'mixed: only upcoming stories, in order');
   }
+  // kind decides too: an item of another kind is skipped even with UPCOMING/STORY fields
+  {
+    const other = [{ ...q91(), queue_row_id: 8, kind: 'card' }, { ...q91(), queue_row_id: 9, kind: 'standings_story' }];
+    eq(await run(other, fx91()), [], 'kind card / standings_story: no story item');
+    const st = { queue_row_id: 6, content_type: 'STANDINGS', format: 'STORY', kind: 'standings_story', rows: [] };
+    const card = { queue_row_id: 5, content_type: 'UPCOMING', format: 'FEED_CAROUSEL', kind: 'card', slides: [{ fixture_id: 1648356 }] };
+    eq((await run([card, st, q91()], fx91())).map(o => o.queue_row_id), [91], 'kind upcoming_story only');
+  }
   console.log('V2-R1 upcoming story: ' + checks + ' checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

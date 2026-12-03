@@ -3,7 +3,7 @@
 // #13243b header panel y 90-250 with an 8 px #27d7a4 left accent, alternating #13243b / #0f1d31 rows, #8fa0b8 footer),
 // drawn with V1's Barlow fonts. Header: competition crest + name + "UPCOMING FIXTURES". Body: a date line per KSA day,
 // then one row per fixture: home name + crest, kickoff "HH:MM" / "KSA" centred, away crest + name. At most 8 rows.
-// Only Select Rows items with content_type UPCOMING and format STORY are rendered here; each gives one item (slide_no 1).
+// Only Select Rows items with content_type UPCOMING and format STORY (and kind upcoming_story when kind is set) are rendered here; each gives one item (slide_no 1).
 // Names and kickoff come from the payload rows; crests and round from the 04_fixtures row (newest id per fixture_id).
 const W = 1080, H = 1920, MAX_ROWS = 8;
 const C = { bg: [11, 22, 38], green: [39, 215, 164], panel: [19, 36, 59], alt: [15, 29, 49], grey: [143, 160, 184], light: [194, 203, 216], white: [255, 255, 255], line: [29, 51, 80], disc: [27, 48, 77] };
@@ -133,7 +133,7 @@ const renderStory = async q => {
 
 const out = [];
 for (const q of $('Select Rows').all().map(i => i.json)) {
-  if (String(q.content_type) !== 'UPCOMING' || String(q.format) !== 'STORY') continue;
+  if ((q.kind && q.kind !== 'upcoming_story') || String(q.content_type) !== 'UPCOMING' || String(q.format) !== 'STORY') continue;
   const base = { queue_row_id: q.queue_row_id, slide_no: 1 };
   try {
     const r = await renderStory(q);

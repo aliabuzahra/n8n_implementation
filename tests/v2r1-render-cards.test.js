@@ -196,5 +196,14 @@ const v4Breaker = row => { const r = JSON.parse(JSON.stringify(row)); const raw 
     const out = await run([qrow(111, 'STANDINGS', [NS])], [byId(NS)]);
     eq(out[0].ok, false, 'unknown content type: ok:false');
   }
+  // Select Rows items of other kinds give no card item ($('Select Rows') returns every row, whatever the routing)
+  {
+    const up = { queue_row_id: 141, content_type: 'UPCOMING', format: 'STORY', kind: 'upcoming_story', rows: [{ fixture_id: NS }] };
+    const st = { queue_row_id: 142, content_type: 'STANDINGS', format: 'STORY', kind: 'standings_story', rows: [] };
+    const out = await run([up, qrow(143, 'UPCOMING', [NS], { kind: 'card' }), st], [byId(NS)]);
+    eq(out.map(o => o.queue_row_id), [143], 'kind upcoming_story / standings_story: no card item');
+    okCard(out[0], 'v4', 'kind card still renders');
+    eq(await run([up, st], [byId(NS)]), [], 'only story kinds -> no items');
+  }
   console.log(`V2-R1 render cards: ${checks} checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });

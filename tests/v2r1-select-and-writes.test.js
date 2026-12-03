@@ -112,6 +112,8 @@ async function testSelect() {
   eq(await select([row(8, { status: 'RENDERED' })]), [], 'no eligible rows -> no items');
   // Unrenderable combinations are not selected.
   eq(await select([row(31, { content_type: 'NEWS' }), row(32, { content_type: 'STANDINGS', format: 'FEED_CAROUSEL' })]), [], 'no renderer -> not selected');
+  // kind uses the exact strings the renderers compare, so every selected row reaches exactly one renderer
+  eq(await select([row(33, { content_type: 'STANDINGS', format: 'story' }), row(34, { content_type: 'results' })]), [], 'non-uppercase content_type/format -> not selected');
   // Bad payload_json is selected (the renderer fails it and render_attempts counts it), not silently skipped.
   const bad = await select([row(41, { content_type: 'RESULTS', payload_json: '{oops' })]);
   eq([bad.length, bad[0].slides], [1, undefined], 'unparsable payload still selected, slides undefined');

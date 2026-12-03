@@ -3,6 +3,7 @@
 // RESULTS -> v3 result; the fixture must be FT/AET/PEN in 04_fixtures. Every slide gives one item, ok:true or ok:false.
 // v4 context is assembled like WF-17 "Build v4 Context" from Read Standings / Read Team Codes / Read H2H Cache (no API calls).
 // Crests, JPEG quality loop, sha256: src/v2r1/glue-common.js (node code = core + glue-common + this file).
+// Select Rows items of another kind (upcoming_story, standings_story) are skipped: $('Select Rows') returns every row.
 const STATUS_V4 = { ABD: 'CANC', AWD: 'CANC', WO: 'CANC', INT: 'SUSP' };
 const NOT_PLAYED = ['PST', 'CANC', 'ABD', 'AWD', 'WO', 'INT', 'SUSP', 'TBD'];
 const fixtures = all('Read Fixtures'), standings = all('Read Standings'), teamCodes = all('Read Team Codes'), h2hCache = all('Read H2H Cache');
@@ -83,6 +84,7 @@ const renderSlide = async (q, slide, idx, total) => {
 
 const out = [];
 for (const q of $('Select Rows').all().map(i => i.json)) {
+  if (q.kind && q.kind !== 'card') continue; // $('Select Rows') returns every row, whatever the routing
   let slides = q.slides;
   if (typeof slides === 'string') slides = safe(() => JSON.parse(slides));
   if (!Array.isArray(slides) || !slides.length) { out.push({ json: { queue_row_id: q.queue_row_id, slide_no: 1, ok: false, error: 'NO_SLIDES' } }); continue; }
