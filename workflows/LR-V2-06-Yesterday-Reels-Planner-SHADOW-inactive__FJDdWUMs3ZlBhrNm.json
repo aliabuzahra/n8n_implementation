@@ -1,0 +1,631 @@
+{
+  "id": "FJDdWUMs3ZlBhrNm",
+  "name": "LR V2-06 — Yesterday Reels Planner (SHADOW, inactive)",
+  "description": "SHADOW planner (inactive). Daily 10:00 Riyadh: yesterday's finished matches -> TOP_RESULTS + BIGGEST_SHOCK reel DRAFT dry_run rows in V2_publish_queue. Quarantines score/event mismatches. No render or publishing.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "8138dac3-82bf-4d50-85e3-56509e37d3cf",
+  "activeVersionId": null,
+  "createdAt": "2026-12-01T04:28:43.799Z",
+  "updatedAt": "2026-12-01T22:34:53.879Z",
+  "tags": [],
+  "settings": {
+    "saveManualExecutions": true,
+    "executionTimeout": 300,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "684d89d5-6b27-4237-9c24-6ce6abc2a0ff",
+      "name": "Manual Dry Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "61a4ea2b-babb-4d31-8eb0-1c396ab2b4d4",
+      "name": "Schedule 10:00 Riyadh (inactive until approved)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "03299b8f-2f00-46d9-83ce-4e112abed7eb",
+      "name": "Prepare Window",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// V2-06: yesterday's Riyadh day and the read windows.\nconst OFF = 3 * 3600000, now = Date.now();\nconst today = new Date(now + OFF).toISOString().slice(0, 10);\nconst day = new Date(Date.parse(today + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);\nreturn [{ json: {\n  day,\n  // kickoff_at is stored with mixed offsets (+00:00 / +03:00), so the table filter takes a wide text window and\n  // Plan Reels keeps exactly the Riyadh day.\n  fx_from: new Date(Date.parse(day) - 86400000).toISOString().slice(0, 10), fx_to: new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10),\n  synced_from: new Date(Date.parse(day + 'T00:00:00+03:00') - 6 * 3600000).toISOString(),\n  pub_from: new Date(now - 86400000).toISOString(),\n  q_from: new Date(now + OFF - 2 * 86400000).toISOString().slice(0, 10),\n  safety: 'SHADOW: plans only, no platform or render calls',\n} }];\n"
+      }
+    },
+    {
+      "id": "d9c2ca56-c0e3-4eb9-8aa9-dfe5da261412",
+      "name": "Read V2 Settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bl0jvgb6SXRemPcx"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "03ea406a-3bad-439d-ae40-bc6c4043bb92",
+      "name": "Read Enabled Seasons",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "HGcZY5GdMzcu7cDS"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "6c61a711-6a2d-4a65-8619-32b0175c261b",
+      "name": "Read Fixtures Window",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "gte",
+              "keyValue": "={{ $('Prepare Window').first().json.fx_from }}"
+            },
+            {
+              "keyName": "kickoff_at",
+              "condition": "lt",
+              "keyValue": "={{ $('Prepare Window').first().json.fx_to }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "62382655-32c6-4a34-a54a-91a31e739290",
+      "name": "Read Match Events",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "AJiefeycRN7rKKNX"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "last_synced_at",
+              "condition": "gte",
+              "keyValue": "={{ $('Prepare Window').first().json.synced_from }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "644b8f1b-8da4-4b8c-9223-409ce5e0ef56",
+      "name": "Read Match Statistics",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        1320,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CCFLzChEcAtRuK5e"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "last_synced_at",
+              "condition": "gte",
+              "keyValue": "={{ $('Prepare Window').first().json.synced_from }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a9f2e44e-d4d5-47d1-bab6-9cc4d06dee0b",
+      "name": "Read Standings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        1540,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "zOfDyM5LURQBGcfk"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "752250bd-f218-4343-9c07-ba76ce939cf6",
+      "name": "Read V1 Publications 24h",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        1760,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "createdAt",
+              "condition": "gte",
+              "keyValue": "={{ $('Prepare Window').first().json.pub_from }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "68a73388-30f2-4e01-884f-11c43135ff25",
+      "name": "Read Existing V2 Items",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        1980,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "slot_date_riyadh",
+              "condition": "gte",
+              "keyValue": "={{ $('Prepare Window').first().json.q_from }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a43ebaad-08a1-4b2f-b974-bafbd0b30784",
+      "name": "Plan Reels",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// V2-06 Yesterday Reels planner (SHADOW). Built from WF-36 (Yesterday Reels MVP), generalised:\n// - every enabled competition, no hard-coded clubs: \"big\" comes from the competition priority in 02_competition_seasons,\n//   an upset from the league table (winner ranked >= UPSET_GAP places below the loser in 08_standings);\n// - a match is used only when its goal events add up to the final score (otherwise quarantined, as in WF-36);\n// - plans two 9:16 reels per Riyadh day as DRAFT, dry_run rows in V2_publish_queue: TOP_RESULTS (up to 5 matches)\n//   and BIGGEST_SHOCK (1 match). The render spec (Shotstack-style edit) rides in payload_json for the V2 renderer.\n// Never calls a platform or a renderer. Counts toward the shared V1 + V2 daily cap.\nconst S = Object.fromEntries($('Read V2 Settings').all().map(i => [i.json.setting_key, i.json.setting_value]));\nconst mode = String(S.mode || 'SHADOW');\nconst CAP = Number(S.ig_daily_cap || 50);\nconst TOP_N = Number(S.reels_top_results || 5), MIN_MATCHES = Number(S.reels_min_matches || 3), UPSET_GAP = Number(S.reels_upset_rank_gap || 8);\nconst w = $('Prepare Window').first().json, day = w.day;\nconst now = Date.now(), OFF = 3 * 3600000, iso = new Date(now).toISOString();\nconst ksa = ms => new Date(ms + OFF).toISOString();\nconst runId = 'V2-06_' + ksa(now).slice(0, 19).replace(/[^0-9]/g, '') + '_' + $execution.id;\nconst rows = n => $(n).all().map(i => i.json).filter(r => r && Object.keys(r).length);\n\nconst seasons = rows('Read Enabled Seasons').filter(s => String(s.is_enabled) === 'true');\nconst enabled = new Map(seasons.map(s => [String(s.competition_id), s]));\nconst prio = cid => Number((enabled.get(String(cid)) || {}).priority ?? 99);\nconst compName = cid => (enabled.get(String(cid)) || {}).competition_name || ('Competition ' + cid);\nconst fixtures = rows('Read Fixtures Window').filter(f => enabled.has(String(f.competition_id))\n  && ['FT', 'AET', 'PEN'].includes(String(f.match_status || '').toUpperCase())\n  && f.home_goals !== null && f.away_goals !== null && Number.isFinite(Number(f.home_goals)) && Number.isFinite(Number(f.away_goals))\n  && ksa(Date.parse(f.kickoff_at)).slice(0, 10) === day);\nconst ids = new Set(fixtures.map(f => String(f.fixture_id)));\nconst events = rows('Read Match Events').filter(e => ids.has(String(e.fixture_id)) && e.is_current !== false);\nconst stats = rows('Read Match Statistics').filter(s => ids.has(String(s.fixture_id)));\nconst table = new Map(rows('Read Standings').map(r => [String(r.competition_id) + '|' + String(r.team_id), Number(r.rank_position)]));\n\nconst results = [];\nfor (const f of fixtures) {\n  const unique = new Map();\n  for (const e of events.filter(e => String(e.fixture_id) === String(f.fixture_id))) {\n    const k = [e.match_minute, e.added_time_minutes || 0, e.event_type, e.event_detail, e.team_id, e.player_id].join('|');\n    if (!unique.has(k)) unique.set(k, e);\n  }\n  const goals = [...unique.values()].filter(e => String(e.event_type).toLowerCase() === 'goal' && !/cancelled|disallowed|missed penalty|penalty missed|penalty saved|no goal/i.test(String(e.event_detail || '')));\n  const hg = Number(f.home_goals), ag = Number(f.away_goals);\n  const home = goals.filter(e => String(e.team_id) === String(f.home_team_id) || String(e.team_name) === String(f.home_team_name)).length;\n  const reconciled = home === hg && goals.length - home === ag;\n  const st = (team, type) => (stats.find(s => String(s.team_id) === String(team) && s.statistic_type === type) || {}).statistic_value ?? null;\n  const margin = Math.abs(hg - ag), total = hg + ag, late = goals.some(e => Number(e.match_minute) >= 80);\n  const rh = table.get(String(f.competition_id) + '|' + String(f.home_team_id)), ra = table.get(String(f.competition_id) + '|' + String(f.away_team_id));\n  const winnerRank = hg > ag ? rh : ag > hg ? ra : null, loserRank = hg > ag ? ra : ag > hg ? rh : null;\n  const upset = Number.isFinite(winnerRank) && Number.isFinite(loserRank) && winnerRank - loserRank >= UPSET_GAP;\n  const big = Math.max(8, 32 - 3 * Math.min(prio(f.competition_id), 8));\n  const importance = Math.min(100, big + Math.min(total, 10) * 3 + Math.min(margin, 8) * 4 + (late ? 8 : 0) + (upset ? 10 : 0));\n  const shockScore = (upset ? 60 + Math.min(winnerRank - loserRank, 15) * 2 : 0) + Math.min(margin, 9) * 5 + Math.min(total, 10) * 2 + (late ? 3 : 0);\n  results.push({\n    fixture_id: Number(f.fixture_id), competition_id: Number(f.competition_id), competition: compName(f.competition_id),\n    home: f.home_team_name, away: f.away_team_name, home_goals: hg, away_goals: ag, reconciled,\n    warning: reconciled ? null : 'GOAL_EVENTS_SCORE_MISMATCH_REQUIRES_SOURCE_REVIEW',\n    goals: reconciled ? goals.sort((a, b) => Number(a.match_minute) - Number(b.match_minute)).map(e => ({ minute: e.match_minute, team: e.team_name, player: e.player_name })) : [],\n    stats: { home_shots: st(f.home_team_id, 'Total Shots'), away_shots: st(f.away_team_id, 'Total Shots'), home_xg: st(f.home_team_id, 'expected_goals'), away_xg: st(f.away_team_id, 'expected_goals') },\n    importance, shockScore, upset, ranks: { home: rh ?? null, away: ra ?? null },\n    category: upset ? 'UPSET' : margin >= 5 ? 'SCORELINE_SHOCK' : total >= 5 ? 'GOAL_FEST' : 'NOTABLE_RESULT',\n  });\n}\nconst safe = results.filter(r => r.reconciled);\nconst top = safe.slice().sort((a, b) => b.importance - a.importance || a.fixture_id - b.fixture_id).slice(0, TOP_N);\nconst shock = safe.slice().filter(r => r.category !== 'NOTABLE_RESULT').sort((a, b) => b.shockScore - a.shockScore || b.importance - a.importance || a.fixture_id - b.fixture_id)[0];\nconst line = r => `${r.home} ${r.home_goals}–${r.away_goals} ${r.away}`;\nconst reels = [];\nif (top.length >= MIN_MATCHES) reels.push({ type: 'TOP_RESULTS', fixtures: top, scenes: [{ text: 'YESTERDAY IN FOOTBALL', seconds: 2 }, ...top.map((r, i) => ({ text: line(r), sub: `${r.competition} · ${String(i + 1).padStart(2, '0')} / ${String(top.length).padStart(2, '0')}`, fixture_id: r.fixture_id, seconds: 4 })), { text: 'Follow @leaguesroundup', seconds: 3 }], caption: `Yesterday in football (${day}): ${top.map(line).join(' · ')}` });\nif (shock) reels.push({ type: 'BIGGEST_SHOCK', fixtures: [shock], scenes: [{ text: shock.upset ? 'GIANTS STUNNED!' : shock.category === 'GOAL_FEST' ? 'WHAT A GAME!' : 'UNBELIEVABLE SCORELINE!', seconds: 3 }, { text: line(shock), sub: shock.competition, fixture_id: shock.fixture_id, seconds: 6 }, { text: shock.goals.length ? `Key goal: ${shock.goals.at(-1).player} ${shock.goals.at(-1).minute}′` : 'FULL TIME', seconds: 5 }, { text: 'Which result shocked you most? @leaguesroundup', seconds: 4 }], caption: `Biggest shock of ${day}: ${line(shock)} (${shock.competition})` });\n\n// Cap and duplicates: same rules as V2-02 (V1 publications + V2 rows in the last 24h; publish_key is the identity).\nconst v1Used = rows('Read V1 Publications 24h').filter(p => p.publication_status === 'PUBLISHED' && now - Date.parse(p.published_at || p.created_at || 0) <= 86400000).length;\nconst existing = rows('Read Existing V2 Items').filter(r => r.publish_key);\nconst existingKeys = new Set(existing.map(r => r.publish_key));\nconst v2Used = existing.filter(r => r.platform === 'INSTAGRAM' && r.status !== 'FAILED' && String(r.is_test) !== 'true' && String(r.counts_toward_cap) !== 'false' && now - Date.parse(r.created_at || r.createdAt || 0) <= 86400000).length;\nlet capLeft = Math.max(0, CAP - v1Used - v2Used);\nconst items = [], skipped = [];\nfor (const r of reels) {\n  const key = `reels:all:${day}:${r.type.toLowerCase()}`;\n  if (existingKeys.has(key)) { skipped.push({ publish_key: key, reason: 'ALREADY_PLANNED' }); continue; }\n  if (capLeft < 1) { skipped.push({ publish_key: key, reason: 'DAILY_CAP' }); continue; }\n  capLeft--;\n  const ids = r.fixtures.map(x => x.fixture_id);\n  items.push({\n    publish_key: key, unique_key: 'instagram|' + key, content_type: 'REEL_' + r.type, platform: 'INSTAGRAM', format: 'REEL_9x16',\n    league_id: r.fixtures.length === 1 ? String(r.fixtures[0].competition_id) : 'all', competition_name: r.fixtures.length === 1 ? r.fixtures[0].competition : 'All competitions',\n    slot_date_riyadh: day, slot_key: 'REELS_' + r.type, part_no: 1, part_total: 1, fixture_ids: JSON.stringify(ids), item_count: ids.length,\n    payload_json: JSON.stringify({ size: '1080x1920', duration_s: r.scenes.reduce((a, s) => a + s.seconds, 0), scenes: r.scenes, matches: r.fixtures, safe_area: { top_px: 250, bottom_px: 400 }, renderer: 'V2-R1 (planned)', source: 'V2-06' }),\n    caption: r.caption.slice(0, 2000), status: 'DRAFT', status_reason: 'PLANNED_SHADOW', mode, dry_run: true, is_test: $execution.mode !== 'production', counts_toward_cap: true,\n    priority: 5, revision: 1, attempt_count: 0, max_attempts: 3, scheduled_at: day + 'T' + (r.type === 'TOP_RESULTS' ? '10:00' : '13:00') + ':00+03:00', plan_run_id: runId, created_at: iso, updated_at: iso,\n  });\n}\nconst quarantined = results.filter(r => !r.reconciled).map(r => ({ fixture_id: r.fixture_id, warning: r.warning }));\nconst summary = { run_id: runId, mode, day, finished_fixtures: fixtures.length, usable: safe.length, quarantined, top: top.map(r => r.fixture_id), shock: shock ? shock.fixture_id : null, skipped, cap: { cap: CAP, v1_used_24h: v1Used, v2_used_24h: v2Used, left_after_plan: capLeft }, publish_calls: 0, render_calls: 0 };\nreturn [{ json: { run: { run_id: runId, workflow: 'V2-06 Yesterday Reels Planner', mode, started_at: iso, finished_at: new Date().toISOString(), planned_count: items.length, skipped_count: skipped.length + quarantined.length, cap_remaining: capLeft, summary_json: JSON.stringify(summary) }, items } }];\n"
+      }
+    },
+    {
+      "id": "7bd50ddd-71ce-4a9f-a636-0089d98148b3",
+      "name": "Log Run (v2_runs)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2420,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "6iHNKrmxmeTjKWIv",
+          "cachedResultName": "v2_runs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "run_id": "={{ $('Plan Reels').first().json.run.run_id }}",
+            "workflow": "={{ $('Plan Reels').first().json.run.workflow }}",
+            "mode": "={{ $('Plan Reels').first().json.run.mode }}",
+            "started_at": "={{ $('Plan Reels').first().json.run.started_at }}",
+            "finished_at": "={{ $('Plan Reels').first().json.run.finished_at }}",
+            "planned_count": "={{ $('Plan Reels').first().json.run.planned_count }}",
+            "skipped_count": "={{ $('Plan Reels').first().json.run.skipped_count }}",
+            "cap_remaining": "={{ $('Plan Reels').first().json.run.cap_remaining }}",
+            "summary_json": "={{ $('Plan Reels').first().json.run.summary_json }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "492fb536-6f20-4c95-b919-164153b04cd0",
+      "name": "Explode Planned Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "executeOnce": true,
+      "position": [
+        2640,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return ($('Plan Reels').first().json.items || []).map(j => ({ json: j }));"
+      }
+    },
+    {
+      "id": "668f82c1-d7af-47ce-a789-71a7d5ad4a29",
+      "name": "Upsert V2_publish_queue (DRAFT, dry_run)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2860,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "publish_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.publish_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      }
+    },
+    {
+      "id": "e5e65e1c-4c5f-44d0-b24e-c32c093aac64",
+      "name": "Build State Transitions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const run = $('Plan Reels').first().json.run; const at = new Date().toISOString(); return $('Explode Planned Items').all().map(i => ({ json: { transition_key: i.json.publish_key + '|NEW>DRAFT|' + run.run_id, publish_key: i.json.publish_key, from_status: 'NEW', to_status: 'DRAFT', actor: run.workflow, reason: 'planned (shadow, dry_run)', run_id: run.run_id, at, details_json: JSON.stringify({ item_count: i.json.item_count, format: i.json.format }) } }));"
+      }
+    },
+    {
+      "id": "475f57b1-5c2c-40d0-9e96-ba7708a5acd5",
+      "name": "Insert v2_state_transitions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3300,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WQ9IX7oTdOOWJjjt",
+          "cachedResultName": "v2_state_transitions"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      }
+    },
+    {
+      "id": "a55fb662-c699-4dc3-96cf-aaa3df6c292c",
+      "name": "About V2-06",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        -340
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 320,
+        "content": "## V2-06 Yesterday Reels Planner (SHADOW)\nINACTIVE. Replaces WF-36 (Yesterday Reels MVP) in V2.\nDaily 10:00 Riyadh: yesterday's finished matches in enabled competitions -> two 9:16 reels as DRAFT, dry_run rows in V2_publish_queue: TOP_RESULTS (up to 5) and BIGGEST_SHOCK (1).\nOnly matches whose goal events add up to the score. Upset = winner >= 8 table places below the loser. Shared V1 + V2 daily cap. No render, no platform calls.\nOptional V2_settings: reels_top_results, reels_min_matches, reels_upset_rank_gap.\nSource: n8n_implementation/src/v2/, tests/v2-06.test.js"
+      }
+    }
+  ],
+  "connections": {
+    "Prepare Window": {
+      "main": [
+        [
+          {
+            "node": "Read V2 Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read V2 Settings": {
+      "main": [
+        [
+          {
+            "node": "Read Enabled Seasons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Enabled Seasons": {
+      "main": [
+        [
+          {
+            "node": "Read Fixtures Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Fixtures Window": {
+      "main": [
+        [
+          {
+            "node": "Read Match Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Match Events": {
+      "main": [
+        [
+          {
+            "node": "Read Match Statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Match Statistics": {
+      "main": [
+        [
+          {
+            "node": "Read Standings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Standings": {
+      "main": [
+        [
+          {
+            "node": "Read V1 Publications 24h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read V1 Publications 24h": {
+      "main": [
+        [
+          {
+            "node": "Read Existing V2 Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing V2 Items": {
+      "main": [
+        [
+          {
+            "node": "Plan Reels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Reels": {
+      "main": [
+        [
+          {
+            "node": "Log Run (v2_runs)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Run (v2_runs)": {
+      "main": [
+        [
+          {
+            "node": "Explode Planned Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explode Planned Items": {
+      "main": [
+        [
+          {
+            "node": "Upsert V2_publish_queue (DRAFT, dry_run)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert V2_publish_queue (DRAFT, dry_run)": {
+      "main": [
+        [
+          {
+            "node": "Build State Transitions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build State Transitions": {
+      "main": [
+        [
+          {
+            "node": "Insert v2_state_transitions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Dry Run": {
+      "main": [
+        [
+          {
+            "node": "Prepare Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule 10:00 Riyadh (inactive until approved)": {
+      "main": [
+        [
+          {
+            "node": "Prepare Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "LR V2 (shadow)",
+  "published_same_as_draft": false
+}

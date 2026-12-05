@@ -1,0 +1,129 @@
+{
+  "id": "eCD4YLeC7sGIsiWt",
+  "name": "WF-C02 — Global Error Handler",
+  "description": "Normalize execution and trigger failures, then persist through WF-C01. No external alerts.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "15df43b1-ac06-451a-ade4-7d2069120db9",
+  "activeVersionId": "15df43b1-ac06-451a-ade4-7d2069120db9",
+  "createdAt": "2026-10-21T18:47:25.649Z",
+  "updatedAt": "2026-11-06T18:54:56.967Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 60,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a7da0cab-7314-4fb9-8faa-26b420b4996a",
+      "name": "On Workflow Failure"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const out=[];\nconst INTEGRITY=/Concurrent .* change; retry reconciliation|Persistence count mismatch|Save count mismatch|Source completion count mismatch/i;\nfor(let i=0;i<$input.all().length;i++){\n const d=$input.all()[i].json||{};\n if(!d.execution&&!d.trigger&&!d.error)continue;\n const execution=d.execution??{},trigger=d.trigger??{},error=execution.error??trigger.error??d.error??{};\n const msg=String(error.message??error.cause?.message??'Workflow failed');\n // Integrity guards abort a run on purpose and the next run retries. Log them as WARN (not ERROR) instead of dropping them,\n // so repeated guard trips are visible and countable. Changed 2026-11-06.\n const integrity=INTEGRITY.test(msg);\n const level=integrity?'WARN':'ERROR';\n out.push({json:{execution_id:String(execution.id??''),workflow_name:String(d.workflow?.name??'Unknown'),level,event_type:level,message:integrity?'Integrity guard tripped (run aborted, next run retries): '+msg:msg,records_processed:0,entity_id:String(d.workflow?.id??''),details:{source:'n8n On Workflow Failure',integrity_guard:integrity,workflow_id:String(d.workflow?.id??''),last_node:String(execution.lastNodeExecuted??error.node?.name??''),error_name:String(error.name??''),error_description:String(error.description??''),execution_url:String(execution.url??''),retry_of:String(execution.retryOf??''),failure_stage:d.execution?'EXECUTION':'TRIGGER',execution_mode:String(execution.mode??trigger.mode??'')}},pairedItem:{item:i}});\n}\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "8c3c635a-a40a-4c32-8c1e-b30977aabe0d",
+      "name": "Normalize Failure Context"
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn",
+          "cachedResultName": "WF-C01 — Centralized Logging"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "6c740e54-e679-4f5d-ac7a-7b5991fe59df",
+      "name": "Persist Error via WF-C01"
+    },
+    {
+      "id": "7b240b09-e5bd-40ba-b260-4ae708a69bd8",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 260,
+        "content": "## WF-C02 — Global Error Handler\n**Purpose:** Error workflow for all production workflows: normalizes failures and persists them via WF-C01 into 15_system_logs. No external alerts.\n\n**Trigger:** Error Trigger\n\n**Calls:** WF-C01\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "On Workflow Failure": {
+      "main": [
+        [
+          {
+            "node": "Normalize Failure Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Failure Context": {
+      "main": [
+        [
+          {
+            "node": "Persist Error via WF-C01",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "8572bf64-1f80-4440-b34c-e5f5c488365a",
+      "name": "Normalize and Persist Failure",
+      "nodeIds": [
+        "8c3c635a-a40a-4c32-8c1e-b30977aabe0d",
+        "6c740e54-e679-4f5d-ac7a-7b5991fe59df"
+      ],
+      "description": "Handle execution and trigger failures using the shared logger."
+    }
+  ],
+  "folder": "06 Core Services (WF-C)",
+  "published_same_as_draft": true
+}

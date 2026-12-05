@@ -1,0 +1,511 @@
+{
+  "id": "umDHObrNW7C8f7vi",
+  "name": "LR V2-02 — Results Planner (SHADOW, inactive)",
+  "description": "SHADOW planner (inactive). Results right after FT; grouped when >10 fixtures/competition/day. Writes DRAFT dry_run rows to V2_publish_queue only. No publishing.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "7dbb9ba6-4bdc-4661-85ae-caf1bcecfc75",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T12:36:32.294Z",
+  "updatedAt": "2026-11-18T16:37:10.389Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "executionTimeout": 300
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "ed77e1cf-abfc-4355-9826-922d7d6f8b29",
+      "name": "Manual Dry Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "20d751ea-8513-496c-8dee-c4a43e768923",
+      "name": "Prepare Window",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const OFF=3*3600000; const f = ms => new Date(ms+OFF).toISOString().slice(0,19)+'+03:00'; const now=Date.now(); const today=new Date(now+OFF).toISOString().slice(0,10); const q_from=new Date(now+OFF-2*86400000).toISOString().slice(0,10); return [{ json: { fx_from: f(now-36*3600000), fx_to: f(now+24*3600000), pub_from: new Date(now-86400000).toISOString(), q_from, safety: 'SHADOW: no platform calls in this workflow' } }];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "252db84a-601c-4efc-a856-6c919ae82223",
+      "name": "Schedule (inactive until approved)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/10 * * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d293c02f-edef-4409-b3e4-6a5c31fe4156",
+      "name": "Read V2 Settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bl0jvgb6SXRemPcx",
+          "cachedResultName": "V2_settings"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "dae496d0-f4af-439e-926d-20e344627618",
+      "name": "Read Enabled Seasons",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "HGcZY5GdMzcu7cDS",
+          "cachedResultName": "02_competition_seasons"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "0e5d3d38-1921-4d8d-a463-88c11d96c19f",
+      "name": "Read Fixtures Window",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Aj3qo0erZYZh5cEF",
+          "cachedResultName": "04_fixtures"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "gte",
+              "keyValue": "={{ $('Prepare Window').first().json.fx_from }}"
+            },
+            {
+              "keyName": "kickoff_at",
+              "condition": "lt",
+              "keyValue": "={{ $('Prepare Window').first().json.fx_to }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "e286bbeb-90b9-4f2c-967e-cbd0616accf1",
+      "name": "Read V1 Publications 24h",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "O3O8yARWuWesw7PN",
+          "cachedResultName": "13_publications"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a91f8fa1-1e45-4b56-b2c3-17597cb34a62",
+      "name": "Read Existing V2 Items",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "slot_date_riyadh",
+              "condition": "gte",
+              "keyValue": "={{ $('Prepare Window').first().json.q_from }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "debd83b1-6b40-4e06-954c-04183c0a9989",
+      "name": "Plan Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// V2-02 Results planner (SHADOW). Right after full time; if a competition has > threshold fixtures on one\n// Riyadh day, the day is split by kickoff time into balanced posts of <= MAX_SLIDES images (dayPlan). Plans only; never calls any platform.\n// CANC/ABD/AWD/WO/SUSP (V2_settings.cancelled_statuses): ONE combined CANCELLED post per Riyadh day, planned after the day's last match has ended (Ali 2026-11-10).\n// >10 fixtures for one competition in a day: balanced posts by kickoff time, each <= 20 images (see dayPlan).\n// Guard: exclude only the fixture itself (not finished / postponed / already planned); never block a competition.\nconst S = Object.fromEntries($('Read V2 Settings').all().map(i => [i.json.setting_key, i.json.setting_value]));\nconst mode = String(S.mode || 'SHADOW');\nconst CAP = Number(S.ig_daily_cap || 50), MAX_SLIDES = Number(S.max_slides || 20), SAFE_SLIDES = Number(S.safe_slides || 10);\nconst TH = Number(S.results_group_threshold || 10);\nconst GROUP_MAX_WAIT_MIN = 45;     // a part goes out when all of its matches are final, or 45 min after its LAST finished match (LR-009 AC3)\nconst CATCHUP_MAX_MIN = 480;       // same 8h catch-up window as V1\nconst now = Date.now(), OFF = 3 * 3600000;\nconst ksa = ms => new Date(ms + OFF).toISOString();\nconst ksaDay = ms => ksa(ms).slice(0, 10);\nconst runId = 'V2-02_' + ksa(now).slice(0, 19).replace(/[^0-9]/g, '') + '_' + $execution.id;\nconst NAMES = {\"39\":\"Premier League\",\"307\":\"Roshn Saudi League\",\"2\":\"UEFA Champions League\",\"140\":\"La Liga\",\"135\":\"Serie A\",\"78\":\"Bundesliga\",\"61\":\"Ligue 1\",\"3\":\"UEFA Europa League\",\"848\":\"UEFA Conference League\",\"531\":\"UEFA Super Cup\",\"45\":\"FA Cup\",\"143\":\"Copa del Rey\",\"137\":\"Coppa Italia\",\"81\":\"DFB Pokal\",\"66\":\"Coupe de France\",\"48\":\"EFL Cup\",\"40\":\"EFL Championship\",\"5\":\"UEFA Nations League\",\"36\":\"AFCON Qualifiers\",\"536\":\"CONCACAF Nations League\",\"10\":\"International Friendlies\"};\nconst seasons = $('Read Enabled Seasons').all().map(i => i.json).filter(s => String(s.is_enabled) === 'true');\nconst enabled = new Map(seasons.map(s => [String(s.competition_id), s]));\nconst name = cid => NAMES[String(cid)] || (enabled.get(String(cid)) || {}).competition_name || ('Competition ' + cid);\nconst rank = cid => Number((enabled.get(String(cid)) || {}).priority ?? 99);\nconst existing = $('Read Existing V2 Items').all().map(i => i.json).filter(r => r.publish_key);\nconst existingKeys = new Set(existing.map(r => r.publish_key));\nconst planned = new Set();\nfor (const r of existing) if (r.content_type === 'RESULTS') { try { JSON.parse(r.fixture_ids || '[]').forEach(f => planned.add(Number(f))); } catch (e) {} }\nconst v1Used = $('Read V1 Publications 24h').all().map(i => i.json).filter(p => p.publication_id || p.platform_post_id).filter(p => now - Date.parse(p.published_at || p.created_at || 0) <= 86400000).length;\nconst v2Used = existing.filter(r => r.platform === 'INSTAGRAM' && r.status !== 'FAILED' && String(r.is_test) !== 'true' && String(r.counts_toward_cap) !== 'false' && now - Date.parse(r.created_at || r.createdAt || 0) <= 86400000).length;\nlet capLeft = Math.max(0, CAP - v1Used - v2Used);\nconst FINAL = new Set(['FT', 'AET', 'PEN']), DEAD = new Set(['PST', 'CANC', 'ABD', 'SUSP', 'AWD', 'WO']);\nconst fixtures = $('Read Fixtures Window').all().map(i => i.json).filter(f => f.fixture_id && enabled.has(String(f.competition_id)) && Number.isFinite(Date.parse(f.kickoff_at)));\nconst obj = v => { try { return typeof v === 'string' ? JSON.parse(v) : (v || {}); } catch (e) { return {}; } };\nconst endMs = f => { const st = String(f.match_status).toUpperCase(); const extra = st === 'FT' ? 0 : (st === 'AET' ? 35 : 50); const sh = Number(obj(f.raw_json)?.fixture?.periods?.second); return (Number.isFinite(sh) && sh > 0) ? sh * 1000 + (52 + extra) * 60000 : Date.parse(f.kickoff_at) + (112 + extra) * 60000; };\n// fixtures per competition per Riyadh day (postponed/cancelled not counted)\nconst dayCount = new Map();\nfor (const f of fixtures) { if (DEAD.has(String(f.match_status ?? '').toUpperCase())) continue; const k = f.competition_id + '|' + ksaDay(Date.parse(f.kickoff_at)); dayCount.set(k, (dayCount.get(k) || 0) + 1); }\nconst excluded = [];\nconst evenChunks = (arr, max) => { const n = Math.ceil(arr.length / max) || 1, size = Math.ceil(arr.length / n); const out = []; for (let i = 0; i < n; i++) out.push(arr.slice(i * size, (i + 1) * size)); return out.filter(c => c.length); };\nconst slide = f => ({ fixture_id: Number(f.fixture_id), home: f.home_team_name, away: f.away_team_name, score: `${f.home_goals ?? '?'}-${f.away_goals ?? '?'}`, status: f.match_status, kickoff_ksa: ksa(Date.parse(f.kickoff_at)).slice(0, 16).replace('T', ' ') });\nconst iso = new Date(now).toISOString();\nconst stOf = f => String(f.match_status ?? '').toUpperCase();\nconst kt = f => ksa(Date.parse(f.kickoff_at)).slice(11, 16).replace(':', '');\n// Day plan per competition (Ali 2026-11-10): <= TH fixtures that day -> one post per match right after FT.\n// > TH -> the whole day's (non-dead) fixtures are split by kickoff time into n = ceil(total/MAX_SLIDES) balanced posts,\n// each <= MAX_SLIDES images; kickoff slots are kept together unless one slot alone exceeds the size, then split evenly.\n// A part goes out when all of its fixtures are final (or GROUP_MAX_WAIT_MIN after its last finished match, with what is done).\n// LR-009 (AC2): exactly n = ceil(total/MAX_SLIDES) parts, each <= MAX_SLIDES, contiguous in kickoff order.\n// Units = kickoff slots (a slot bigger than target is first split evenly). Units stay together whenever n parts allow it\n// (smallest possible largest part, then larger earlier parts); otherwise fixture-level split with the fewest cuts inside a kickoff slot.\nconst cutInto = (units, n, cost) => {\n  const U = units.length; if (U < n) return null;\n  const sz = units.map(u => u.length), pre = [0]; for (const s of sz) pre.push(pre[pre.length - 1] + s);\n  const total = pre[U], INF = 1e9; let best = null;\n  for (let M = Math.ceil(total / n); M <= MAX_SLIDES; M++) {\n    const f = Array.from({ length: n + 1 }, () => new Array(U + 1).fill(INF)); f[0][U] = 0;\n    for (let k = 1; k <= n; k++) for (let j = U - 1; j >= 0; j--) for (let e = j + 1; e <= U && pre[e] - pre[j] <= M; e++) { const r = f[k - 1][e]; if (r >= INF) continue; const c = r + (e < U ? cost(e) : 0); if (c < f[k][j]) f[k][j] = c; }\n    if (f[n][0] < INF && (!best || f[n][0] < best.cuts)) best = { M, cuts: f[n][0], f };\n    if (best && best.cuts === 0) break;\n  }\n  if (!best) return null;\n  const { M, f } = best; let budget = best.cuts, j = 0; const parts = [];\n  for (let k = n; k >= 1; k--) {\n    let pick = -1;\n    for (let e = U; e > j; e--) { if (pre[e] - pre[j] > M) continue; if (k === 1 && e !== U) continue; const c = (e < U ? cost(e) : 0); if (f[k - 1][e] + c <= budget) { pick = e; budget -= c; break; } }\n    if (pick < 0) return null;\n    parts.push([].concat(...units.slice(j, pick))); j = pick;\n  }\n  return parts;\n};\nconst dayPlan = (list) => {\n  const sorted = [...list].sort((a, b) => Date.parse(a.kickoff_at) - Date.parse(b.kickoff_at) || Number(a.fixture_id) - Number(b.fixture_id));\n  const n = Math.ceil(sorted.length / MAX_SLIDES) || 1, target = Math.ceil(sorted.length / n);\n  const slots = []; for (const f of sorted) { const last = slots[slots.length - 1]; if (last && kt(last[0]) === kt(f)) last.push(f); else slots.push([f]); }\n  const units = []; for (const sl of slots) { if (sl.length > target) evenChunks(sl, target).forEach(c => units.push(c)); else units.push(sl); }\n  return cutInto(units, n, () => 0) || cutInto(sorted.map(f => [f]), n, e => (kt(sorted[e - 1]) === kt(sorted[e]) ? 1 : 0));\n};\nconst cands = [], waiting = [];\nconst byCompDay = new Map();\nfor (const f of fixtures) { if (DEAD.has(stOf(f))) continue; const k = f.competition_id + '|' + ksaDay(Date.parse(f.kickoff_at)); if (!byCompDay.has(k)) byCompDay.set(k, []); byCompDay.get(k).push(f); }\nlet singlesCount = 0, groupedParts = 0;\nfor (const [k, list] of byCompDay) {\n  const [cid, day] = k.split('|');\n  const ready = list.filter(f => FINAL.has(stOf(f)) && !planned.has(Number(f.fixture_id)));\n  const fresh = ready.filter(f => { if ((now - endMs(f)) / 60000 > CATCHUP_MAX_MIN) { excluded.push({ fixture_id: Number(f.fixture_id), reason: 'TOO_OLD' }); return false; } return true; });\n  if (!fresh.length) continue;\n  if (list.length <= TH) {\n    for (const f of fresh) { singlesCount++; cands.push({ rank: rank(cid), order: endMs(f), list: [f], key: `results:${cid}:${day}:post:${f.fixture_id}`, cid, day, slotKey: 'RESULTS_SINGLE', partNo: 1, partTotal: 1 }); }\n    continue;\n  }\n  const parts = dayPlan(list);\n  parts.forEach((p, i) => {\n    const todo = p.filter(f => fresh.includes(f));\n    if (!todo.length) return;\n    const pending = p.filter(f => !FINAL.has(stOf(f)) && !DEAD.has(stOf(f)));\n    const lastDone = Math.max(...p.filter(f => FINAL.has(stOf(f))).map(endMs));\n    if (pending.length && (now - lastDone) / 60000 < GROUP_MAX_WAIT_MIN) { waiting.push({ competition_id: Number(cid), day, part: `${i + 1}/${parts.length}`, finished: todo.length, pending: pending.length }); return; }\n    groupedParts++;\n    cands.push({ rank: rank(cid), order: lastDone, list: todo, key: null, base: `results:${cid}:${day}:post`, cid, day, slotKey: 'RESULTS_GROUPED', partNo: i + 1, partTotal: parts.length });\n  });\n}\n// Daily combined CANCELLED/ABANDONED post: per Riyadh day, once every other (non-dead) fixture that day has ended.\nconst CANCELLED = new Set(String(S.cancelled_statuses || 'CANC,ABD,AWD,WO,SUSP').split(',').map(x => x.trim().toUpperCase()).filter(Boolean));\nfor (const r of existing) if (r.content_type === 'CANCELLED') { try { JSON.parse(r.fixture_ids || '[]').forEach(f => planned.add('C' + Number(f))); } catch (e) {} }\nconst byDay = new Map();\nfor (const f of fixtures) { const d = ksaDay(Date.parse(f.kickoff_at)); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(f); }\nconst cancelledWaiting = [];\nfor (const [d, list] of byDay) {\n  const canc = list.filter(f => CANCELLED.has(String(f.match_status ?? '').toUpperCase()) && !planned.has('C' + Number(f.fixture_id)));\n  if (!canc.length) continue;\n  const others = list.filter(f => !DEAD.has(String(f.match_status ?? '').toUpperCase()));\n  const allDone = others.every(f => FINAL.has(String(f.match_status ?? '').toUpperCase()));\n  const lastEnd = others.length ? Math.max(...others.map(f => FINAL.has(String(f.match_status ?? '').toUpperCase()) ? endMs(f) : Date.parse(f.kickoff_at) + 112 * 60000)) : Math.max(...canc.map(f => Date.parse(f.kickoff_at)));\n  if (!allDone || now < lastEnd) { cancelledWaiting.push({ day: d, cancelled: canc.length, waiting_for: others.filter(f => !FINAL.has(String(f.match_status ?? '').toUpperCase())).length }); continue; }\n  const sorted = canc.sort((a, b) => Date.parse(a.kickoff_at) - Date.parse(b.kickoff_at));\n  const parts = evenChunks(sorted, MAX_SLIDES);\n  parts.forEach((p, i) => cands.push({ rank: -1, order: lastEnd, list: p, key: null, base: `cancelled:all:${d}:post`, cid: '0', day: d, grouped: true, cancelled: true }));\n}\ncands.sort((a, b) => a.rank - b.rank || a.order - b.order);\nconst items = [], deferred = [];\n// next free suffix per base key, from existing rows (any status) + rows planned in this run: agg, agg2, ... / post, post:p2, ...\nconst used = new Map();\nconst bump = (b, v) => used.set(b, Math.max(used.get(b) || 0, v));\nfor (const r of existing) { const k = String(r.publish_key); let m = /^(results:[^:]+:\\d{4}-\\d{2}-\\d{2}:post):agg(\\d*)$/.exec(k); if (m) { bump(m[1], m[2] ? Number(m[2]) : 1); continue; } m = /^(cancelled:all:\\d{4}-\\d{2}-\\d{2}:post)(?::p(\\d+))?$/.exec(k); if (m) bump(m[1], m[2] ? Number(m[2]) : 1); }\nconst nextKey = (base, agg) => { const v = (used.get(base) || 0) + 1; used.set(base, v); return agg ? base + ':agg' + (v === 1 ? '' : v) : base + (v === 1 ? '' : ':p' + v); };\nfor (const c of cands) {\n  if (c.key && existingKeys.has(c.key)) continue;\n  if (capLeft < 1) { deferred.push({ publish_key: c.key, base: c.base || null, fixture_ids: c.list.map(f => Number(f.fixture_id)) }); continue; }\n  capLeft--;\n  if (!c.key) c.key = nextKey(c.base, !c.cancelled);\n  items.push(c.cancelled ? { publish_key: c.key, content_type: 'CANCELLED', platform: 'INSTAGRAM', variant: 'FEED_CAROUSEL', competition_id: 'all', competition_name: 'All competitions', slot_date: c.day, slot_key: 'CANCELLED_DAILY', part_no: 1, part_total: 1, fixture_ids_json: JSON.stringify(c.list.map(f => Number(f.fixture_id))), item_count: c.list.length, payload_json: JSON.stringify({ title: 'CANCELLED / ABANDONED MATCHES', size: '1080x1350', slides: c.list.map(f => ({ ...slide(f), competition: name(f.competition_id) })) }), caption: `CANCELLED / ABANDONED MATCHES (${c.list.length})`, status: 'DRAFT', status_reason: 'PLANNED_SHADOW', mode, attempt_count: 0, max_attempts: 3, scheduled_at: iso, plan_run_id: runId, created_at: iso, updated_at: iso } : { publish_key: c.key, content_type: 'RESULTS', platform: 'INSTAGRAM', variant: 'FEED_CAROUSEL', competition_id: Number(c.cid), competition_name: name(c.cid), slot_date: c.day, slot_key: c.slotKey, part_no: c.partNo, part_total: c.partTotal, fixture_ids_json: JSON.stringify(c.list.map(f => Number(f.fixture_id))), item_count: c.list.length, payload_json: JSON.stringify({ size: '1080x1350', slides: c.list.map(slide), fallback_parts: c.list.length > SAFE_SLIDES ? evenChunks(c.list.map(f => Number(f.fixture_id)), SAFE_SLIDES) : null }), caption: `${name(c.cid)} — Full time${c.list.length > 1 ? ' (' + c.list.length + ')' : ''}`, status: 'DRAFT', status_reason: 'PLANNED_SHADOW', mode, attempt_count: 0, max_attempts: 3, scheduled_at: iso, plan_run_id: runId, created_at: iso, updated_at: iso });\n}\nconst summary = { run_id: runId, mode, cap: { cap: CAP, v1_used_24h: v1Used, v2_used_24h: v2Used, left_after_plan: capLeft }, planned: items.length, singles: singlesCount, grouped_parts: groupedParts, waiting_groups: waiting, deferred_cap: deferred, excluded, cancelled_waiting: cancelledWaiting, publish_calls: 0 };\n\n// Map to V2_publish_queue columns (canonical table created by Majed, extended by core).\nconst toQueue = it => ({ publish_key: it.publish_key, unique_key: 'instagram|' + it.publish_key, content_type: it.content_type, platform: it.platform, format: it.variant, league_id: String(it.competition_id), competition_name: it.competition_name, slot_date_riyadh: it.slot_date, slot_key: it.slot_key, part_no: it.part_no, part_total: it.part_total, fixture_ids: it.fixture_ids_json, item_count: it.item_count, payload_json: it.payload_json, caption: it.caption, status: it.status, status_reason: it.status_reason, mode: it.mode, dry_run: true, is_test: $execution.mode !== 'production', counts_toward_cap: true, priority: it.content_type === 'CANCELLED' ? 0 : rank(it.competition_id), revision: 1, attempt_count: 0, max_attempts: it.max_attempts, scheduled_at: it.scheduled_at, plan_run_id: it.plan_run_id, created_at: it.created_at, updated_at: it.updated_at });\nreturn [{ json: { run: { run_id: runId, workflow: 'V2-02 Results Planner', mode, started_at: iso, finished_at: new Date().toISOString(), planned_count: items.length, skipped_count: excluded.length + deferred.length, cap_remaining: capLeft, summary_json: JSON.stringify(summary) }, items: items.map(toQueue) } }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "639e31ab-42bc-44d8-a10b-fdeb43add2ab",
+      "name": "Log Run (v2_runs)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "6iHNKrmxmeTjKWIv",
+          "cachedResultName": "v2_runs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "run_id": "={{ $('Plan Results').first().json.run.run_id }}",
+            "workflow": "={{ $('Plan Results').first().json.run.workflow }}",
+            "mode": "={{ $('Plan Results').first().json.run.mode }}",
+            "started_at": "={{ $('Plan Results').first().json.run.started_at }}",
+            "finished_at": "={{ $('Plan Results').first().json.run.finished_at }}",
+            "planned_count": "={{ $('Plan Results').first().json.run.planned_count }}",
+            "skipped_count": "={{ $('Plan Results').first().json.run.skipped_count }}",
+            "cap_remaining": "={{ $('Plan Results').first().json.run.cap_remaining }}",
+            "summary_json": "={{ $('Plan Results').first().json.run.summary_json }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "9f95723a-a090-4988-8263-33c2a1abb1e4",
+      "name": "Explode Planned Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return ($('Plan Results').first().json.items || []).map(j => ({ json: j }));"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "f507fdf9-dc2c-490a-b528-4b3e52700401",
+      "name": "Upsert V2_publish_queue (DRAFT, dry_run)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "publish_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.publish_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      }
+    },
+    {
+      "id": "3ba003f1-7232-4f41-96d5-a98bbc8c4e3d",
+      "name": "Build State Transitions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const run = $('Plan Results').first().json.run; const at = new Date().toISOString(); return $('Explode Planned Items').all().map(i => ({ json: { transition_key: i.json.publish_key + '|NEW>DRAFT|' + run.run_id, publish_key: i.json.publish_key, from_status: 'NEW', to_status: 'DRAFT', actor: run.workflow, reason: 'planned (shadow, dry_run)', run_id: run.run_id, at, details_json: JSON.stringify({ item_count: i.json.item_count, format: i.json.format }) } }));"
+      }
+    },
+    {
+      "id": "f4101b64-1e26-4260-828d-cbeab6a34f98",
+      "name": "Insert v2_state_transitions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WQ9IX7oTdOOWJjjt",
+          "cachedResultName": "v2_state_transitions"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      }
+    },
+    {
+      "id": "63b69e83-59b8-4284-aa2d-d94524c39732",
+      "name": "Sticky Note 7bc8eaf2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        416,
+        0
+      ],
+      "parameters": {
+        "content": "## V2-02 Results Planner (SHADOW)\\nINACTIVE. Plans only (DRAFT, dry_run=true). Right after FT; competitions with >10 fixtures that Riyadh day are grouped per kickoff time (ready when slot finished or 45 min after first FT). 8h catch-up. Cap 50/24h = V1+V2. No HTTP / no publish nodes.",
+        "color": 4,
+        "width": 1264,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Manual Dry Run": {
+      "main": [
+        [
+          {
+            "node": "Prepare Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Window": {
+      "main": [
+        [
+          {
+            "node": "Read V2 Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule (inactive until approved)": {
+      "main": [
+        [
+          {
+            "node": "Prepare Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read V2 Settings": {
+      "main": [
+        [
+          {
+            "node": "Read Enabled Seasons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Enabled Seasons": {
+      "main": [
+        [
+          {
+            "node": "Read Fixtures Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Fixtures Window": {
+      "main": [
+        [
+          {
+            "node": "Read V1 Publications 24h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read V1 Publications 24h": {
+      "main": [
+        [
+          {
+            "node": "Read Existing V2 Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing V2 Items": {
+      "main": [
+        [
+          {
+            "node": "Plan Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Results": {
+      "main": [
+        [
+          {
+            "node": "Log Run (v2_runs)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Run (v2_runs)": {
+      "main": [
+        [
+          {
+            "node": "Explode Planned Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explode Planned Items": {
+      "main": [
+        [
+          {
+            "node": "Upsert V2_publish_queue (DRAFT, dry_run)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert V2_publish_queue (DRAFT, dry_run)": {
+      "main": [
+        [
+          {
+            "node": "Build State Transitions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build State Transitions": {
+      "main": [
+        [
+          {
+            "node": "Insert v2_state_transitions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "LR V2 (shadow)",
+  "published_same_as_draft": false
+}

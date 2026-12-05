@@ -1,0 +1,103 @@
+{
+  "id": "2nn2l3nOvGA4QRhK",
+  "name": "WF-32 — Shotstack Reels Sandbox Render Test",
+  "description": "Connect Shotstack API credential to both nodes, run manually using sandbox key. No automatic Instagram publishing.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "dc04d111-9d12-423d-a2a2-2a9ce74ddaed",
+  "activeVersionId": null,
+  "createdAt": "2026-11-01T20:23:59.476Z",
+  "updatedAt": "2026-11-10T13:08:43.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "54348608-c54e-4193-b9c9-84d2487ca2f9",
+      "name": "Manual Sandbox Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "requestOptions": {},
+        "edit": "{\"timeline\":{\"background\":\"#071b16\",\"tracks\":[{\"clips\":[{\"asset\":{\"type\":\"title\",\"text\":\"LEAGUES ROUNDUP\",\"style\":\"minimal\",\"color\":\"#c9ff3f\",\"size\":\"large\",\"position\":\"center\"},\"start\":0,\"length\":5},{\"asset\":{\"type\":\"title\",\"text\":\"FOOTBALL DAILY\",\"style\":\"minimal\",\"color\":\"#ffffff\",\"size\":\"medium\",\"position\":\"center\"},\"start\":5,\"length\":5}]}]},\"output\":{\"format\":\"mp4\",\"size\":{\"width\":1080,\"height\":1920},\"fps\":25}}"
+      },
+      "id": "aa9437f3-69a5-48f2-a4d7-760b63aaae98",
+      "name": "Shotstack Render (Add API Credential)",
+      "type": "@shotstack/n8n-nodes-shotstack.shotstack",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "credentials": {
+        "shotstackApi": {
+          "id": "V6zDCer63ZY4juiX",
+          "name": "Shotstack API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getRender",
+        "renderId": "={{ $json.response?.id || $json.id || $json.renderId }}",
+        "waitForCompletion": true,
+        "requestOptions": {}
+      },
+      "id": "b3bce11d-5372-4607-a9fe-545fdf16854a",
+      "name": "Wait For Render Result",
+      "type": "@shotstack/n8n-nodes-shotstack.shotstack",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "credentials": {
+        "shotstackApi": {
+          "id": "V6zDCer63ZY4juiX",
+          "name": "Shotstack API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Sandbox Test": {
+      "main": [
+        [
+          {
+            "node": "Shotstack Render (Add API Credential)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shotstack Render (Add API Credential)": {
+      "main": [
+        [
+          {
+            "node": "Wait For Render Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

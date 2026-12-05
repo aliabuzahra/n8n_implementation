@@ -1,0 +1,1338 @@
+{
+  "id": "3fZSoeHsXVEpYCtP",
+  "name": "WF-25 — Publishing and Media Recovery",
+  "description": "CAS recovery of expired media claims and dry-run queue checks; cancel withdrawn sources, recover validated image outputs, and quarantine ambiguous publication attempts as UNKNOWN. Never auto-repeat an external post.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "f8153b29-e17a-4e34-b6be-b65e1d954af4",
+  "activeVersionId": "6b74d170-4576-4575-a1b4-e51889496abb",
+  "createdAt": "2026-10-23T18:51:01.898Z",
+  "updatedAt": "2026-10-29T09:11:58.125Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 110,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "527ab7e5-d82c-4a8d-8334-4ffbf45da62f",
+      "name": "Receive Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "7e8f99a8-cdd2-41c8-a866-004578b1d3e7",
+      "name": "Read Recoverable Media Jobs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "HLGQz63GOnHMpFIm"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "4a4c1ce6-eb5e-4f28-ad21-61fb06ab012d",
+      "name": "Read Recoverable Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "96e22bb5-9765-41dd-862b-78b4f70d5beb",
+      "name": "Read Recovery Drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5629f4ec-ebf3-475d-a69b-28e330ba3f9f",
+      "name": "Read Recovery Text Audit",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "B0NtkaM1rsEMvFOP"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c73676a5-7b49-4c32-a846-eb5aea1d9fbc",
+      "name": "Read Recovery Insights",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "2lYRaLSXfIzZzAfE"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "e9e05dd6-42d9-485c-bd3f-bc1ac9c05643",
+      "name": "Read Recovery Media",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "9ca4f08d-a0b6-4f0a-bd58-9d858be35e8c",
+      "name": "Plan Safe Recovery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        96
+      ],
+      "parameters": {
+        "jsCode": "const rows=n=>$(n).all().map(i=>i.json).filter(r=>r.id!=null);const obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};const stamp=new Date().toISOString();const one=(rs,label)=>{if(rs.length!==1)throw new Error(label+' missing or duplicated');return rs[0];};const snapshot=d=>JSON.stringify({draft_key:String(d.draft_key),content_version:Number(d.content_version),insight_key:String(d.insight_key),fixture_id:Number(d.fixture_id),competition_id:Number(d.competition_id),platform:String(d.platform),language:String(d.language),content_type:String(d.content_type),headline:String(d.headline),caption:String(d.caption),hashtags:String(d.hashtags??''),visual_prompt:String(d.visual_prompt??''),media_type:String(d.media_type),script_text:String(obj(d.details_json).script_text??'')});const contentApproved=(d,audits)=>{const r=obj(obj(d.details_json).review),s=snapshot(d),a=audits.filter(a=>a.approval_key===r.approval_key);return d.generation_status==='COMPLETED'&&d.approval_status==='APPROVED'&&r.decision==='APPROVED'&&r.content_snapshot===s&&a.length===1&&a[0].decision==='APPROVED'&&Number(a[0].content_version)===Number(d.content_version)&&obj(a[0].details_json).content_snapshot===s;};\nconst drafts=new Map(rows('Read Recovery Drafts').map(d=>[d.draft_key,d])),insights=new Map(rows('Read Recovery Insights').map(i=>[i.insight_key,i])),jobs=[],queue=[];for(const j of rows('Read Recoverable Media Jobs')){if(j.job_type==='SYSTEM_LOCK'){if(j.job_status==='RUNNING'&&Date.parse(j.lock_expires_at??'1970-01-01')<=Date.now())jobs.push({...j,job_status:'IDLE',claim_token:'',lock_expires_at:null,last_error:'EXPIRED_SYSTEM_LOCK_RECOVERED',completed_at:stamp,row_id:j.id,expected_status:j.job_status,expected_updated_at:j.updated_at,updated_at:stamp});continue;}if(!['IMAGE_RENDER','VIDEO_RENDER'].includes(j.job_type)||['COMPLETED','CANCELED'].includes(j.job_status))continue;const d=drafts.get(j.draft_key),i=insights.get(d?.insight_key),eligible=d&&i&&i.insight_status!=='WITHDRAWN'&&contentApproved(d,rows('Read Recovery Text Audit'));let p=null;if(!eligible)p={...j,job_status:'CANCELED',last_error:'SOURCE_APPROVAL_WITHDRAWN',lock_expires_at:null};else if(j.job_status==='RUNNING'&&Date.parse(j.lock_expires_at??'1970-01-01')<=Date.now()){const media=rows('Read Recovery Media').find(m=>m.job_key===j.job_key&&m.validation_status==='VALIDATED'&&Number(m.content_version)===Number(d.content_version));p=media?{...j,job_status:'COMPLETED',last_error:'',lock_expires_at:null,completed_at:stamp,result_json:JSON.stringify({media_id:media.media_id,asset_sha256:media.asset_sha256,recovered:true})}:{...j,job_status:'FAILED',last_error:'WORKER_LEASE_EXPIRED',lock_expires_at:null,next_retry_at:new Date(Date.now()+60000).toISOString()};}else if(j.job_type==='IMAGE_RENDER'&&j.job_status==='FAILED'&&Number(j.attempt_count)<Number(j.max_attempts)&&Date.parse(j.next_retry_at??'1970-01-01')<=Date.now())p={...j,job_status:'PENDING',claim_token:'',lock_expires_at:null,next_retry_at:new Date(Date.now()+30000).toISOString()};if(p)jobs.push({...p,row_id:j.id,expected_status:j.job_status,expected_updated_at:j.updated_at,updated_at:stamp});}\nfor(const q of rows('Read Recoverable Queue')){let p=null;const expired=q.lock_expires_at&&Date.parse(q.lock_expires_at)<=Date.now();if(q.queue_status==='CHECKING'&&expired)p={...q,queue_status:'BLOCKED',claim_token:'',lock_expires_at:null,last_error:'DRY_RUN_LEASE_EXPIRED_NO_POST_REQUEST_SENT'};else if(['CLAIMED','PUBLISHING'].includes(q.queue_status)&&expired)p={...q,queue_status:'UNKNOWN',lock_expires_at:null,last_error:'PROVIDER_RESULT_RECONCILIATION_REQUIRED'};else if(q.queue_status==='FAILED')p=obj(q.details_json).external_request_sent===false?{...q,queue_status:'BLOCKED',last_error:'LIVE_PUBLISHING_DISABLED',next_retry_at:new Date(Date.now()+60000).toISOString()}:{...q,queue_status:'UNKNOWN',last_error:'DO_NOT_RETRY_WITHOUT_PROVIDER_VERIFICATION'};if(p)queue.push({...p,row_id:q.id,expected_status:q.queue_status,expected_updated_at:q.updated_at,updated_at:stamp});}\nreturn [{json:{jobs:jobs.slice(0,20),queue:queue.slice(0,20),deferred_count:Math.max(0,jobs.length-20)+Math.max(0,queue.length-20),external_retries_sent:0}}];"
+      }
+    },
+    {
+      "id": "8b0ea04b-5859-489d-bb99-e0a13f617ec3",
+      "name": "Has Media Recovery",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1792,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.jobs.length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5adeb222-176c-4a81-92cb-af62b2287960",
+      "name": "Emit Media Recovery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        32
+      ],
+      "parameters": {
+        "jsCode": "return $('Plan Safe Recovery').first().json.jobs.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "8516cbd7-3248-40ab-b437-430a66782ba9",
+      "name": "Conditionally Recover Media Jobs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        32
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "HLGQz63GOnHMpFIm"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.row_id }}"
+            },
+            {
+              "keyName": "job_status",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_status }}"
+            },
+            {
+              "keyName": "job_status",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_status }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "job_status": "={{ $json.job_status ?? null }}",
+            "last_error": "={{ $json.last_error ?? null }}",
+            "lock_expires_at": "={{ $json.lock_expires_at ?? null }}",
+            "completed_at": "={{ $json.completed_at ?? null }}",
+            "result_json": "={{ $json.result_json ?? null }}",
+            "next_retry_at": "={{ $json.next_retry_at ?? null }}",
+            "claim_token": "={{ $json.claim_token ?? null }}",
+            "updated_at": "={{ $json.updated_at ?? null }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "4d8d1c4e-532b-4842-9765-43aa1c5ab506",
+      "name": "Confirm Media Recovery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        96
+      ],
+      "parameters": {
+        "jsCode": "return [{json:$('Plan Safe Recovery').first().json}];"
+      }
+    },
+    {
+      "id": "cc072824-3308-4cc4-80ea-297a4251880f",
+      "name": "Has Queue Recovery",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2688,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.queue.length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "289b70a9-f520-498c-850f-0f6eb77b3c2b",
+      "name": "Emit Queue Recovery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        32
+      ],
+      "parameters": {
+        "jsCode": "return $('Plan Safe Recovery').first().json.queue.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "dbcbe1eb-0dde-4bd8-9ad6-b4e901c99152",
+      "name": "Conditionally Recover Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3136,
+        32
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.row_id }}"
+            },
+            {
+              "keyName": "queue_status",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_status }}"
+            },
+            {
+              "keyName": "queue_status",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_status }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "queue_status": "={{ $json.queue_status ?? null }}",
+            "last_error": "={{ $json.last_error ?? null }}",
+            "lock_expires_at": "={{ $json.lock_expires_at ?? null }}",
+            "next_retry_at": "={{ $json.next_retry_at ?? null }}",
+            "claim_token": "={{ $json.claim_token ?? null }}",
+            "updated_at": "={{ $json.updated_at ?? null }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5e47be2f-cf57-4682-b7f7-e6ac8f20fdc9",
+      "name": "Return Recovery Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        96
+      ],
+      "parameters": {
+        "jsCode": "const p=$('Plan Safe Recovery').first().json;return [{json:{recovered_media_jobs:p.jobs.filter(j=>j.job_type!=='SYSTEM_LOCK').length,recovered_system_locks:p.jobs.filter(j=>j.job_type==='SYSTEM_LOCK').length,recovered_queue_rows:p.queue.length,manual_review_required:p.manual_review,published:false}}];"
+      }
+    },
+    {
+      "id": "bf95da40-ee44-4012-acb6-8744c79e3066",
+      "name": "Check Recovery and Retry State",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "975c28a3-b90b-4dac-afdc-ea31c6f5df0a",
+      "name": "Run Safe Recovery Every Five Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        440
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 */3 * * *"
+            }
+          ]
+        },
+        "misfirePolicy": "skip"
+      }
+    },
+    {
+      "id": "461e2887-1ecd-4b35-8bba-2216cf686597",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 380,
+        "content": "## WF-25 — Publishing and Media Recovery\n**Purpose:** Recover expired media claims, cancel withdrawn sources, recover validated outputs, quarantine ambiguous publication attempts as UNKNOWN. Never auto-repeats an external post.\n\n**Trigger:** sub-workflow, manual, cron 0 */3 * * * (every 3 h)\n\n**Data tables:** 22_processing_jobs (get/update); 12_publishing_queue (get/update); 20, 23, 19, 11 (get)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Receive Request": {
+      "main": [
+        [
+          {
+            "node": "Read Recoverable Media Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Recoverable Media Jobs": {
+      "main": [
+        [
+          {
+            "node": "Read Recoverable Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Recoverable Queue": {
+      "main": [
+        [
+          {
+            "node": "Read Recovery Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Recovery Drafts": {
+      "main": [
+        [
+          {
+            "node": "Read Recovery Text Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Recovery Text Audit": {
+      "main": [
+        [
+          {
+            "node": "Read Recovery Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Recovery Insights": {
+      "main": [
+        [
+          {
+            "node": "Read Recovery Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Recovery Media": {
+      "main": [
+        [
+          {
+            "node": "Plan Safe Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Safe Recovery": {
+      "main": [
+        [
+          {
+            "node": "Has Media Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Media Recovery": {
+      "main": [
+        [
+          {
+            "node": "Emit Media Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Media Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Media Recovery": {
+      "main": [
+        [
+          {
+            "node": "Conditionally Recover Media Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conditionally Recover Media Jobs": {
+      "main": [
+        [
+          {
+            "node": "Confirm Media Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Media Recovery": {
+      "main": [
+        [
+          {
+            "node": "Has Queue Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Queue Recovery": {
+      "main": [
+        [
+          {
+            "node": "Emit Queue Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Recovery Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Queue Recovery": {
+      "main": [
+        [
+          {
+            "node": "Conditionally Recover Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conditionally Recover Queue": {
+      "main": [
+        [
+          {
+            "node": "Return Recovery Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Recovery and Retry State": {
+      "main": [
+        [
+          {
+            "node": "Read Recoverable Media Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Safe Recovery Every Five Minutes": {
+      "main": [
+        [
+          {
+            "node": "Read Recoverable Media Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "33d0e6d5-f4c6-4fa9-8ebb-2b9b982f0f0f",
+      "name": "Validated Publishing and Media Recovery",
+      "nodeIds": [
+        "7e8f99a8-cdd2-41c8-a866-004578b1d3e7",
+        "4a4c1ce6-eb5e-4f28-ad21-61fb06ab012d",
+        "96e22bb5-9765-41dd-862b-78b4f70d5beb",
+        "5629f4ec-ebf3-475d-a69b-28e330ba3f9f",
+        "c73676a5-7b49-4c32-a846-eb5aea1d9fbc",
+        "e9e05dd6-42d9-485c-bd3f-bc1ac9c05643",
+        "9ca4f08d-a0b6-4f0a-bd58-9d858be35e8c",
+        "8b0ea04b-5859-489d-bb99-e0a13f617ec3",
+        "5adeb222-176c-4a81-92cb-af62b2287960",
+        "8516cbd7-3248-40ab-b437-430a66782ba9",
+        "4d8d1c4e-532b-4842-9765-43aa1c5ab506",
+        "cc072824-3308-4cc4-80ea-297a4251880f",
+        "289b70a9-f520-498c-850f-0f6eb77b3c2b",
+        "dbcbe1eb-0dde-4bd8-9ad6-b4e901c99152",
+        "5e47be2f-cf57-4682-b7f7-e6ac8f20fdc9"
+      ]
+    }
+  ],
+  "folder": "05 Publishing (review, queue, Instagram)",
+  "published_same_as_draft": false,
+  "activeVersion": {
+    "versionId": "6b74d170-4576-4575-a1b4-e51889496abb",
+    "name": "Update WF-25 schedule trigger to 3 hours (0 */3 * * *)",
+    "description": "Updated nodes: Run Safe Recovery Every Five Minutes",
+    "createdAt": "2026-10-28T18:16:04.656Z",
+    "nodes": [
+      {
+        "id": "527ab7e5-d82c-4a8d-8334-4ffbf45da62f",
+        "name": "Receive Request",
+        "type": "n8n-nodes-base.executeWorkflowTrigger",
+        "typeVersion": 1.3,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {
+          "inputSource": "passthrough"
+        }
+      },
+      {
+        "id": "7e8f99a8-cdd2-41c8-a866-004578b1d3e7",
+        "name": "Read Recoverable Media Jobs",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          224,
+          96
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "HLGQz63GOnHMpFIm"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "4a4c1ce6-eb5e-4f28-ad21-61fb06ab012d",
+        "name": "Read Recoverable Queue",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          448,
+          96
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "uLmtugZdxiV2Dq1O"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "96e22bb5-9765-41dd-862b-78b4f70d5beb",
+        "name": "Read Recovery Drafts",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          672,
+          96
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "yhmyXTcpK2hvrAej"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "5629f4ec-ebf3-475d-a69b-28e330ba3f9f",
+        "name": "Read Recovery Text Audit",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          896,
+          96
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "B0NtkaM1rsEMvFOP"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "c73676a5-7b49-4c32-a846-eb5aea1d9fbc",
+        "name": "Read Recovery Insights",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1120,
+          96
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "2lYRaLSXfIzZzAfE"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "e9e05dd6-42d9-485c-bd3f-bc1ac9c05643",
+        "name": "Read Recovery Media",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1344,
+          96
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "IgytOGhcCMrzGabj"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "9ca4f08d-a0b6-4f0a-bd58-9d858be35e8c",
+        "name": "Plan Safe Recovery",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1568,
+          96
+        ],
+        "parameters": {
+          "jsCode": "const rows=n=>$(n).all().map(i=>i.json).filter(r=>r.id!=null);const obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};const stamp=new Date().toISOString();const one=(rs,label)=>{if(rs.length!==1)throw new Error(label+' missing or duplicated');return rs[0];};const snapshot=d=>JSON.stringify({draft_key:String(d.draft_key),content_version:Number(d.content_version),insight_key:String(d.insight_key),fixture_id:Number(d.fixture_id),competition_id:Number(d.competition_id),platform:String(d.platform),language:String(d.language),content_type:String(d.content_type),headline:String(d.headline),caption:String(d.caption),hashtags:String(d.hashtags??''),visual_prompt:String(d.visual_prompt??''),media_type:String(d.media_type),script_text:String(obj(d.details_json).script_text??'')});const contentApproved=(d,audits)=>{const r=obj(obj(d.details_json).review),s=snapshot(d),a=audits.filter(a=>a.approval_key===r.approval_key);return d.generation_status==='COMPLETED'&&d.approval_status==='APPROVED'&&r.decision==='APPROVED'&&r.content_snapshot===s&&a.length===1&&a[0].decision==='APPROVED'&&Number(a[0].content_version)===Number(d.content_version)&&obj(a[0].details_json).content_snapshot===s;};\nconst drafts=new Map(rows('Read Recovery Drafts').map(d=>[d.draft_key,d])),insights=new Map(rows('Read Recovery Insights').map(i=>[i.insight_key,i])),jobs=[],queue=[];for(const j of rows('Read Recoverable Media Jobs')){if(j.job_type==='SYSTEM_LOCK'){if(j.job_status==='RUNNING'&&Date.parse(j.lock_expires_at??'1970-01-01')<=Date.now())jobs.push({...j,job_status:'IDLE',claim_token:'',lock_expires_at:null,last_error:'EXPIRED_SYSTEM_LOCK_RECOVERED',completed_at:stamp,row_id:j.id,expected_status:j.job_status,expected_updated_at:j.updated_at,updated_at:stamp});continue;}if(!['IMAGE_RENDER','VIDEO_RENDER'].includes(j.job_type)||['COMPLETED','CANCELED'].includes(j.job_status))continue;const d=drafts.get(j.draft_key),i=insights.get(d?.insight_key),eligible=d&&i&&i.insight_status!=='WITHDRAWN'&&contentApproved(d,rows('Read Recovery Text Audit'));let p=null;if(!eligible)p={...j,job_status:'CANCELED',last_error:'SOURCE_APPROVAL_WITHDRAWN',lock_expires_at:null};else if(j.job_status==='RUNNING'&&Date.parse(j.lock_expires_at??'1970-01-01')<=Date.now()){const media=rows('Read Recovery Media').find(m=>m.job_key===j.job_key&&m.validation_status==='VALIDATED'&&Number(m.content_version)===Number(d.content_version));p=media?{...j,job_status:'COMPLETED',last_error:'',lock_expires_at:null,completed_at:stamp,result_json:JSON.stringify({media_id:media.media_id,asset_sha256:media.asset_sha256,recovered:true})}:{...j,job_status:'FAILED',last_error:'WORKER_LEASE_EXPIRED',lock_expires_at:null,next_retry_at:new Date(Date.now()+60000).toISOString()};}else if(j.job_type==='IMAGE_RENDER'&&j.job_status==='FAILED'&&Number(j.attempt_count)<Number(j.max_attempts)&&Date.parse(j.next_retry_at??'1970-01-01')<=Date.now())p={...j,job_status:'PENDING',claim_token:'',lock_expires_at:null,next_retry_at:new Date(Date.now()+30000).toISOString()};if(p)jobs.push({...p,row_id:j.id,expected_status:j.job_status,expected_updated_at:j.updated_at,updated_at:stamp});}\nfor(const q of rows('Read Recoverable Queue')){let p=null;const expired=q.lock_expires_at&&Date.parse(q.lock_expires_at)<=Date.now();if(q.queue_status==='CHECKING'&&expired)p={...q,queue_status:'BLOCKED',claim_token:'',lock_expires_at:null,last_error:'DRY_RUN_LEASE_EXPIRED_NO_POST_REQUEST_SENT'};else if(['CLAIMED','PUBLISHING'].includes(q.queue_status)&&expired)p={...q,queue_status:'UNKNOWN',lock_expires_at:null,last_error:'PROVIDER_RESULT_RECONCILIATION_REQUIRED'};else if(q.queue_status==='FAILED')p=obj(q.details_json).external_request_sent===false?{...q,queue_status:'BLOCKED',last_error:'LIVE_PUBLISHING_DISABLED',next_retry_at:new Date(Date.now()+60000).toISOString()}:{...q,queue_status:'UNKNOWN',last_error:'DO_NOT_RETRY_WITHOUT_PROVIDER_VERIFICATION'};if(p)queue.push({...p,row_id:q.id,expected_status:q.queue_status,expected_updated_at:q.updated_at,updated_at:stamp});}\nreturn [{json:{jobs:jobs.slice(0,20),queue:queue.slice(0,20),deferred_count:Math.max(0,jobs.length-20)+Math.max(0,queue.length-20),external_retries_sent:0}}];"
+        }
+      },
+      {
+        "id": "8b0ea04b-5859-489d-bb99-e0a13f617ec3",
+        "name": "Has Media Recovery",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1792,
+          96
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $json.jobs.length > 0 }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "5adeb222-176c-4a81-92cb-af62b2287960",
+        "name": "Emit Media Recovery",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2016,
+          32
+        ],
+        "parameters": {
+          "jsCode": "return $('Plan Safe Recovery').first().json.jobs.map(json=>({json}));"
+        }
+      },
+      {
+        "id": "8516cbd7-3248-40ab-b437-430a66782ba9",
+        "name": "Conditionally Recover Media Jobs",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          2240,
+          32
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "update",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "HLGQz63GOnHMpFIm"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "id",
+                "condition": "eq",
+                "keyValue": "={{ $json.row_id }}"
+              },
+              {
+                "keyName": "job_status",
+                "condition": "eq",
+                "keyValue": "={{ $json.expected_status }}"
+              },
+              {
+                "keyName": "job_status",
+                "condition": "eq",
+                "keyValue": "={{ $json.expected_status }}"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "job_status": "={{ $json.job_status ?? null }}",
+              "last_error": "={{ $json.last_error ?? null }}",
+              "lock_expires_at": "={{ $json.lock_expires_at ?? null }}",
+              "completed_at": "={{ $json.completed_at ?? null }}",
+              "result_json": "={{ $json.result_json ?? null }}",
+              "next_retry_at": "={{ $json.next_retry_at ?? null }}",
+              "claim_token": "={{ $json.claim_token ?? null }}",
+              "updated_at": "={{ $json.updated_at ?? null }}"
+            },
+            "schema": [],
+            "matchingColumns": []
+          },
+          "options": {}
+        },
+        "alwaysOutputData": true
+      },
+      {
+        "id": "4d8d1c4e-532b-4842-9765-43aa1c5ab506",
+        "name": "Confirm Media Recovery",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2464,
+          96
+        ],
+        "parameters": {
+          "jsCode": "return [{json:$('Plan Safe Recovery').first().json}];"
+        }
+      },
+      {
+        "id": "cc072824-3308-4cc4-80ea-297a4251880f",
+        "name": "Has Queue Recovery",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          2688,
+          96
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $json.queue.length > 0 }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "289b70a9-f520-498c-850f-0f6eb77b3c2b",
+        "name": "Emit Queue Recovery",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2912,
+          32
+        ],
+        "parameters": {
+          "jsCode": "return $('Plan Safe Recovery').first().json.queue.map(json=>({json}));"
+        }
+      },
+      {
+        "id": "dbcbe1eb-0dde-4bd8-9ad6-b4e901c99152",
+        "name": "Conditionally Recover Queue",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          3136,
+          32
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "update",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "uLmtugZdxiV2Dq1O"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "id",
+                "condition": "eq",
+                "keyValue": "={{ $json.row_id }}"
+              },
+              {
+                "keyName": "queue_status",
+                "condition": "eq",
+                "keyValue": "={{ $json.expected_status }}"
+              },
+              {
+                "keyName": "queue_status",
+                "condition": "eq",
+                "keyValue": "={{ $json.expected_status }}"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "queue_status": "={{ $json.queue_status ?? null }}",
+              "last_error": "={{ $json.last_error ?? null }}",
+              "lock_expires_at": "={{ $json.lock_expires_at ?? null }}",
+              "next_retry_at": "={{ $json.next_retry_at ?? null }}",
+              "claim_token": "={{ $json.claim_token ?? null }}",
+              "updated_at": "={{ $json.updated_at ?? null }}"
+            },
+            "schema": [],
+            "matchingColumns": []
+          },
+          "options": {}
+        },
+        "alwaysOutputData": true
+      },
+      {
+        "id": "5e47be2f-cf57-4682-b7f7-e6ac8f20fdc9",
+        "name": "Return Recovery Result",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3360,
+          96
+        ],
+        "parameters": {
+          "jsCode": "const p=$('Plan Safe Recovery').first().json;return [{json:{recovered_media_jobs:p.jobs.filter(j=>j.job_type!=='SYSTEM_LOCK').length,recovered_system_locks:p.jobs.filter(j=>j.job_type==='SYSTEM_LOCK').length,recovered_queue_rows:p.queue.length,manual_review_required:p.manual_review,published:false}}];"
+        }
+      },
+      {
+        "id": "bf95da40-ee44-4012-acb6-8744c79e3066",
+        "name": "Check Recovery and Retry State",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          192
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "975c28a3-b90b-4dac-afdc-ea31c6f5df0a",
+        "name": "Run Safe Recovery Every Five Minutes",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.4,
+        "position": [
+          0,
+          440
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "cronExpression",
+                "expression": "0 */3 * * *"
+              }
+            ]
+          },
+          "misfirePolicy": "skip"
+        }
+      }
+    ],
+    "connections": {
+      "Receive Request": {
+        "main": [
+          [
+            {
+              "node": "Read Recoverable Media Jobs",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Recoverable Media Jobs": {
+        "main": [
+          [
+            {
+              "node": "Read Recoverable Queue",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Recoverable Queue": {
+        "main": [
+          [
+            {
+              "node": "Read Recovery Drafts",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Recovery Drafts": {
+        "main": [
+          [
+            {
+              "node": "Read Recovery Text Audit",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Recovery Text Audit": {
+        "main": [
+          [
+            {
+              "node": "Read Recovery Insights",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Recovery Insights": {
+        "main": [
+          [
+            {
+              "node": "Read Recovery Media",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Recovery Media": {
+        "main": [
+          [
+            {
+              "node": "Plan Safe Recovery",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Plan Safe Recovery": {
+        "main": [
+          [
+            {
+              "node": "Has Media Recovery",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Media Recovery": {
+        "main": [
+          [
+            {
+              "node": "Emit Media Recovery",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Confirm Media Recovery",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit Media Recovery": {
+        "main": [
+          [
+            {
+              "node": "Conditionally Recover Media Jobs",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Conditionally Recover Media Jobs": {
+        "main": [
+          [
+            {
+              "node": "Confirm Media Recovery",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Confirm Media Recovery": {
+        "main": [
+          [
+            {
+              "node": "Has Queue Recovery",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Queue Recovery": {
+        "main": [
+          [
+            {
+              "node": "Emit Queue Recovery",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Return Recovery Result",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit Queue Recovery": {
+        "main": [
+          [
+            {
+              "node": "Conditionally Recover Queue",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Conditionally Recover Queue": {
+        "main": [
+          [
+            {
+              "node": "Return Recovery Result",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check Recovery and Retry State": {
+        "main": [
+          [
+            {
+              "node": "Read Recoverable Media Jobs",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Run Safe Recovery Every Five Minutes": {
+        "main": [
+          [
+            {
+              "node": "Read Recoverable Media Jobs",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [
+      {
+        "id": "33d0e6d5-f4c6-4fa9-8ebb-2b9b982f0f0f",
+        "name": "Validated Publishing and Media Recovery",
+        "nodeIds": [
+          "7e8f99a8-cdd2-41c8-a866-004578b1d3e7",
+          "4a4c1ce6-eb5e-4f28-ad21-61fb06ab012d",
+          "96e22bb5-9765-41dd-862b-78b4f70d5beb",
+          "5629f4ec-ebf3-475d-a69b-28e330ba3f9f",
+          "c73676a5-7b49-4c32-a846-eb5aea1d9fbc",
+          "e9e05dd6-42d9-485c-bd3f-bc1ac9c05643",
+          "9ca4f08d-a0b6-4f0a-bd58-9d858be35e8c",
+          "8b0ea04b-5859-489d-bb99-e0a13f617ec3",
+          "5adeb222-176c-4a81-92cb-af62b2287960",
+          "8516cbd7-3248-40ab-b437-430a66782ba9",
+          "4d8d1c4e-532b-4842-9765-43aa1c5ab506",
+          "cc072824-3308-4cc4-80ea-297a4251880f",
+          "289b70a9-f520-498c-850f-0f6eb77b3c2b",
+          "dbcbe1eb-0dde-4bd8-9ad6-b4e901c99152",
+          "5e47be2f-cf57-4682-b7f7-e6ac8f20fdc9"
+        ]
+      }
+    ]
+  }
+}

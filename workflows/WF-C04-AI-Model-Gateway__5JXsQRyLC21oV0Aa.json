@@ -1,0 +1,180 @@
+{
+  "id": "5JXsQRyLC21oV0Aa",
+  "name": "WF-C04 — AI Model Gateway",
+  "description": "Generate JSON objects using gpt-4.1-mini; max 5 jobs/call, 20000 prompt characters and 1200 output tokens. No global budget enforcement.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "5f1e5269-d2b3-4102-91bf-297a1da38c00",
+  "activeVersionId": null,
+  "createdAt": "2026-10-23T11:56:45.036Z",
+  "updatedAt": "2026-11-10T13:08:22.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 180,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "97bb7eaf-2408-4de1-842e-a1064d0af25a",
+      "name": "Receive AI Requests",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "463cd3c5-edd8-444a-abf6-62044a9228a2",
+      "name": "Validate AI Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items=$input.all();if(items.length>5)throw new Error('Maximum 5 AI jobs per call');return items.map((item,i)=>{const d=item.json;if(typeof d.prompt!=='string'||!d.prompt.trim()||d.prompt.length>20000)throw new Error('prompt must contain 1-20000 characters');return {json:{...d},pairedItem:{item:i}};});"
+      }
+    },
+    {
+      "id": "d1333c47-2b48-4836-bc23-1785e425bde9",
+      "name": "Generate JSON with OpenAI",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "resource": "text",
+        "operation": "response",
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "Return a JSON object. Use only supplied football facts. Never invent scores or events."
+            },
+            {
+              "role": "user",
+              "content": "={{ $json.prompt }}"
+            }
+          ]
+        },
+        "simplify": false,
+        "builtInTools": {},
+        "options": {
+          "maxTokens": 1200,
+          "store": false,
+          "textFormat": {
+            "textOptions": {
+              "type": "json_object"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "UY4jf8cGjlzV5eYV",
+          "name": "OpenAI account 80"
+        }
+      }
+    },
+    {
+      "id": "da6db356-658d-4169-973e-856469266852",
+      "name": "Validate and Return AI Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.all().map((item,i)=>{const original=$('Validate AI Request').itemMatching(i).json;const r=item.json;if(r.error)throw new Error('AI provider error');if(r.status&&r.status!=='completed')throw new Error('AI response is not completed');const parts=Array.isArray(r.output)?r.output.flatMap(o=>Array.isArray(o.content)?o.content:[]):[];if(parts.some(c=>c.type==='refusal'))throw new Error('AI provider refused the request');const text=typeof r.output_text==='string'?r.output_text:parts.filter(c=>c.type==='output_text'&&typeof c.text==='string').map(c=>c.text).join('');let parsed;try{parsed=JSON.parse(text)}catch{throw new Error('AI response must be valid JSON')}if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Expected a JSON object');return {json:{...original,ai_result:parsed,generation_model:String(r.model??'gpt-4.1-mini'),ai_ok:true,provider_response_id:String(r.id??''),usage:r.usage??null},pairedItem:{item:i}};});"
+      }
+    },
+    {
+      "id": "9c7df805-af70-4e74-bb19-0866595e7dc4",
+      "name": "Service Contract and Limits",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        288,
+        128
+      ],
+      "parameters": {
+        "content": "## WF-C04 — AI Model Gateway\nUNPUBLISHED: live test blocked by OpenAI credit_balance_exhausted on 2026-10-23. Restore credits or configure a funded credential, then retest before publishing.\nContract: prompt string, max 5 jobs/call, 20000 characters/job, gpt-4.1-mini, JSON object output, 1200 output tokens. No global budget enforcement."
+      }
+    }
+  ],
+  "connections": {
+    "Receive AI Requests": {
+      "main": [
+        [
+          {
+            "node": "Validate AI Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate AI Request": {
+      "main": [
+        [
+          {
+            "node": "Generate JSON with OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate JSON with OpenAI": {
+      "main": [
+        [
+          {
+            "node": "Validate and Return AI Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "f078b705-12eb-4dc5-bf57-87b7e28c4fc6",
+      "name": "Common Service",
+      "nodeIds": [
+        "463cd3c5-edd8-444a-abf6-62044a9228a2",
+        "d1333c47-2b48-4836-bc23-1785e425bde9",
+        "da6db356-658d-4169-973e-856469266852"
+      ],
+      "description": "AI Model Gateway"
+    }
+  ],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

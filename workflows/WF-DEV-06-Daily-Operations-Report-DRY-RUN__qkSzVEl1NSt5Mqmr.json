@@ -1,0 +1,159 @@
+{
+  "id": "qkSzVEl1NSt5Mqmr",
+  "name": "WF-DEV-06 — Daily Operations Report — DRY RUN",
+  "description": "Inactive manual-trigger simulation only; no external I/O, no production writes.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "4cb6a8f9-b91c-4544-b8b7-eb675221fd4f",
+  "activeVersionId": null,
+  "createdAt": "2026-11-16T11:27:53.374Z",
+  "updatedAt": "2026-11-30T21:29:47.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "saveManualExecutions": true,
+    "executionTimeout": 60
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "4c28c7be-8872-41ff-9acd-d5894113eaa7",
+      "name": "Manual Dry Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a077df19-f972-416f-b2b6-5e6b452732e6",
+      "name": "Safety Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dry",
+              "name": "dryRun",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "stage",
+              "name": "stage",
+              "value": "reporting",
+              "type": "string"
+            },
+            {
+              "id": "input",
+              "name": "simulatedInput",
+              "value": "NO_EXTERNAL_CALLS",
+              "type": "string"
+            },
+            {
+              "id": "writes",
+              "name": "externalWritesEnabled",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5b8dfd95-6370-4a18-8a3e-369895cfd6f8",
+      "name": "Simulated Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "value": "REPORT_SIMULATED",
+              "type": "string"
+            },
+            {
+              "id": "note",
+              "name": "note",
+              "value": "No Trello, GitHub, runner, database, or production calls are made. Replace simulation only after separate approval.",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "142a33bc-6913-48cb-b998-3afd3d2092f5",
+      "name": "Phase 2 Domain Simulation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const report={date:new Date().toISOString().slice(0,10),queued:1,planned:1,implemented:0,prsOpened:0,failures:0,mode:'dry-run'};return [{json:{stage:'daily_report',report,status:'REPORT_GENERATED_NOT_SENT',dryRun:true,externalWritesEnabled:false}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Dry Run": {
+      "main": [
+        [
+          {
+            "node": "Safety Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Safety Configuration": {
+      "main": [
+        [
+          {
+            "node": "Phase 2 Domain Simulation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Phase 2 Domain Simulation": {
+      "main": [
+        [
+          {
+            "node": "Simulated Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

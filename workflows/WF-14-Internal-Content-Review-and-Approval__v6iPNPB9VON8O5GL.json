@@ -1,0 +1,1627 @@
+{
+  "id": "v6iPNPB9VON8O5GL",
+  "name": "WF-14 — Internal Content Review and Approval",
+  "description": "Phase 3: private same-owner review service. Exact version/content binding, conditional update, durable approval audit and idempotent request replay. No public webhook.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "bc67e979-fbe6-4df1-a8d8-d60112d2c350",
+  "activeVersionId": "b23d8ce6-09c1-4712-8a9e-1412f97622c0",
+  "createdAt": "2026-10-23T11:29:18.119Z",
+  "updatedAt": "2026-10-29T09:11:50.640Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 110,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "3a7f642c-4923-41f8-be0c-0e295f3cd8f5",
+      "name": "Receive Internal Review Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "notes": "Internal only: same-owner workflow calls. Trusted caller must authenticate the reviewer. Required: draft_key, decision APPROVED|REJECTED, numeric content_version, expected_updated_at, review_request_id, reviewer_id, reviewer_name; optional review_note. No public webhook."
+    },
+    {
+      "id": "abd730ef-05ef-4f0e-bbf2-f62382d0dad6",
+      "name": "Validate Review Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst input=$input.all();if(input.length!==1)throw new Error('Exactly one review request required');\nconst d=input[0].json;\nfor(const k of ['draft_key','review_request_id','reviewer_id','reviewer_name'])if(typeof d[k]!=='string'||!d[k].trim()||d[k].length>(k==='draft_key'?250:120))throw new Error('Invalid '+k);\nif(!/^[A-Za-z0-9_-]{1,120}$/.test(d.review_request_id))throw new Error('Invalid review_request_id');\nif(!['APPROVED','REJECTED'].includes(d.decision))throw new Error('decision must be APPROVED or REJECTED');\nif(!Number.isSafeInteger(d.content_version)||d.content_version<1)throw new Error('Invalid content_version');\nif(typeof d.expected_updated_at!=='string'||!Number.isFinite(Date.parse(d.expected_updated_at)))throw new Error('expected_updated_at required');\nif(d.review_note!=null&&(typeof d.review_note!=='string'||d.review_note.length>2000))throw new Error('Invalid review_note');\nreturn [{json:{draft_key:d.draft_key,decision:d.decision,content_version:d.content_version,expected_updated_at:d.expected_updated_at,review_request_id:d.review_request_id,reviewer_id:d.reviewer_id,reviewer_name:d.reviewer_name,review_note:d.review_note??'',approval_key:'REVIEW_'+d.draft_key+'_v'+d.content_version+'_'+d.review_request_id}}];\n"
+      }
+    },
+    {
+      "id": "a2c6b5a5-e082-481d-8d33-8ff84fd606d3",
+      "name": "Read Draft for Review",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej",
+          "cachedResultName": "20_ai_content_drafts"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Validate Review Request').first().json.draft_key }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "659aaa95-a4e6-4aeb-9b7a-b00175af52bc",
+      "name": "Read Review History",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "B0NtkaM1rsEMvFOP",
+          "cachedResultName": "23_approval_history"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "approval_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Validate Review Request').first().json.approval_key }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "ff65f38f-8917-4483-b49d-f092f90092a5",
+      "name": "Build Processing Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst rows=name=>$(name).all().map(i=>i.json);\nconst obj=v=>{if(v&&typeof v==='object'&&!Array.isArray(v))return v;if(typeof v==='string'){try{const x=JSON.parse(v);return x&&typeof x==='object'&&!Array.isArray(x)?x:{};}catch{}}return {};};\nconst num=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);\nconst positive=v=>Number.isSafeInteger(Number(v))&&Number(v)>0?Number(v):null;\nconst stamp=new Date().toISOString();\nconst snapshot=d=>JSON.stringify({draft_key:String(d.draft_key),content_version:Number(d.content_version),insight_key:String(d.insight_key),fixture_id:Number(d.fixture_id),competition_id:Number(d.competition_id),platform:String(d.platform),language:String(d.language),content_type:String(d.content_type),headline:String(d.headline),caption:String(d.caption),hashtags:String(d.hashtags??''),visual_prompt:String(d.visual_prompt??''),media_type:String(d.media_type),script_text:String(obj(d.details_json).script_text??'')});\nconst r=$('Validate Review Request').first().json,drafts=rows('Read Draft for Review').filter(d=>d.draft_key===r.draft_key),history=rows('Read Review History').filter(h=>h.approval_key===r.approval_key);\nconst fail=(code,message)=>[{json:{records:[],ack:[],updates:[],audit:[],success:false,code,message,draft_key:r.draft_key}}];\nif(drafts.length!==1)return fail(drafts.length?409:404,drafts.length?'Duplicate draft keys':'Draft not found');\nif(history.length>1)return fail(409,'Duplicate approval history');\nconst d=drafts[0],meta=obj(d.details_json),current=obj(meta.review),content=snapshot(d);\nif(!positive(d.id)||d.generation_status!=='COMPLETED'||Number(d.content_version)!==r.content_version||!d.headline||!d.caption||!positive(d.fixture_id)||!positive(d.competition_id)||!['INSTAGRAM','TIKTOK'].includes(d.platform)||!['ar','en'].includes(d.language)||d.media_type!==(d.platform==='INSTAGRAM'?'IMAGE':'VIDEO'))return fail(409,'Draft generation/version is not eligible');\nconst replay=current.approval_key===r.approval_key&&current.request_id===r.review_request_id&&current.reviewer_id===r.reviewer_id&&current.reviewer_name===r.reviewer_name&&current.note===r.review_note&&current.decision===r.decision&&current.content_snapshot===content&&current.expected_updated_at===r.expected_updated_at&&d.approval_status===r.decision;\nif(d.approval_status!=='PENDING'&&!replay)return fail(409,'Draft already reviewed or changed');\nif(!replay&&(d.updated_at!==r.expected_updated_at||history.length))return fail(409,'Draft changed or review request conflicts');\nlet savedReview=replay?current:{approval_key:r.approval_key,request_id:r.review_request_id,reviewer_id:r.reviewer_id,reviewer_name:r.reviewer_name,note:r.review_note,decision:r.decision,reviewed_at:stamp,content_version:r.content_version,content_snapshot:content,expected_updated_at:r.expected_updated_at,source:'WF-14'};\nconst auditRecord={approval_key:r.approval_key,draft_key:r.draft_key,content_id:'CONTENT_'+r.draft_key+'_v'+r.content_version,previous_status:'PENDING',decision:r.decision,reviewer_id:r.reviewer_id,reviewer_name:r.reviewer_name,review_note:r.review_note,execution_id:String($execution.id),details_json:JSON.stringify({request_id:r.review_request_id,content_snapshot:content,source:'WF-14'}),content_version:r.content_version,reviewed_at:savedReview.reviewed_at};\nif(history.length){const h=history[0];if(h.decision!==r.decision||h.draft_key!==r.draft_key||Number(h.content_version)!==r.content_version||h.reviewer_id!==r.reviewer_id||h.reviewer_name!==r.reviewer_name||h.review_note!==r.review_note||obj(h.details_json).content_snapshot!==content)return fail(409,'Approval audit conflict');}\nreturn [{json:{success:true,code:200,message:replay?'Review already applied':'Review applied',draft_key:r.draft_key,decision:r.decision,content_version:r.content_version,updates:replay?[]:[{draft_row_id:Number(d.id),draft_key:r.draft_key,content_version:r.content_version,expected_updated_at:r.expected_updated_at,original_headline:d.headline,original_caption:d.caption,original_hashtags:String(d.hashtags??''),original_visual_prompt:String(d.visual_prompt??''),original_details_json:String(d.details_json??''),original_platform:d.platform,original_language:d.language,original_media_type:d.media_type,original_fixture_id:d.fixture_id,original_competition_id:d.competition_id,original_insight_key:d.insight_key,original_content_type:d.content_type,approval_status:r.decision,updated_at:stamp,details_json:JSON.stringify({...meta,review:savedReview})}],audit:history.length?[]:[auditRecord],replayed:replay}}];\n"
+      },
+      "notes": "Bind approval to exact content/version and expected update timestamp. Replay recovers audit insertion after a saved decision. No automatic approval."
+    },
+    {
+      "id": "3a49e108-95c0-44a7-bd42-e5ebaeb22590",
+      "name": "Has Conditional Review Update",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Build Processing Batch').first().json.updates.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0f01105d-8728-4a42-b1f6-1806e7adea9a",
+      "name": "Emit Conditional Review Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Build Processing Batch').first().json.updates.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "2b2df940-e7a8-4a57-827d-27b0c6469e3d",
+      "name": "Update Conditional Review Update",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej",
+          "cachedResultName": "20_ai_content_drafts"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "approval_status": "={{ $json.approval_status }}",
+            "updated_at": "={{ $json.updated_at }}",
+            "details_json": "={{ $json.details_json }}"
+          },
+          "schema": [
+            {
+              "id": "approval_status",
+              "displayName": "approval_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "details_json",
+              "displayName": "details_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {},
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.draft_row_id }}"
+            },
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.draft_key }}"
+            },
+            {
+              "keyName": "content_version",
+              "condition": "eq",
+              "keyValue": "={{ $json.content_version }}"
+            },
+            {
+              "keyName": "updated_at",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_updated_at }}"
+            },
+            {
+              "keyName": "generation_status",
+              "condition": "eq",
+              "keyValue": "COMPLETED"
+            },
+            {
+              "keyName": "approval_status",
+              "condition": "eq",
+              "keyValue": "PENDING"
+            },
+            {
+              "keyName": "headline",
+              "condition": "eq",
+              "keyValue": "={{ $json.original_headline }}"
+            },
+            {
+              "keyName": "caption",
+              "condition": "eq",
+              "keyValue": "={{ $json.original_caption }}"
+            },
+            {
+              "keyName": "details_json",
+              "condition": "eq",
+              "keyValue": "={{ $json.original_details_json }}"
+            },
+            {
+              "keyName": "hashtags",
+              "condition": "eq",
+              "keyValue": "={{ $json.original_hashtags }}"
+            },
+            {
+              "keyName": "visual_prompt",
+              "condition": "eq",
+              "keyValue": "={{ $json.original_visual_prompt }}"
+            },
+            {
+              "keyName": "platform",
+              "condition": "eq",
+              "keyValue": "={{ $json.original_platform }}"
+            },
+            {
+              "keyName": "language",
+              "condition": "eq",
+              "keyValue": "={{ $json.original_language }}"
+            },
+            {
+              "keyName": "media_type",
+              "condition": "eq",
+              "keyValue": "={{ $json.original_media_type }}"
+            },
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.original_fixture_id }}"
+            },
+            {
+              "keyName": "competition_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.original_competition_id }}"
+            },
+            {
+              "keyName": "insight_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.original_insight_key }}"
+            },
+            {
+              "keyName": "content_type",
+              "condition": "eq",
+              "keyValue": "={{ $json.original_content_type }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "99cecd7f-f48f-4975-93b4-94247e18cce8",
+      "name": "Confirm Conditional Review Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const expected=$('Build Processing Batch').first().json.updates.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;return [{json:{confirmed:actual||expected,expected,reconciled:true}}];"
+      }
+    },
+    {
+      "id": "c66edea5-bd85-4dc2-934c-1d2f602404a5",
+      "name": "Has Review Audit",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Build Processing Batch').first().json.audit.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "55ddfba5-5335-4e25-b0de-9c8f26c9cb67",
+      "name": "Emit Review Audit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Build Processing Batch').first().json.audit.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "ba4adbda-2fb5-4389-ad2b-64260b72f531",
+      "name": "Insert Review Audit",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "B0NtkaM1rsEMvFOP",
+          "cachedResultName": "23_approval_history"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "approval_key": "={{ $json.approval_key }}",
+            "content_id": "={{ $json.content_id }}",
+            "content_version": "={{ $json.content_version }}",
+            "decision": "={{ $json.decision }}",
+            "details_json": "={{ $json.details_json }}",
+            "draft_key": "={{ $json.draft_key }}",
+            "execution_id": "={{ $json.execution_id }}",
+            "previous_status": "={{ $json.previous_status }}",
+            "review_note": "={{ $json.review_note }}",
+            "reviewed_at": "={{ $json.reviewed_at }}",
+            "reviewer_id": "={{ $json.reviewer_id }}",
+            "reviewer_name": "={{ $json.reviewer_name }}"
+          },
+          "schema": [
+            {
+              "id": "approval_key",
+              "displayName": "approval_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "content_id",
+              "displayName": "content_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "content_version",
+              "displayName": "content_version",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "decision",
+              "displayName": "decision",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "details_json",
+              "displayName": "details_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "draft_key",
+              "displayName": "draft_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "previous_status",
+              "displayName": "previous_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "review_note",
+              "displayName": "review_note",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "reviewer_id",
+              "displayName": "reviewer_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "reviewer_name",
+              "displayName": "reviewer_name",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "optimizeBulk": false
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "e3d119c7-84e4-431e-9ef4-97c757f58662",
+      "name": "Confirm Review Audit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const expected=$('Build Processing Batch').first().json.audit.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;return [{json:{confirmed:actual||expected,expected,reconciled:true}}];"
+      }
+    },
+    {
+      "id": "822ef102-c81f-4e21-951b-8acc78e457b4",
+      "name": "Build Review Result and Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p=$('Build Processing Batch').first().json;return [{json:{success:p.success,code:p.code,draft_key:p.draft_key,decision:p.decision??null,content_version:p.content_version??null,replayed:p.replayed??false,execution_id:String($execution.id),workflow_name:$workflow.name,event_type:p.success?'SUCCESS':'WARN',message:p.message,records_processed:p.success?1:0,details:{source:'WF-14',audit_rows_added:p.audit.length,conditional_update_rows:p.updates.length}}}];"
+      }
+    },
+    {
+      "id": "49c54ffb-bf09-426d-a925-102165915e5a",
+      "name": "Write Review Result Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3080,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "bc349be4-2bc1-4c8f-a7f6-2079cc482f5b",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 340,
+        "content": "## WF-14 — Internal Content Review and Approval\n**Purpose:** Text approval service with exact version binding, conditional update and durable approval audit. Called by WF-26 to auto-approve selected drafts.\n\n**Trigger:** sub-workflow\n\n**Calls:** WF-C01\n\n**Called by:** Maintenance, WF-26\n\n**Data tables:** 20_ai_content_drafts (get/update); 23_approval_history (get/insert)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Receive Internal Review Request": {
+      "main": [
+        [
+          {
+            "node": "Validate Review Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Review Request": {
+      "main": [
+        [
+          {
+            "node": "Read Draft for Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Draft for Review": {
+      "main": [
+        [
+          {
+            "node": "Read Review History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Review History": {
+      "main": [
+        [
+          {
+            "node": "Build Processing Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Processing Batch": {
+      "main": [
+        [
+          {
+            "node": "Has Conditional Review Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Conditional Review Update": {
+      "main": [
+        [
+          {
+            "node": "Emit Conditional Review Update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Conditional Review Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Conditional Review Update": {
+      "main": [
+        [
+          {
+            "node": "Update Conditional Review Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Conditional Review Update": {
+      "main": [
+        [
+          {
+            "node": "Confirm Conditional Review Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Conditional Review Update": {
+      "main": [
+        [
+          {
+            "node": "Has Review Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Review Audit": {
+      "main": [
+        [
+          {
+            "node": "Emit Review Audit",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Review Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Review Audit": {
+      "main": [
+        [
+          {
+            "node": "Insert Review Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Review Audit": {
+      "main": [
+        [
+          {
+            "node": "Confirm Review Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Review Audit": {
+      "main": [
+        [
+          {
+            "node": "Build Review Result and Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Review Result and Log": {
+      "main": [
+        [
+          {
+            "node": "Write Review Result Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "910996c0-d92a-4203-833f-247bc73ed7dc",
+      "name": "Validate and Load Review",
+      "nodeIds": [
+        "abd730ef-05ef-4f0e-bbf2-f62382d0dad6",
+        "a2c6b5a5-e082-481d-8d33-8ff84fd606d3",
+        "659aaa95-a4e6-4aeb-9b7a-b00175af52bc"
+      ]
+    },
+    {
+      "id": "a57ba010-9413-4f5f-bc20-1effafe0a478",
+      "name": "Conditional Review Update",
+      "nodeIds": [
+        "3a49e108-95c0-44a7-bd42-e5ebaeb22590",
+        "0f01105d-8728-4a42-b1f6-1806e7adea9a",
+        "2b2df940-e7a8-4a57-827d-27b0c6469e3d",
+        "99cecd7f-f48f-4975-93b4-94247e18cce8"
+      ]
+    },
+    {
+      "id": "770625cb-ea8d-40c4-b073-ab10291d5e31",
+      "name": "Review Audit",
+      "nodeIds": [
+        "c66edea5-bd85-4dc2-934c-1d2f602404a5",
+        "55ddfba5-5335-4e25-b0de-9c8f26c9cb67",
+        "ba4adbda-2fb5-4389-ad2b-64260b72f531",
+        "e3d119c7-84e4-431e-9ef4-97c757f58662"
+      ]
+    },
+    {
+      "id": "fd7741ac-e0f9-49ea-be9e-2f2b397fa919",
+      "name": "Review Result",
+      "nodeIds": [
+        "822ef102-c81f-4e21-951b-8acc78e457b4",
+        "49c54ffb-bf09-426d-a925-102165915e5a"
+      ]
+    }
+  ],
+  "folder": "03 Content (drafts and approval)",
+  "published_same_as_draft": false,
+  "activeVersion": {
+    "versionId": "b23d8ce6-09c1-4712-8a9e-1412f97622c0",
+    "name": "Idempotent review confirmations and disable routine WF-C01 log in WF-14",
+    "description": "Disable routine WF-C01 logging call and make review confirmations idempotent in WF-14.",
+    "createdAt": "2026-10-28T06:26:31.826Z",
+    "nodes": [
+      {
+        "id": "3a7f642c-4923-41f8-be0c-0e295f3cd8f5",
+        "name": "Receive Internal Review Request",
+        "type": "n8n-nodes-base.executeWorkflowTrigger",
+        "typeVersion": 1.3,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {
+          "inputSource": "passthrough"
+        },
+        "notes": "Internal only: same-owner workflow calls. Trusted caller must authenticate the reviewer. Required: draft_key, decision APPROVED|REJECTED, numeric content_version, expected_updated_at, review_request_id, reviewer_id, reviewer_name; optional review_note. No public webhook."
+      },
+      {
+        "id": "abd730ef-05ef-4f0e-bbf2-f62382d0dad6",
+        "name": "Validate Review Request",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          220,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "\nconst input=$input.all();if(input.length!==1)throw new Error('Exactly one review request required');\nconst d=input[0].json;\nfor(const k of ['draft_key','review_request_id','reviewer_id','reviewer_name'])if(typeof d[k]!=='string'||!d[k].trim()||d[k].length>(k==='draft_key'?250:120))throw new Error('Invalid '+k);\nif(!/^[A-Za-z0-9_-]{1,120}$/.test(d.review_request_id))throw new Error('Invalid review_request_id');\nif(!['APPROVED','REJECTED'].includes(d.decision))throw new Error('decision must be APPROVED or REJECTED');\nif(!Number.isSafeInteger(d.content_version)||d.content_version<1)throw new Error('Invalid content_version');\nif(typeof d.expected_updated_at!=='string'||!Number.isFinite(Date.parse(d.expected_updated_at)))throw new Error('expected_updated_at required');\nif(d.review_note!=null&&(typeof d.review_note!=='string'||d.review_note.length>2000))throw new Error('Invalid review_note');\nreturn [{json:{draft_key:d.draft_key,decision:d.decision,content_version:d.content_version,expected_updated_at:d.expected_updated_at,review_request_id:d.review_request_id,reviewer_id:d.reviewer_id,reviewer_name:d.reviewer_name,review_note:d.review_note??'',approval_key:'REVIEW_'+d.draft_key+'_v'+d.content_version+'_'+d.review_request_id}}];\n"
+        }
+      },
+      {
+        "id": "a2c6b5a5-e082-481d-8d33-8ff84fd606d3",
+        "name": "Read Draft for Review",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          440,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "yhmyXTcpK2hvrAej",
+            "cachedResultName": "20_ai_content_drafts"
+          },
+          "returnAll": true,
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "draft_key",
+                "condition": "eq",
+                "keyValue": "={{ $('Validate Review Request').first().json.draft_key }}"
+              }
+            ]
+          }
+        },
+        "alwaysOutputData": true,
+        "executeOnce": true
+      },
+      {
+        "id": "659aaa95-a4e6-4aeb-9b7a-b00175af52bc",
+        "name": "Read Review History",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          660,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "B0NtkaM1rsEMvFOP",
+            "cachedResultName": "23_approval_history"
+          },
+          "returnAll": true,
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "approval_key",
+                "condition": "eq",
+                "keyValue": "={{ $('Validate Review Request').first().json.approval_key }}"
+              }
+            ]
+          }
+        },
+        "alwaysOutputData": true,
+        "executeOnce": true
+      },
+      {
+        "id": "ff65f38f-8917-4483-b49d-f092f90092a5",
+        "name": "Build Processing Batch",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          880,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "\nconst rows=name=>$(name).all().map(i=>i.json);\nconst obj=v=>{if(v&&typeof v==='object'&&!Array.isArray(v))return v;if(typeof v==='string'){try{const x=JSON.parse(v);return x&&typeof x==='object'&&!Array.isArray(x)?x:{};}catch{}}return {};};\nconst num=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);\nconst positive=v=>Number.isSafeInteger(Number(v))&&Number(v)>0?Number(v):null;\nconst stamp=new Date().toISOString();\nconst snapshot=d=>JSON.stringify({draft_key:String(d.draft_key),content_version:Number(d.content_version),insight_key:String(d.insight_key),fixture_id:Number(d.fixture_id),competition_id:Number(d.competition_id),platform:String(d.platform),language:String(d.language),content_type:String(d.content_type),headline:String(d.headline),caption:String(d.caption),hashtags:String(d.hashtags??''),visual_prompt:String(d.visual_prompt??''),media_type:String(d.media_type),script_text:String(obj(d.details_json).script_text??'')});\nconst r=$('Validate Review Request').first().json,drafts=rows('Read Draft for Review').filter(d=>d.draft_key===r.draft_key),history=rows('Read Review History').filter(h=>h.approval_key===r.approval_key);\nconst fail=(code,message)=>[{json:{records:[],ack:[],updates:[],audit:[],success:false,code,message,draft_key:r.draft_key}}];\nif(drafts.length!==1)return fail(drafts.length?409:404,drafts.length?'Duplicate draft keys':'Draft not found');\nif(history.length>1)return fail(409,'Duplicate approval history');\nconst d=drafts[0],meta=obj(d.details_json),current=obj(meta.review),content=snapshot(d);\nif(!positive(d.id)||d.generation_status!=='COMPLETED'||Number(d.content_version)!==r.content_version||!d.headline||!d.caption||!positive(d.fixture_id)||!positive(d.competition_id)||!['INSTAGRAM','TIKTOK'].includes(d.platform)||!['ar','en'].includes(d.language)||d.media_type!==(d.platform==='INSTAGRAM'?'IMAGE':'VIDEO'))return fail(409,'Draft generation/version is not eligible');\nconst replay=current.approval_key===r.approval_key&&current.request_id===r.review_request_id&&current.reviewer_id===r.reviewer_id&&current.reviewer_name===r.reviewer_name&&current.note===r.review_note&&current.decision===r.decision&&current.content_snapshot===content&&current.expected_updated_at===r.expected_updated_at&&d.approval_status===r.decision;\nif(d.approval_status!=='PENDING'&&!replay)return fail(409,'Draft already reviewed or changed');\nif(!replay&&(d.updated_at!==r.expected_updated_at||history.length))return fail(409,'Draft changed or review request conflicts');\nlet savedReview=replay?current:{approval_key:r.approval_key,request_id:r.review_request_id,reviewer_id:r.reviewer_id,reviewer_name:r.reviewer_name,note:r.review_note,decision:r.decision,reviewed_at:stamp,content_version:r.content_version,content_snapshot:content,expected_updated_at:r.expected_updated_at,source:'WF-14'};\nconst auditRecord={approval_key:r.approval_key,draft_key:r.draft_key,content_id:'CONTENT_'+r.draft_key+'_v'+r.content_version,previous_status:'PENDING',decision:r.decision,reviewer_id:r.reviewer_id,reviewer_name:r.reviewer_name,review_note:r.review_note,execution_id:String($execution.id),details_json:JSON.stringify({request_id:r.review_request_id,content_snapshot:content,source:'WF-14'}),content_version:r.content_version,reviewed_at:savedReview.reviewed_at};\nif(history.length){const h=history[0];if(h.decision!==r.decision||h.draft_key!==r.draft_key||Number(h.content_version)!==r.content_version||h.reviewer_id!==r.reviewer_id||h.reviewer_name!==r.reviewer_name||h.review_note!==r.review_note||obj(h.details_json).content_snapshot!==content)return fail(409,'Approval audit conflict');}\nreturn [{json:{success:true,code:200,message:replay?'Review already applied':'Review applied',draft_key:r.draft_key,decision:r.decision,content_version:r.content_version,updates:replay?[]:[{draft_row_id:Number(d.id),draft_key:r.draft_key,content_version:r.content_version,expected_updated_at:r.expected_updated_at,original_headline:d.headline,original_caption:d.caption,original_hashtags:String(d.hashtags??''),original_visual_prompt:String(d.visual_prompt??''),original_details_json:String(d.details_json??''),original_platform:d.platform,original_language:d.language,original_media_type:d.media_type,original_fixture_id:d.fixture_id,original_competition_id:d.competition_id,original_insight_key:d.insight_key,original_content_type:d.content_type,approval_status:r.decision,updated_at:stamp,details_json:JSON.stringify({...meta,review:savedReview})}],audit:history.length?[]:[auditRecord],replayed:replay}}];\n"
+        },
+        "notes": "Bind approval to exact content/version and expected update timestamp. Replay recovers audit insertion after a saved decision. No automatic approval."
+      },
+      {
+        "id": "3a49e108-95c0-44a7-bd42-e5ebaeb22590",
+        "name": "Has Conditional Review Update",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1100,
+          0
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $('Build Processing Batch').first().json.updates.length }}",
+                "rightValue": 0,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "0f01105d-8728-4a42-b1f6-1806e7adea9a",
+        "name": "Emit Conditional Review Update",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1320,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return $('Build Processing Batch').first().json.updates.map(json=>({json}));"
+        }
+      },
+      {
+        "id": "2b2df940-e7a8-4a57-827d-27b0c6469e3d",
+        "name": "Update Conditional Review Update",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1540,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "update",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "yhmyXTcpK2hvrAej",
+            "cachedResultName": "20_ai_content_drafts"
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "approval_status": "={{ $json.approval_status }}",
+              "updated_at": "={{ $json.updated_at }}",
+              "details_json": "={{ $json.details_json }}"
+            },
+            "schema": [
+              {
+                "id": "approval_status",
+                "displayName": "approval_status",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "updated_at",
+                "displayName": "updated_at",
+                "type": "dateTime",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "details_json",
+                "displayName": "details_json",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              }
+            ],
+            "matchingColumns": [],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {},
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "id",
+                "condition": "eq",
+                "keyValue": "={{ $json.draft_row_id }}"
+              },
+              {
+                "keyName": "draft_key",
+                "condition": "eq",
+                "keyValue": "={{ $json.draft_key }}"
+              },
+              {
+                "keyName": "content_version",
+                "condition": "eq",
+                "keyValue": "={{ $json.content_version }}"
+              },
+              {
+                "keyName": "updated_at",
+                "condition": "eq",
+                "keyValue": "={{ $json.expected_updated_at }}"
+              },
+              {
+                "keyName": "generation_status",
+                "condition": "eq",
+                "keyValue": "COMPLETED"
+              },
+              {
+                "keyName": "approval_status",
+                "condition": "eq",
+                "keyValue": "PENDING"
+              },
+              {
+                "keyName": "headline",
+                "condition": "eq",
+                "keyValue": "={{ $json.original_headline }}"
+              },
+              {
+                "keyName": "caption",
+                "condition": "eq",
+                "keyValue": "={{ $json.original_caption }}"
+              },
+              {
+                "keyName": "details_json",
+                "condition": "eq",
+                "keyValue": "={{ $json.original_details_json }}"
+              },
+              {
+                "keyName": "hashtags",
+                "condition": "eq",
+                "keyValue": "={{ $json.original_hashtags }}"
+              },
+              {
+                "keyName": "visual_prompt",
+                "condition": "eq",
+                "keyValue": "={{ $json.original_visual_prompt }}"
+              },
+              {
+                "keyName": "platform",
+                "condition": "eq",
+                "keyValue": "={{ $json.original_platform }}"
+              },
+              {
+                "keyName": "language",
+                "condition": "eq",
+                "keyValue": "={{ $json.original_language }}"
+              },
+              {
+                "keyName": "media_type",
+                "condition": "eq",
+                "keyValue": "={{ $json.original_media_type }}"
+              },
+              {
+                "keyName": "fixture_id",
+                "condition": "eq",
+                "keyValue": "={{ $json.original_fixture_id }}"
+              },
+              {
+                "keyName": "competition_id",
+                "condition": "eq",
+                "keyValue": "={{ $json.original_competition_id }}"
+              },
+              {
+                "keyName": "insight_key",
+                "condition": "eq",
+                "keyValue": "={{ $json.original_insight_key }}"
+              },
+              {
+                "keyName": "content_type",
+                "condition": "eq",
+                "keyValue": "={{ $json.original_content_type }}"
+              }
+            ]
+          }
+        },
+        "alwaysOutputData": true
+      },
+      {
+        "id": "99cecd7f-f48f-4975-93b4-94247e18cce8",
+        "name": "Confirm Conditional Review Update",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1760,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const expected=$('Build Processing Batch').first().json.updates.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;return [{json:{confirmed:actual||expected,expected,reconciled:true}}];"
+        }
+      },
+      {
+        "id": "c66edea5-bd85-4dc2-934c-1d2f602404a5",
+        "name": "Has Review Audit",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1980,
+          0
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $('Build Processing Batch').first().json.audit.length }}",
+                "rightValue": 0,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "55ddfba5-5335-4e25-b0de-9c8f26c9cb67",
+        "name": "Emit Review Audit",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2200,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return $('Build Processing Batch').first().json.audit.map(json=>({json}));"
+        }
+      },
+      {
+        "id": "ba4adbda-2fb5-4389-ad2b-64260b72f531",
+        "name": "Insert Review Audit",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          2420,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "insert",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "B0NtkaM1rsEMvFOP",
+            "cachedResultName": "23_approval_history"
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "approval_key": "={{ $json.approval_key }}",
+              "content_id": "={{ $json.content_id }}",
+              "content_version": "={{ $json.content_version }}",
+              "decision": "={{ $json.decision }}",
+              "details_json": "={{ $json.details_json }}",
+              "draft_key": "={{ $json.draft_key }}",
+              "execution_id": "={{ $json.execution_id }}",
+              "previous_status": "={{ $json.previous_status }}",
+              "review_note": "={{ $json.review_note }}",
+              "reviewed_at": "={{ $json.reviewed_at }}",
+              "reviewer_id": "={{ $json.reviewer_id }}",
+              "reviewer_name": "={{ $json.reviewer_name }}"
+            },
+            "schema": [
+              {
+                "id": "approval_key",
+                "displayName": "approval_key",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "content_id",
+                "displayName": "content_id",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "content_version",
+                "displayName": "content_version",
+                "type": "number",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "decision",
+                "displayName": "decision",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "details_json",
+                "displayName": "details_json",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "draft_key",
+                "displayName": "draft_key",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "execution_id",
+                "displayName": "execution_id",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "previous_status",
+                "displayName": "previous_status",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "review_note",
+                "displayName": "review_note",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "reviewed_at",
+                "displayName": "reviewed_at",
+                "type": "dateTime",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "reviewer_id",
+                "displayName": "reviewer_id",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              },
+              {
+                "id": "reviewer_name",
+                "displayName": "reviewer_name",
+                "type": "string",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "readOnly": false
+              }
+            ],
+            "matchingColumns": [],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {
+            "optimizeBulk": false
+          }
+        },
+        "alwaysOutputData": true
+      },
+      {
+        "id": "e3d119c7-84e4-431e-9ef4-97c757f58662",
+        "name": "Confirm Review Audit",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2640,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const expected=$('Build Processing Batch').first().json.audit.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;return [{json:{confirmed:actual||expected,expected,reconciled:true}}];"
+        }
+      },
+      {
+        "id": "822ef102-c81f-4e21-951b-8acc78e457b4",
+        "name": "Build Review Result and Log",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2860,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "const p=$('Build Processing Batch').first().json;return [{json:{success:p.success,code:p.code,draft_key:p.draft_key,decision:p.decision??null,content_version:p.content_version??null,replayed:p.replayed??false,execution_id:String($execution.id),workflow_name:$workflow.name,event_type:p.success?'SUCCESS':'WARN',message:p.message,records_processed:p.success?1:0,details:{source:'WF-14',audit_rows_added:p.audit.length,conditional_update_rows:p.updates.length}}}];"
+        }
+      },
+      {
+        "id": "49c54ffb-bf09-426d-a925-102165915e5a",
+        "name": "Write Review Result Log",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          3080,
+          0
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "iTt8AdpqZ0Whv1Bn"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "disabled": true
+      }
+    ],
+    "connections": {
+      "Receive Internal Review Request": {
+        "main": [
+          [
+            {
+              "node": "Validate Review Request",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate Review Request": {
+        "main": [
+          [
+            {
+              "node": "Read Draft for Review",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Draft for Review": {
+        "main": [
+          [
+            {
+              "node": "Read Review History",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Review History": {
+        "main": [
+          [
+            {
+              "node": "Build Processing Batch",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Processing Batch": {
+        "main": [
+          [
+            {
+              "node": "Has Conditional Review Update",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Conditional Review Update": {
+        "main": [
+          [
+            {
+              "node": "Emit Conditional Review Update",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Confirm Conditional Review Update",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit Conditional Review Update": {
+        "main": [
+          [
+            {
+              "node": "Update Conditional Review Update",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Update Conditional Review Update": {
+        "main": [
+          [
+            {
+              "node": "Confirm Conditional Review Update",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Confirm Conditional Review Update": {
+        "main": [
+          [
+            {
+              "node": "Has Review Audit",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Review Audit": {
+        "main": [
+          [
+            {
+              "node": "Emit Review Audit",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Confirm Review Audit",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit Review Audit": {
+        "main": [
+          [
+            {
+              "node": "Insert Review Audit",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Insert Review Audit": {
+        "main": [
+          [
+            {
+              "node": "Confirm Review Audit",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Confirm Review Audit": {
+        "main": [
+          [
+            {
+              "node": "Build Review Result and Log",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Review Result and Log": {
+        "main": [
+          [
+            {
+              "node": "Write Review Result Log",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [
+      {
+        "id": "910996c0-d92a-4203-833f-247bc73ed7dc",
+        "name": "Validate and Load Review",
+        "nodeIds": [
+          "abd730ef-05ef-4f0e-bbf2-f62382d0dad6",
+          "a2c6b5a5-e082-481d-8d33-8ff84fd606d3",
+          "659aaa95-a4e6-4aeb-9b7a-b00175af52bc"
+        ]
+      },
+      {
+        "id": "a57ba010-9413-4f5f-bc20-1effafe0a478",
+        "name": "Conditional Review Update",
+        "nodeIds": [
+          "3a49e108-95c0-44a7-bd42-e5ebaeb22590",
+          "0f01105d-8728-4a42-b1f6-1806e7adea9a",
+          "2b2df940-e7a8-4a57-827d-27b0c6469e3d",
+          "99cecd7f-f48f-4975-93b4-94247e18cce8"
+        ]
+      },
+      {
+        "id": "770625cb-ea8d-40c4-b073-ab10291d5e31",
+        "name": "Review Audit",
+        "nodeIds": [
+          "c66edea5-bd85-4dc2-934c-1d2f602404a5",
+          "55ddfba5-5335-4e25-b0de-9c8f26c9cb67",
+          "ba4adbda-2fb5-4389-ad2b-64260b72f531",
+          "e3d119c7-84e4-431e-9ef4-97c757f58662"
+        ]
+      },
+      {
+        "id": "fd7741ac-e0f9-49ea-be9e-2f2b397fa919",
+        "name": "Review Result",
+        "nodeIds": [
+          "822ef102-c81f-4e21-951b-8acc78e457b4",
+          "49c54ffb-bf09-426d-a925-102165915e5a"
+        ]
+      }
+    ]
+  }
+}

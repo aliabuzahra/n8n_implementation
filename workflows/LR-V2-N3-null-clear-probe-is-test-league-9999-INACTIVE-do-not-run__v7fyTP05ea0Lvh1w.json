@@ -1,0 +1,303 @@
+{
+  "id": "v7fyTP05ea0Lvh1w",
+  "name": "LR V2 — N3 null-clear probe is_test league 9999 (INACTIVE, do not run)",
+  "description": "INACTIVE one-shot. Applies the rollback null write on one is_test league 9999 row and re-reads. Do not run until Adel approves.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "cecf410b-6470-4d38-b68c-0d71c25aa031",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T14:24:27.755Z",
+  "updatedAt": "2026-11-30T21:29:49.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "24b63d8d-e1a0-46eb-9cb6-74c1fa87ad84",
+      "name": "Sticky Note 935074d1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        608,
+        192
+      ],
+      "parameters": {
+        "content": "## LR V2 N3 null probe — INACTIVE, do not run until Adel approves\n\nApplies the SAME rollback null mapping (`cap_slot_at` and `queued_at` = null, status QUEUED→RENDERED) on ONE seed row: `results:9999:2026-11-25:post:9300` (`is_test=true`, league 9999 only). Then re-reads and reports whether null actually cleared the fields.\n\nNo deletes. Does not touch F3 reserved slots. See the runbook.\n"
+      }
+    },
+    {
+      "id": "57e82e03-b648-4827-ba9c-5ab4950f7d72",
+      "name": "Manual (DO NOT RUN until Adel approves)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "364e9578-d958-4eb3-8b65-0aee16f3241c",
+      "name": "Read Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "ca6d1060-b084-42d7-9a14-d4ad1cfe1fd3",
+      "name": "Pick N3 Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const TARGET = 'results:9999:2026-11-25:post:9300';\nconst rows = $input.all().map(i => i.json).filter(r => r && r.id != null && String(r.publish_key) === TARGET && r.is_test === true && String(r.league_id) === '9999');\nif (rows.length !== 1) return [{ json: { op: 'error', error: 'expected exactly 1 N3 row with key ' + TARGET + ' (is_test, league 9999), got ' + rows.length } }];\nconst r = rows[0];\nconst nowIso = new Date().toISOString();\nreturn [{ json: {\n  op: 'probe',\n  id: r.id,\n  old_status: r.status,\n  publish_key: r.publish_key,\n  before_cap_slot_at: r.cap_slot_at,\n  before_queued_at: r.queued_at,\n  status: 'RENDERED',\n  status_reason: 'N3_NULL_PROBE',\n  cap_slot_at: null,\n  queued_at: null,\n  updated_at: nowIso\n} }];\n"
+      }
+    },
+    {
+      "id": "0c817c65-0e20-4e30-97d5-4b1ed0d066fc",
+      "name": "Has Probe Row?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "probe",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "fc5e186d-c606-4b4a-93d8-564972a21e5b",
+      "name": "Apply Null Write (same as rollback)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "={{ $json.old_status }}"
+            },
+            {
+              "keyName": "is_test",
+              "condition": "isTrue"
+            },
+            {
+              "keyName": "league_id",
+              "condition": "eq",
+              "keyValue": "9999"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.status }}",
+            "status_reason": "={{ $json.status_reason }}",
+            "cap_slot_at": "={{ $json.cap_slot_at }}",
+            "queued_at": "={{ $json.queued_at }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": []
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "4d7ca837-e723-4549-a21d-c7febd019c06",
+      "name": "Re-read Queue After Probe",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "98242653-6c43-44d2-afa7-0e1c14d7977e",
+      "name": "Report N3 Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function rowsOf(name) { try { return $(name).all().map(i => i.json); } catch (e) { return []; } }\nconst plan = rowsOf('Pick N3 Row')[0] || {};\nif (plan.op === 'error') return [{ json: plan }];\nconst after = rowsOf('Re-read Queue After Probe').filter(r => r && Number(r.id) === Number(plan.id));\nconst row = after[0] || {};\nfunction isCleared(v) { return v == null || v === '' || v === 'null'; }\nconst capCleared = isCleared(row.cap_slot_at);\nconst queuedCleared = isCleared(row.queued_at);\nreturn [{ json: {\n  op: 'n3_result',\n  id: plan.id,\n  publish_key: plan.publish_key,\n  before: { cap_slot_at: plan.before_cap_slot_at, queued_at: plan.before_queued_at, status: plan.old_status },\n  after: { cap_slot_at: row.cap_slot_at ?? null, queued_at: row.queued_at ?? null, status: row.status || null, status_reason: row.status_reason || null },\n  null_clears_cap_slot_at: capCleared,\n  null_clears_queued_at: queuedCleared,\n  n3_passed: capCleared && queuedCleared,\n  note: (capCleared && queuedCleared)\n    ? 'null write cleared both fields. Cleanup may also set cap_slot_at=null.'\n    : 'null write did NOT clear one or both fields. Do not rely on null; cleanup still sets counts_toward_cap=false. Stop before any schedule until this is resolved.'\n} }];\n"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "9e7f966e-f53b-4f5b-8243-56a1cc3d0b47",
+      "name": "Probe Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $input.first() ? $input.first().json : { op: 'error' } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual (DO NOT RUN until Adel approves)": {
+      "main": [
+        [
+          {
+            "node": "Read Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue": {
+      "main": [
+        [
+          {
+            "node": "Pick N3 Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick N3 Row": {
+      "main": [
+        [
+          {
+            "node": "Has Probe Row?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Probe Row?": {
+      "main": [
+        [
+          {
+            "node": "Apply Null Write (same as rollback)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Probe Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Null Write (same as rollback)": {
+      "main": [
+        [
+          {
+            "node": "Re-read Queue After Probe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read Queue After Probe": {
+      "main": [
+        [
+          {
+            "node": "Report N3 Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "LR V2 (shadow)",
+  "published_same_as_draft": false
+}

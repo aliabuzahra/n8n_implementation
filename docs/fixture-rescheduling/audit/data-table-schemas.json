@@ -1,0 +1,3514 @@
+[
+  {
+    "id": "ScQlBqPgdpWndlC9",
+    "name": "29_live_scores",
+    "columns": [
+      {
+        "name": "away_goals",
+        "type": "number"
+      },
+      {
+        "name": "away_team",
+        "type": "string"
+      },
+      {
+        "name": "competition_id",
+        "type": "string"
+      },
+      {
+        "name": "elapsed",
+        "type": "number"
+      },
+      {
+        "name": "extra",
+        "type": "number"
+      },
+      {
+        "name": "fixture_id",
+        "type": "string"
+      },
+      {
+        "name": "home_goals",
+        "type": "number"
+      },
+      {
+        "name": "home_team",
+        "type": "string"
+      },
+      {
+        "name": "ht_away",
+        "type": "number"
+      },
+      {
+        "name": "ht_home",
+        "type": "number"
+      },
+      {
+        "name": "kickoff_at",
+        "type": "string"
+      },
+      {
+        "name": "pen_away",
+        "type": "number"
+      },
+      {
+        "name": "pen_home",
+        "type": "number"
+      },
+      {
+        "name": "source_synced_at",
+        "type": "string"
+      },
+      {
+        "name": "status_long",
+        "type": "string"
+      },
+      {
+        "name": "status_short",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "fwKnszlOq7Z8VHlJ",
+    "name": "17_match_changes",
+    "columns": [
+      {
+        "name": "change_key",
+        "type": "string"
+      },
+      {
+        "name": "change_type",
+        "type": "string"
+      },
+      {
+        "name": "competition_id",
+        "type": "number"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "detected_at",
+        "type": "date"
+      },
+      {
+        "name": "event_key",
+        "type": "string"
+      },
+      {
+        "name": "fixture_id",
+        "type": "number"
+      },
+      {
+        "name": "match_minute",
+        "type": "number"
+      },
+      {
+        "name": "new_value",
+        "type": "string"
+      },
+      {
+        "name": "old_value",
+        "type": "string"
+      },
+      {
+        "name": "processing_status",
+        "type": "string"
+      },
+      {
+        "name": "team_id",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "AJiefeycRN7rKKNX",
+    "name": "05_match_events",
+    "columns": [
+      {
+        "name": "added_time_minutes",
+        "type": "number"
+      },
+      {
+        "name": "assist_player_id",
+        "type": "string"
+      },
+      {
+        "name": "assist_player_name",
+        "type": "string"
+      },
+      {
+        "name": "comments",
+        "type": "string"
+      },
+      {
+        "name": "competition_id",
+        "type": "string"
+      },
+      {
+        "name": "event_detail",
+        "type": "string"
+      },
+      {
+        "name": "event_key",
+        "type": "string"
+      },
+      {
+        "name": "event_type",
+        "type": "string"
+      },
+      {
+        "name": "fixture_id",
+        "type": "string"
+      },
+      {
+        "name": "is_current",
+        "type": "boolean"
+      },
+      {
+        "name": "last_synced_at",
+        "type": "string"
+      },
+      {
+        "name": "match_minute",
+        "type": "number"
+      },
+      {
+        "name": "player_id",
+        "type": "string"
+      },
+      {
+        "name": "player_name",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "string"
+      },
+      {
+        "name": "team_id",
+        "type": "string"
+      },
+      {
+        "name": "team_name",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "uLmtugZdxiV2Dq1O",
+    "name": "12_publishing_queue",
+    "columns": [
+      {
+        "name": "account_id",
+        "type": "string"
+      },
+      {
+        "name": "attempt_count",
+        "type": "number"
+      },
+      {
+        "name": "claim_token",
+        "type": "string"
+      },
+      {
+        "name": "claimed_at",
+        "type": "date"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "content_version",
+        "type": "number"
+      },
+      {
+        "name": "created_at",
+        "type": "string"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "final_review_key",
+        "type": "string"
+      },
+      {
+        "name": "idempotency_key",
+        "type": "string"
+      },
+      {
+        "name": "last_attempt_at",
+        "type": "string"
+      },
+      {
+        "name": "last_error",
+        "type": "string"
+      },
+      {
+        "name": "lock_expires_at",
+        "type": "date"
+      },
+      {
+        "name": "max_attempts",
+        "type": "number"
+      },
+      {
+        "name": "media_id",
+        "type": "string"
+      },
+      {
+        "name": "media_sha256",
+        "type": "string"
+      },
+      {
+        "name": "next_retry_at",
+        "type": "string"
+      },
+      {
+        "name": "platform",
+        "type": "string"
+      },
+      {
+        "name": "priority",
+        "type": "number"
+      },
+      {
+        "name": "provider_container_id",
+        "type": "string"
+      },
+      {
+        "name": "provider_request_id",
+        "type": "string"
+      },
+      {
+        "name": "published_at",
+        "type": "string"
+      },
+      {
+        "name": "queue_id",
+        "type": "string"
+      },
+      {
+        "name": "queue_status",
+        "type": "string"
+      },
+      {
+        "name": "scheduled_at",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "u4QMpYjJCAmtMJnx",
+    "name": "fixture_schedule_history",
+    "columns": [
+      {
+        "name": "fixture_id",
+        "type": "number"
+      },
+      {
+        "name": "kickoff_at",
+        "type": "string"
+      },
+      {
+        "name": "observed_at",
+        "type": "string"
+      },
+      {
+        "name": "previous_kickoff_at",
+        "type": "string"
+      },
+      {
+        "name": "schedule_key",
+        "type": "string"
+      },
+      {
+        "name": "schedule_version",
+        "type": "number"
+      },
+      {
+        "name": "source",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "Aj3qo0erZYZh5cEF",
+    "name": "04_fixtures",
+    "columns": [
+      {
+        "name": "away_goals",
+        "type": "number"
+      },
+      {
+        "name": "away_team_id",
+        "type": "string"
+      },
+      {
+        "name": "away_team_name",
+        "type": "string"
+      },
+      {
+        "name": "competition_id",
+        "type": "string"
+      },
+      {
+        "name": "elapsed_minutes",
+        "type": "number"
+      },
+      {
+        "name": "fixture_id",
+        "type": "string"
+      },
+      {
+        "name": "home_goals",
+        "type": "number"
+      },
+      {
+        "name": "home_team_id",
+        "type": "string"
+      },
+      {
+        "name": "home_team_name",
+        "type": "string"
+      },
+      {
+        "name": "kickoff_at",
+        "type": "string"
+      },
+      {
+        "name": "last_synced_at",
+        "type": "string"
+      },
+      {
+        "name": "match_status",
+        "type": "string"
+      },
+      {
+        "name": "original_kickoff_at",
+        "type": "string"
+      },
+      {
+        "name": "previous_kickoff_at",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "reschedule_count",
+        "type": "number"
+      },
+      {
+        "name": "rescheduled_at",
+        "type": "string"
+      },
+      {
+        "name": "schedule_version",
+        "type": "number"
+      },
+      {
+        "name": "season_year",
+        "type": "number"
+      },
+      {
+        "name": "snapshot_version",
+        "type": "string"
+      },
+      {
+        "name": "timezone",
+        "type": "string"
+      },
+      {
+        "name": "venue_id",
+        "type": "string"
+      },
+      {
+        "name": "venue_name",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "HLGQz63GOnHMpFIm",
+    "name": "22_processing_jobs",
+    "columns": [
+      {
+        "name": "attempt_count",
+        "type": "number"
+      },
+      {
+        "name": "claim_token",
+        "type": "string"
+      },
+      {
+        "name": "completed_at",
+        "type": "date"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "created_at",
+        "type": "date"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "execution_id",
+        "type": "string"
+      },
+      {
+        "name": "idempotency_key",
+        "type": "string"
+      },
+      {
+        "name": "input_json",
+        "type": "string"
+      },
+      {
+        "name": "job_key",
+        "type": "string"
+      },
+      {
+        "name": "job_status",
+        "type": "string"
+      },
+      {
+        "name": "job_type",
+        "type": "string"
+      },
+      {
+        "name": "last_error",
+        "type": "string"
+      },
+      {
+        "name": "lock_expires_at",
+        "type": "date"
+      },
+      {
+        "name": "max_attempts",
+        "type": "number"
+      },
+      {
+        "name": "media_id",
+        "type": "string"
+      },
+      {
+        "name": "model",
+        "type": "string"
+      },
+      {
+        "name": "next_retry_at",
+        "type": "date"
+      },
+      {
+        "name": "provider",
+        "type": "string"
+      },
+      {
+        "name": "provider_job_id",
+        "type": "string"
+      },
+      {
+        "name": "result_json",
+        "type": "string"
+      },
+      {
+        "name": "scheduled_at",
+        "type": "date"
+      },
+      {
+        "name": "started_at",
+        "type": "date"
+      },
+      {
+        "name": "updated_at",
+        "type": "date"
+      }
+    ]
+  },
+  {
+    "id": "IgytOGhcCMrzGabj",
+    "name": "11_media_assets",
+    "columns": [
+      {
+        "name": "asset_review_status",
+        "type": "string"
+      },
+      {
+        "name": "asset_sha256",
+        "type": "string"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "content_version",
+        "type": "number"
+      },
+      {
+        "name": "created_at",
+        "type": "string"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "duration_seconds",
+        "type": "number"
+      },
+      {
+        "name": "file_size_bytes",
+        "type": "number"
+      },
+      {
+        "name": "generation_status",
+        "type": "string"
+      },
+      {
+        "name": "height_px",
+        "type": "number"
+      },
+      {
+        "name": "job_key",
+        "type": "string"
+      },
+      {
+        "name": "license_reference",
+        "type": "string"
+      },
+      {
+        "name": "media_id",
+        "type": "string"
+      },
+      {
+        "name": "media_rights_confirmed",
+        "type": "boolean"
+      },
+      {
+        "name": "media_type",
+        "type": "string"
+      },
+      {
+        "name": "mime_type",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "rights_source",
+        "type": "string"
+      },
+      {
+        "name": "storage_provider",
+        "type": "string"
+      },
+      {
+        "name": "storage_url",
+        "type": "string"
+      },
+      {
+        "name": "thumbnail_url",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "date"
+      },
+      {
+        "name": "validation_status",
+        "type": "string"
+      },
+      {
+        "name": "width_px",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "rntbeUfxtIy2kFpH",
+    "name": "26_final_publication_reviews",
+    "columns": [
+      {
+        "name": "account_id",
+        "type": "string"
+      },
+      {
+        "name": "asset_sha256",
+        "type": "string"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "content_snapshot",
+        "type": "string"
+      },
+      {
+        "name": "content_version",
+        "type": "number"
+      },
+      {
+        "name": "decision",
+        "type": "string"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "final_review_key",
+        "type": "string"
+      },
+      {
+        "name": "media_id",
+        "type": "string"
+      },
+      {
+        "name": "review_note",
+        "type": "string"
+      },
+      {
+        "name": "reviewed_at",
+        "type": "date"
+      },
+      {
+        "name": "reviewer_id",
+        "type": "string"
+      },
+      {
+        "name": "reviewer_name",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "2lYRaLSXfIzZzAfE",
+    "name": "19_match_insights",
+    "columns": [
+      {
+        "name": "away_goals",
+        "type": "number"
+      },
+      {
+        "name": "away_team_name",
+        "type": "string"
+      },
+      {
+        "name": "change_key",
+        "type": "string"
+      },
+      {
+        "name": "classification_key",
+        "type": "string"
+      },
+      {
+        "name": "competition_id",
+        "type": "number"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "fixture_id",
+        "type": "number"
+      },
+      {
+        "name": "generated_at",
+        "type": "date"
+      },
+      {
+        "name": "headline",
+        "type": "string"
+      },
+      {
+        "name": "home_goals",
+        "type": "number"
+      },
+      {
+        "name": "home_team_name",
+        "type": "string"
+      },
+      {
+        "name": "importance_score",
+        "type": "number"
+      },
+      {
+        "name": "insight_key",
+        "type": "string"
+      },
+      {
+        "name": "insight_status",
+        "type": "string"
+      },
+      {
+        "name": "insight_type",
+        "type": "string"
+      },
+      {
+        "name": "match_minute",
+        "type": "number"
+      },
+      {
+        "name": "requires_ai",
+        "type": "boolean"
+      },
+      {
+        "name": "summary",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "yhmyXTcpK2hvrAej",
+    "name": "20_ai_content_drafts",
+    "columns": [
+      {
+        "name": "approval_status",
+        "type": "string"
+      },
+      {
+        "name": "caption",
+        "type": "string"
+      },
+      {
+        "name": "competition_id",
+        "type": "number"
+      },
+      {
+        "name": "content_type",
+        "type": "string"
+      },
+      {
+        "name": "content_version",
+        "type": "number"
+      },
+      {
+        "name": "created_at",
+        "type": "date"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "fixture_id",
+        "type": "number"
+      },
+      {
+        "name": "generation_model",
+        "type": "string"
+      },
+      {
+        "name": "generation_status",
+        "type": "string"
+      },
+      {
+        "name": "hashtags",
+        "type": "string"
+      },
+      {
+        "name": "headline",
+        "type": "string"
+      },
+      {
+        "name": "insight_key",
+        "type": "string"
+      },
+      {
+        "name": "language",
+        "type": "string"
+      },
+      {
+        "name": "media_type",
+        "type": "string"
+      },
+      {
+        "name": "platform",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "date"
+      },
+      {
+        "name": "visual_prompt",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "ULZPZLiQGDyMKlhs",
+    "name": "27_media_blob_cache",
+    "columns": [
+      {
+        "name": "asset_sha256",
+        "type": "string"
+      },
+      {
+        "name": "blob_key",
+        "type": "string"
+      },
+      {
+        "name": "byte_length",
+        "type": "number"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "created_at",
+        "type": "date"
+      },
+      {
+        "name": "data_base64",
+        "type": "string"
+      },
+      {
+        "name": "expires_at",
+        "type": "date"
+      },
+      {
+        "name": "media_id",
+        "type": "string"
+      },
+      {
+        "name": "mime_type",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "wld3aQ3a36bDgSHu",
+    "name": "15_system_logs",
+    "columns": [
+      {
+        "name": "created_at",
+        "type": "date"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "entity_id",
+        "type": "string"
+      },
+      {
+        "name": "event_type",
+        "type": "string"
+      },
+      {
+        "name": "execution_id",
+        "type": "string"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "records_processed",
+        "type": "number"
+      },
+      {
+        "name": "workflow_name",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "3Y5TDhzXen7VC7fM",
+    "name": "18_match_classifications",
+    "columns": [
+      {
+        "name": "category",
+        "type": "string"
+      },
+      {
+        "name": "change_key",
+        "type": "string"
+      },
+      {
+        "name": "change_type",
+        "type": "string"
+      },
+      {
+        "name": "classification_key",
+        "type": "string"
+      },
+      {
+        "name": "classification_status",
+        "type": "string"
+      },
+      {
+        "name": "classified_at",
+        "type": "date"
+      },
+      {
+        "name": "competition_id",
+        "type": "number"
+      },
+      {
+        "name": "content_type",
+        "type": "string"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "fixture_id",
+        "type": "number"
+      },
+      {
+        "name": "priority",
+        "type": "number"
+      },
+      {
+        "name": "record_status",
+        "type": "string"
+      },
+      {
+        "name": "requires_ai",
+        "type": "boolean"
+      },
+      {
+        "name": "requires_approval",
+        "type": "boolean"
+      }
+    ]
+  },
+  {
+    "id": "DBeYlGzIjt2zVB1d",
+    "name": "06_match_statistics",
+    "columns": [
+      {
+        "name": "competition_id",
+        "type": "string"
+      },
+      {
+        "name": "fixture_id",
+        "type": "string"
+      },
+      {
+        "name": "last_synced_at",
+        "type": "string"
+      },
+      {
+        "name": "player_id",
+        "type": "string"
+      },
+      {
+        "name": "player_name",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "statistic_key",
+        "type": "string"
+      },
+      {
+        "name": "statistic_type",
+        "type": "string"
+      },
+      {
+        "name": "statistic_value",
+        "type": "string"
+      },
+      {
+        "name": "team_id",
+        "type": "string"
+      },
+      {
+        "name": "team_name",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "OQu4zDblqa7iU46w",
+    "name": "10_content_items",
+    "columns": [
+      {
+        "name": "caption",
+        "type": "string"
+      },
+      {
+        "name": "content_event_id",
+        "type": "string"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "content_type",
+        "type": "string"
+      },
+      {
+        "name": "content_version",
+        "type": "number"
+      },
+      {
+        "name": "created_at",
+        "type": "string"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "fixture_id",
+        "type": "string"
+      },
+      {
+        "name": "generation_status",
+        "type": "string"
+      },
+      {
+        "name": "hashtags",
+        "type": "string"
+      },
+      {
+        "name": "insight_key",
+        "type": "string"
+      },
+      {
+        "name": "language",
+        "type": "string"
+      },
+      {
+        "name": "platform",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "script_text",
+        "type": "string"
+      },
+      {
+        "name": "title",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "string"
+      },
+      {
+        "name": "validation_status",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "B0NtkaM1rsEMvFOP",
+    "name": "23_approval_history",
+    "columns": [
+      {
+        "name": "approval_key",
+        "type": "string"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "content_version",
+        "type": "number"
+      },
+      {
+        "name": "decision",
+        "type": "string"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "execution_id",
+        "type": "string"
+      },
+      {
+        "name": "previous_status",
+        "type": "string"
+      },
+      {
+        "name": "review_note",
+        "type": "string"
+      },
+      {
+        "name": "reviewed_at",
+        "type": "date"
+      },
+      {
+        "name": "reviewer_id",
+        "type": "string"
+      },
+      {
+        "name": "reviewer_name",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "bZDqTPsDkxpNfFzk",
+    "name": "16_settings",
+    "columns": [
+      {
+        "name": "category",
+        "type": "string"
+      },
+      {
+        "name": "description",
+        "type": "string"
+      },
+      {
+        "name": "is_enabled",
+        "type": "boolean"
+      },
+      {
+        "name": "setting_key",
+        "type": "string"
+      },
+      {
+        "name": "setting_type",
+        "type": "string"
+      },
+      {
+        "name": "setting_value",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "leIaTsvGiT2L3nxK",
+    "name": "07_lineups",
+    "columns": [
+      {
+        "name": "coach_id",
+        "type": "string"
+      },
+      {
+        "name": "coach_name",
+        "type": "string"
+      },
+      {
+        "name": "competition_id",
+        "type": "string"
+      },
+      {
+        "name": "fixture_id",
+        "type": "string"
+      },
+      {
+        "name": "formation",
+        "type": "string"
+      },
+      {
+        "name": "is_starting",
+        "type": "boolean"
+      },
+      {
+        "name": "last_synced_at",
+        "type": "string"
+      },
+      {
+        "name": "lineup_key",
+        "type": "string"
+      },
+      {
+        "name": "player_grid",
+        "type": "string"
+      },
+      {
+        "name": "player_id",
+        "type": "string"
+      },
+      {
+        "name": "player_name",
+        "type": "string"
+      },
+      {
+        "name": "player_number",
+        "type": "number"
+      },
+      {
+        "name": "player_position",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "team_id",
+        "type": "string"
+      },
+      {
+        "name": "team_name",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "O3O8yARWuWesw7PN",
+    "name": "13_publications",
+    "columns": [
+      {
+        "name": "account_id",
+        "type": "string"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "created_at",
+        "type": "string"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "error_message",
+        "type": "string"
+      },
+      {
+        "name": "idempotency_key",
+        "type": "string"
+      },
+      {
+        "name": "media_id",
+        "type": "string"
+      },
+      {
+        "name": "platform",
+        "type": "string"
+      },
+      {
+        "name": "platform_post_id",
+        "type": "string"
+      },
+      {
+        "name": "platform_post_url",
+        "type": "string"
+      },
+      {
+        "name": "provider_request_id",
+        "type": "string"
+      },
+      {
+        "name": "publication_id",
+        "type": "string"
+      },
+      {
+        "name": "publication_status",
+        "type": "string"
+      },
+      {
+        "name": "published_at",
+        "type": "string"
+      },
+      {
+        "name": "queue_id",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "verified_at",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "zOfDyM5LURQBGcfk",
+    "name": "08_standings",
+    "columns": [
+      {
+        "name": "competition_id",
+        "type": "string"
+      },
+      {
+        "name": "description",
+        "type": "string"
+      },
+      {
+        "name": "draws",
+        "type": "number"
+      },
+      {
+        "name": "form",
+        "type": "string"
+      },
+      {
+        "name": "goal_difference",
+        "type": "number"
+      },
+      {
+        "name": "goals_against",
+        "type": "number"
+      },
+      {
+        "name": "goals_for",
+        "type": "number"
+      },
+      {
+        "name": "group_name",
+        "type": "string"
+      },
+      {
+        "name": "last_synced_at",
+        "type": "string"
+      },
+      {
+        "name": "losses",
+        "type": "number"
+      },
+      {
+        "name": "played",
+        "type": "number"
+      },
+      {
+        "name": "points",
+        "type": "number"
+      },
+      {
+        "name": "rank_position",
+        "type": "number"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "season_year",
+        "type": "number"
+      },
+      {
+        "name": "standing_key",
+        "type": "string"
+      },
+      {
+        "name": "team_id",
+        "type": "string"
+      },
+      {
+        "name": "team_name",
+        "type": "string"
+      },
+      {
+        "name": "wins",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "SLKM8RXLiJfCkM7D",
+    "name": "03_teams",
+    "columns": [
+      {
+        "name": "country_name",
+        "type": "string"
+      },
+      {
+        "name": "last_synced_at",
+        "type": "string"
+      },
+      {
+        "name": "logo_url",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "string"
+      },
+      {
+        "name": "team_code",
+        "type": "string"
+      },
+      {
+        "name": "team_id",
+        "type": "string"
+      },
+      {
+        "name": "team_name",
+        "type": "string"
+      },
+      {
+        "name": "venue_city",
+        "type": "string"
+      },
+      {
+        "name": "venue_id",
+        "type": "string"
+      },
+      {
+        "name": "venue_name",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "jeJvSdJrhfcIsTwA",
+    "name": "28_fixture_h2h_cache",
+    "columns": [
+      {
+        "name": "away_team_id",
+        "type": "string"
+      },
+      {
+        "name": "fetched_at",
+        "type": "string"
+      },
+      {
+        "name": "fixture_id",
+        "type": "string"
+      },
+      {
+        "name": "h2h_away_wins",
+        "type": "number"
+      },
+      {
+        "name": "h2h_draws",
+        "type": "number"
+      },
+      {
+        "name": "h2h_home_wins",
+        "type": "number"
+      },
+      {
+        "name": "h2h_json",
+        "type": "string"
+      },
+      {
+        "name": "h2h_n",
+        "type": "number"
+      },
+      {
+        "name": "home_team_id",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "J1S03YhiAdVFfuVp",
+    "name": "01_competitions",
+    "columns": [
+      {
+        "name": "competition_id",
+        "type": "string"
+      },
+      {
+        "name": "competition_name",
+        "type": "string"
+      },
+      {
+        "name": "competition_type",
+        "type": "string"
+      },
+      {
+        "name": "country_code",
+        "type": "string"
+      },
+      {
+        "name": "country_name",
+        "type": "string"
+      },
+      {
+        "name": "last_synced_at",
+        "type": "string"
+      },
+      {
+        "name": "logo_url",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "bl0jvgb6SXRemPcx",
+    "name": "V2_settings",
+    "columns": [
+      {
+        "name": "description",
+        "type": "string"
+      },
+      {
+        "name": "setting_key",
+        "type": "string"
+      },
+      {
+        "name": "setting_value",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "date"
+      },
+      {
+        "name": "updated_by",
+        "type": "string"
+      },
+      {
+        "name": "value_type",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "4uFYDFxF5nOptshQ",
+    "name": "V2_publish_queue",
+    "columns": [
+      {
+        "name": "account_id",
+        "type": "string"
+      },
+      {
+        "name": "aggregated_into_publish_key",
+        "type": "string"
+      },
+      {
+        "name": "approved_at",
+        "type": "date"
+      },
+      {
+        "name": "approved_by",
+        "type": "string"
+      },
+      {
+        "name": "attempt_count",
+        "type": "number"
+      },
+      {
+        "name": "cap_slot_at",
+        "type": "date"
+      },
+      {
+        "name": "caption",
+        "type": "string"
+      },
+      {
+        "name": "claim_token",
+        "type": "string"
+      },
+      {
+        "name": "claimed_at",
+        "type": "date"
+      },
+      {
+        "name": "claimed_by",
+        "type": "string"
+      },
+      {
+        "name": "competition_name",
+        "type": "string"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "content_type",
+        "type": "string"
+      },
+      {
+        "name": "content_version",
+        "type": "number"
+      },
+      {
+        "name": "counts_toward_cap",
+        "type": "boolean"
+      },
+      {
+        "name": "created_at",
+        "type": "date"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "dry_run",
+        "type": "boolean"
+      },
+      {
+        "name": "dry_run_result_json",
+        "type": "string"
+      },
+      {
+        "name": "final_review_key",
+        "type": "string"
+      },
+      {
+        "name": "fixture_ids",
+        "type": "string"
+      },
+      {
+        "name": "format",
+        "type": "string"
+      },
+      {
+        "name": "is_test",
+        "type": "boolean"
+      },
+      {
+        "name": "item_count",
+        "type": "number"
+      },
+      {
+        "name": "last_error",
+        "type": "string"
+      },
+      {
+        "name": "league_id",
+        "type": "string"
+      },
+      {
+        "name": "lease_expires_at",
+        "type": "date"
+      },
+      {
+        "name": "max_attempts",
+        "type": "number"
+      },
+      {
+        "name": "media_id",
+        "type": "string"
+      },
+      {
+        "name": "media_sha256",
+        "type": "string"
+      },
+      {
+        "name": "mode",
+        "type": "string"
+      },
+      {
+        "name": "next_retry_at",
+        "type": "date"
+      },
+      {
+        "name": "part_no",
+        "type": "number"
+      },
+      {
+        "name": "part_total",
+        "type": "number"
+      },
+      {
+        "name": "payload_json",
+        "type": "string"
+      },
+      {
+        "name": "plan_run_id",
+        "type": "string"
+      },
+      {
+        "name": "platform",
+        "type": "string"
+      },
+      {
+        "name": "platform_post_id",
+        "type": "string"
+      },
+      {
+        "name": "platform_post_url",
+        "type": "string"
+      },
+      {
+        "name": "priority",
+        "type": "number"
+      },
+      {
+        "name": "provider_container_id",
+        "type": "string"
+      },
+      {
+        "name": "publish_key",
+        "type": "string"
+      },
+      {
+        "name": "published_at",
+        "type": "date"
+      },
+      {
+        "name": "publishing_started_at",
+        "type": "date"
+      },
+      {
+        "name": "queued_at",
+        "type": "date"
+      },
+      {
+        "name": "render_key",
+        "type": "string"
+      },
+      {
+        "name": "rendered_media_json",
+        "type": "string"
+      },
+      {
+        "name": "revision",
+        "type": "number"
+      },
+      {
+        "name": "scheduled_at",
+        "type": "date"
+      },
+      {
+        "name": "slot_date_riyadh",
+        "type": "string"
+      },
+      {
+        "name": "slot_key",
+        "type": "string"
+      },
+      {
+        "name": "source_v1_ref",
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "type": "string"
+      },
+      {
+        "name": "status_reason",
+        "type": "string"
+      },
+      {
+        "name": "superseded_by_publish_key",
+        "type": "string"
+      },
+      {
+        "name": "supersedes_publish_key",
+        "type": "string"
+      },
+      {
+        "name": "unique_key",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "date"
+      }
+    ]
+  },
+  {
+    "id": "6iHNKrmxmeTjKWIv",
+    "name": "v2_runs",
+    "columns": [
+      {
+        "name": "cap_remaining",
+        "type": "number"
+      },
+      {
+        "name": "finished_at",
+        "type": "string"
+      },
+      {
+        "name": "mode",
+        "type": "string"
+      },
+      {
+        "name": "planned_count",
+        "type": "number"
+      },
+      {
+        "name": "run_id",
+        "type": "string"
+      },
+      {
+        "name": "skipped_count",
+        "type": "number"
+      },
+      {
+        "name": "started_at",
+        "type": "string"
+      },
+      {
+        "name": "summary_json",
+        "type": "string"
+      },
+      {
+        "name": "workflow",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "WQ9IX7oTdOOWJjjt",
+    "name": "v2_state_transitions",
+    "columns": [
+      {
+        "name": "actor",
+        "type": "string"
+      },
+      {
+        "name": "at",
+        "type": "string"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "from_status",
+        "type": "string"
+      },
+      {
+        "name": "publish_key",
+        "type": "string"
+      },
+      {
+        "name": "reason",
+        "type": "string"
+      },
+      {
+        "name": "run_id",
+        "type": "string"
+      },
+      {
+        "name": "to_status",
+        "type": "string"
+      },
+      {
+        "name": "transition_key",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "rADCPy4y0qXbcSY5",
+    "name": "V2_queue_locks",
+    "columns": [
+      {
+        "name": "claim_token",
+        "type": "string"
+      },
+      {
+        "name": "holder",
+        "type": "string"
+      },
+      {
+        "name": "lock_expires_at",
+        "type": "date"
+      },
+      {
+        "name": "lock_key",
+        "type": "string"
+      },
+      {
+        "name": "lock_status",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "date"
+      }
+    ]
+  },
+  {
+    "id": "hRt0BBZcJESssIau",
+    "name": "v2_publish_items",
+    "columns": [
+      {
+        "name": "approved_at",
+        "type": "string"
+      },
+      {
+        "name": "approved_by",
+        "type": "string"
+      },
+      {
+        "name": "attempt_count",
+        "type": "number"
+      },
+      {
+        "name": "caption",
+        "type": "string"
+      },
+      {
+        "name": "claim_token",
+        "type": "string"
+      },
+      {
+        "name": "competition_id",
+        "type": "number"
+      },
+      {
+        "name": "competition_name",
+        "type": "string"
+      },
+      {
+        "name": "content_type",
+        "type": "string"
+      },
+      {
+        "name": "created_at",
+        "type": "string"
+      },
+      {
+        "name": "fixture_ids_json",
+        "type": "string"
+      },
+      {
+        "name": "item_count",
+        "type": "number"
+      },
+      {
+        "name": "last_error",
+        "type": "string"
+      },
+      {
+        "name": "lock_expires_at",
+        "type": "string"
+      },
+      {
+        "name": "max_attempts",
+        "type": "number"
+      },
+      {
+        "name": "media_sha256",
+        "type": "string"
+      },
+      {
+        "name": "mode",
+        "type": "string"
+      },
+      {
+        "name": "part_no",
+        "type": "number"
+      },
+      {
+        "name": "part_total",
+        "type": "number"
+      },
+      {
+        "name": "payload_json",
+        "type": "string"
+      },
+      {
+        "name": "plan_run_id",
+        "type": "string"
+      },
+      {
+        "name": "platform",
+        "type": "string"
+      },
+      {
+        "name": "platform_post_id",
+        "type": "string"
+      },
+      {
+        "name": "platform_post_url",
+        "type": "string"
+      },
+      {
+        "name": "publish_key",
+        "type": "string"
+      },
+      {
+        "name": "published_at",
+        "type": "string"
+      },
+      {
+        "name": "publishing_started_at",
+        "type": "string"
+      },
+      {
+        "name": "queued_at",
+        "type": "string"
+      },
+      {
+        "name": "rendered_media_json",
+        "type": "string"
+      },
+      {
+        "name": "scheduled_at",
+        "type": "string"
+      },
+      {
+        "name": "slot_date",
+        "type": "string"
+      },
+      {
+        "name": "slot_key",
+        "type": "string"
+      },
+      {
+        "name": "source_v1_ref",
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "type": "string"
+      },
+      {
+        "name": "status_reason",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "string"
+      },
+      {
+        "name": "variant",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "zwxemTZSoyWFDjmr",
+    "name": "zz_dup_unused_v2_settings",
+    "columns": [
+      {
+        "name": "description",
+        "type": "string"
+      },
+      {
+        "name": "setting_key",
+        "type": "string"
+      },
+      {
+        "name": "setting_type",
+        "type": "string"
+      },
+      {
+        "name": "setting_value",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "ZUDyNI4dVOS9OGTa",
+    "name": "V2_postponed_ledger",
+    "columns": [
+      {
+        "name": "created_at",
+        "type": "date"
+      },
+      {
+        "name": "detected_status",
+        "type": "string"
+      },
+      {
+        "name": "first_posted_date_riyadh",
+        "type": "string"
+      },
+      {
+        "name": "fixture_id",
+        "type": "string"
+      },
+      {
+        "name": "is_test",
+        "type": "boolean"
+      },
+      {
+        "name": "league_id",
+        "type": "string"
+      },
+      {
+        "name": "original_kickoff_riyadh",
+        "type": "string"
+      },
+      {
+        "name": "publish_key",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "2CtRRgczc61FJ9Ji",
+    "name": "v2_news_items",
+    "columns": [
+      {
+        "name": "fetched_at",
+        "type": "string"
+      },
+      {
+        "name": "guid",
+        "type": "string"
+      },
+      {
+        "name": "link",
+        "type": "string"
+      },
+      {
+        "name": "news_key",
+        "type": "string"
+      },
+      {
+        "name": "published_at",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "string"
+      },
+      {
+        "name": "summary",
+        "type": "string"
+      },
+      {
+        "name": "title",
+        "type": "string"
+      },
+      {
+        "name": "used_in_publish_key",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "HGcZY5GdMzcu7cDS",
+    "name": "02_competition_seasons",
+    "columns": [
+      {
+        "name": "competition_id",
+        "type": "string"
+      },
+      {
+        "name": "competition_name",
+        "type": "string"
+      },
+      {
+        "name": "country_name",
+        "type": "string"
+      },
+      {
+        "name": "is_enabled",
+        "type": "boolean"
+      },
+      {
+        "name": "last_synced_at",
+        "type": "string"
+      },
+      {
+        "name": "priority",
+        "type": "number"
+      },
+      {
+        "name": "season_key",
+        "type": "string"
+      },
+      {
+        "name": "season_year",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "T4ATGnawO9C8inCE",
+    "name": "V2_migration_integrity_issues",
+    "columns": [
+      {
+        "name": "detected_at",
+        "type": "date"
+      },
+      {
+        "name": "entity_id",
+        "type": "string"
+      },
+      {
+        "name": "entity_type",
+        "type": "string"
+      },
+      {
+        "name": "issue_key",
+        "type": "string"
+      },
+      {
+        "name": "issue_type",
+        "type": "string"
+      },
+      {
+        "name": "notes",
+        "type": "string"
+      },
+      {
+        "name": "reference_id",
+        "type": "string"
+      },
+      {
+        "name": "resolution_status",
+        "type": "string"
+      },
+      {
+        "name": "severity",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "eQitkce78UvSUSKr",
+    "name": "V2_26_final_publication_reviews_since_20261101",
+    "columns": [
+      {
+        "name": "account_id",
+        "type": "string"
+      },
+      {
+        "name": "asset_sha256",
+        "type": "string"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "content_snapshot",
+        "type": "string"
+      },
+      {
+        "name": "content_version",
+        "type": "number"
+      },
+      {
+        "name": "decision",
+        "type": "string"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "final_review_key",
+        "type": "string"
+      },
+      {
+        "name": "media_id",
+        "type": "string"
+      },
+      {
+        "name": "review_note",
+        "type": "string"
+      },
+      {
+        "name": "reviewed_at",
+        "type": "date"
+      },
+      {
+        "name": "reviewer_id",
+        "type": "string"
+      },
+      {
+        "name": "reviewer_name",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "hffgGWk0FiFeNsBB",
+    "name": "V2_23_approval_history_since_20261101",
+    "columns": [
+      {
+        "name": "approval_key",
+        "type": "string"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "content_version",
+        "type": "number"
+      },
+      {
+        "name": "decision",
+        "type": "string"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "execution_id",
+        "type": "string"
+      },
+      {
+        "name": "previous_status",
+        "type": "string"
+      },
+      {
+        "name": "review_note",
+        "type": "string"
+      },
+      {
+        "name": "reviewed_at",
+        "type": "date"
+      },
+      {
+        "name": "reviewer_id",
+        "type": "string"
+      },
+      {
+        "name": "reviewer_name",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "f7ihWnipHWXQMXOw",
+    "name": "V2_20_ai_content_drafts_since_20261101",
+    "columns": [
+      {
+        "name": "approval_status",
+        "type": "string"
+      },
+      {
+        "name": "caption",
+        "type": "string"
+      },
+      {
+        "name": "competition_id",
+        "type": "number"
+      },
+      {
+        "name": "content_type",
+        "type": "string"
+      },
+      {
+        "name": "content_version",
+        "type": "number"
+      },
+      {
+        "name": "created_at",
+        "type": "date"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "fixture_id",
+        "type": "number"
+      },
+      {
+        "name": "generation_model",
+        "type": "string"
+      },
+      {
+        "name": "generation_status",
+        "type": "string"
+      },
+      {
+        "name": "hashtags",
+        "type": "string"
+      },
+      {
+        "name": "headline",
+        "type": "string"
+      },
+      {
+        "name": "insight_key",
+        "type": "string"
+      },
+      {
+        "name": "language",
+        "type": "string"
+      },
+      {
+        "name": "media_type",
+        "type": "string"
+      },
+      {
+        "name": "platform",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "date"
+      },
+      {
+        "name": "visual_prompt",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "M4zML8SqgDIraFYf",
+    "name": "V2_03_teams",
+    "columns": [
+      {
+        "name": "country_name",
+        "type": "string"
+      },
+      {
+        "name": "last_synced_at",
+        "type": "string"
+      },
+      {
+        "name": "logo_url",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "string"
+      },
+      {
+        "name": "team_code",
+        "type": "string"
+      },
+      {
+        "name": "team_id",
+        "type": "string"
+      },
+      {
+        "name": "team_name",
+        "type": "string"
+      },
+      {
+        "name": "venue_city",
+        "type": "string"
+      },
+      {
+        "name": "venue_id",
+        "type": "string"
+      },
+      {
+        "name": "venue_name",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "DuNeASlb41KTdYKa",
+    "name": "V2_01_competitions_selected",
+    "columns": [
+      {
+        "name": "competition_id",
+        "type": "string"
+      },
+      {
+        "name": "competition_name",
+        "type": "string"
+      },
+      {
+        "name": "competition_type",
+        "type": "string"
+      },
+      {
+        "name": "country_code",
+        "type": "string"
+      },
+      {
+        "name": "country_name",
+        "type": "string"
+      },
+      {
+        "name": "last_synced_at",
+        "type": "string"
+      },
+      {
+        "name": "logo_url",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "source",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "bQMBDCvpSrkCEM6u",
+    "name": "V2_02_competition_seasons",
+    "columns": [
+      {
+        "name": "competition_id",
+        "type": "string"
+      },
+      {
+        "name": "competition_name",
+        "type": "string"
+      },
+      {
+        "name": "country_name",
+        "type": "string"
+      },
+      {
+        "name": "is_enabled",
+        "type": "boolean"
+      },
+      {
+        "name": "last_synced_at",
+        "type": "string"
+      },
+      {
+        "name": "priority",
+        "type": "number"
+      },
+      {
+        "name": "season_key",
+        "type": "string"
+      },
+      {
+        "name": "season_year",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "8oil7yJBl14kDdTz",
+    "name": "V2_media_variant_registry",
+    "columns": [
+      {
+        "name": "asset_status",
+        "type": "string"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "content_version",
+        "type": "string"
+      },
+      {
+        "name": "fixture_id",
+        "type": "string"
+      },
+      {
+        "name": "height",
+        "type": "number"
+      },
+      {
+        "name": "mime_type",
+        "type": "string"
+      },
+      {
+        "name": "platform",
+        "type": "string"
+      },
+      {
+        "name": "publication_gate",
+        "type": "string"
+      },
+      {
+        "name": "render_key",
+        "type": "string"
+      },
+      {
+        "name": "storage_url",
+        "type": "string"
+      },
+      {
+        "name": "variant",
+        "type": "string"
+      },
+      {
+        "name": "verified_at",
+        "type": "date"
+      },
+      {
+        "name": "width",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "0VEEaSzlljS8rIl4",
+    "name": "V2_11_media_assets_since_20261101",
+    "columns": [
+      {
+        "name": "asset_review_status",
+        "type": "string"
+      },
+      {
+        "name": "asset_sha256",
+        "type": "string"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "content_version",
+        "type": "number"
+      },
+      {
+        "name": "created_at",
+        "type": "string"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "duration_seconds",
+        "type": "number"
+      },
+      {
+        "name": "file_size_bytes",
+        "type": "number"
+      },
+      {
+        "name": "generation_status",
+        "type": "string"
+      },
+      {
+        "name": "height_px",
+        "type": "number"
+      },
+      {
+        "name": "job_key",
+        "type": "string"
+      },
+      {
+        "name": "license_reference",
+        "type": "string"
+      },
+      {
+        "name": "media_id",
+        "type": "string"
+      },
+      {
+        "name": "media_rights_confirmed",
+        "type": "boolean"
+      },
+      {
+        "name": "media_type",
+        "type": "string"
+      },
+      {
+        "name": "mime_type",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "rights_source",
+        "type": "string"
+      },
+      {
+        "name": "storage_provider",
+        "type": "string"
+      },
+      {
+        "name": "storage_url",
+        "type": "string"
+      },
+      {
+        "name": "thumbnail_url",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "date"
+      },
+      {
+        "name": "validation_status",
+        "type": "string"
+      },
+      {
+        "name": "width_px",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "fpE6zCiKXVcjGUQS",
+    "name": "V2_10_content_items_since_20261101",
+    "columns": [
+      {
+        "name": "caption",
+        "type": "string"
+      },
+      {
+        "name": "content_event_id",
+        "type": "string"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "content_type",
+        "type": "string"
+      },
+      {
+        "name": "content_version",
+        "type": "number"
+      },
+      {
+        "name": "created_at",
+        "type": "string"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "fixture_id",
+        "type": "string"
+      },
+      {
+        "name": "generation_status",
+        "type": "string"
+      },
+      {
+        "name": "hashtags",
+        "type": "string"
+      },
+      {
+        "name": "insight_key",
+        "type": "string"
+      },
+      {
+        "name": "language",
+        "type": "string"
+      },
+      {
+        "name": "platform",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "script_text",
+        "type": "string"
+      },
+      {
+        "name": "title",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "string"
+      },
+      {
+        "name": "validation_status",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "Lfosrcmg6mrzQpSl",
+    "name": "V2_12_publishing_queue_since_20261101",
+    "columns": [
+      {
+        "name": "account_id",
+        "type": "string"
+      },
+      {
+        "name": "attempt_count",
+        "type": "number"
+      },
+      {
+        "name": "claim_token",
+        "type": "string"
+      },
+      {
+        "name": "claimed_at",
+        "type": "date"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "content_version",
+        "type": "number"
+      },
+      {
+        "name": "created_at",
+        "type": "string"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "final_review_key",
+        "type": "string"
+      },
+      {
+        "name": "idempotency_key",
+        "type": "string"
+      },
+      {
+        "name": "last_attempt_at",
+        "type": "string"
+      },
+      {
+        "name": "last_error",
+        "type": "string"
+      },
+      {
+        "name": "lock_expires_at",
+        "type": "date"
+      },
+      {
+        "name": "max_attempts",
+        "type": "number"
+      },
+      {
+        "name": "media_id",
+        "type": "string"
+      },
+      {
+        "name": "media_sha256",
+        "type": "string"
+      },
+      {
+        "name": "next_retry_at",
+        "type": "string"
+      },
+      {
+        "name": "platform",
+        "type": "string"
+      },
+      {
+        "name": "priority",
+        "type": "number"
+      },
+      {
+        "name": "provider_container_id",
+        "type": "string"
+      },
+      {
+        "name": "provider_request_id",
+        "type": "string"
+      },
+      {
+        "name": "published_at",
+        "type": "string"
+      },
+      {
+        "name": "queue_id",
+        "type": "string"
+      },
+      {
+        "name": "queue_status",
+        "type": "string"
+      },
+      {
+        "name": "scheduled_at",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "La8jYXGEVevt9Mae",
+    "name": "V2_13_publications_since_20261101",
+    "columns": [
+      {
+        "name": "account_id",
+        "type": "string"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "created_at",
+        "type": "string"
+      },
+      {
+        "name": "draft_key",
+        "type": "string"
+      },
+      {
+        "name": "error_message",
+        "type": "string"
+      },
+      {
+        "name": "idempotency_key",
+        "type": "string"
+      },
+      {
+        "name": "media_id",
+        "type": "string"
+      },
+      {
+        "name": "platform",
+        "type": "string"
+      },
+      {
+        "name": "platform_post_id",
+        "type": "string"
+      },
+      {
+        "name": "platform_post_url",
+        "type": "string"
+      },
+      {
+        "name": "provider_request_id",
+        "type": "string"
+      },
+      {
+        "name": "publication_id",
+        "type": "string"
+      },
+      {
+        "name": "publication_status",
+        "type": "string"
+      },
+      {
+        "name": "published_at",
+        "type": "string"
+      },
+      {
+        "name": "queue_id",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "verified_at",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "3xRnj5DzJk8FPSY5",
+    "name": "34_snapchat_upload_jobs_sandbox",
+    "columns": [
+      {
+        "name": "claim_token",
+        "type": "string"
+      },
+      {
+        "name": "error_code",
+        "type": "string"
+      },
+      {
+        "name": "media_id",
+        "type": "string"
+      },
+      {
+        "name": "profile_id",
+        "type": "string"
+      },
+      {
+        "name": "publication_gate",
+        "type": "string"
+      },
+      {
+        "name": "render_key",
+        "type": "string"
+      },
+      {
+        "name": "request_id",
+        "type": "string"
+      },
+      {
+        "name": "snap_key",
+        "type": "string"
+      },
+      {
+        "name": "state",
+        "type": "string"
+      },
+      {
+        "name": "upload_attempts",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "7X6FvZGMkEA4g8sr",
+    "name": "33_snapchat_rendered_media_sandbox",
+    "columns": [
+      {
+        "name": "data_base64",
+        "type": "string"
+      },
+      {
+        "name": "mime_type",
+        "type": "string"
+      },
+      {
+        "name": "output_bytes",
+        "type": "number"
+      },
+      {
+        "name": "output_height",
+        "type": "number"
+      },
+      {
+        "name": "output_sha256",
+        "type": "string"
+      },
+      {
+        "name": "output_width",
+        "type": "number"
+      },
+      {
+        "name": "publication_gate",
+        "type": "string"
+      },
+      {
+        "name": "render_key",
+        "type": "string"
+      },
+      {
+        "name": "source_media_id",
+        "type": "string"
+      },
+      {
+        "name": "storage_status",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "atrUW22mNCnKN38C",
+    "name": "32_snapchat_claim_worker_sandbox",
+    "columns": [
+      {
+        "name": "claim_token",
+        "type": "string"
+      },
+      {
+        "name": "lease_expires_at",
+        "type": "date"
+      },
+      {
+        "name": "profile_id",
+        "type": "string"
+      },
+      {
+        "name": "snap_key",
+        "type": "string"
+      },
+      {
+        "name": "state",
+        "type": "string"
+      },
+      {
+        "name": "test_case",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "onWNLTemE3pTkoEn",
+    "name": "31_snapchat_reservation_tests",
+    "columns": [
+      {
+        "name": "claim_token",
+        "type": "string"
+      },
+      {
+        "name": "created_at",
+        "type": "date"
+      },
+      {
+        "name": "error",
+        "type": "string"
+      },
+      {
+        "name": "expires_at",
+        "type": "date"
+      },
+      {
+        "name": "profile_id",
+        "type": "string"
+      },
+      {
+        "name": "snap_key",
+        "type": "string"
+      },
+      {
+        "name": "state",
+        "type": "string"
+      },
+      {
+        "name": "test_case",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "iCVxKW9xCmEa1E25",
+    "name": "30_snapchat_publications",
+    "columns": [
+      {
+        "name": "competition",
+        "type": "string"
+      },
+      {
+        "name": "created_at",
+        "type": "date"
+      },
+      {
+        "name": "error",
+        "type": "string"
+      },
+      {
+        "name": "image_url",
+        "type": "string"
+      },
+      {
+        "name": "instagram_post_id",
+        "type": "string"
+      },
+      {
+        "name": "instagram_url",
+        "type": "string"
+      },
+      {
+        "name": "kind",
+        "type": "string"
+      },
+      {
+        "name": "published_at",
+        "type": "date"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "slide",
+        "type": "number"
+      },
+      {
+        "name": "slides",
+        "type": "number"
+      },
+      {
+        "name": "snap_key",
+        "type": "string"
+      },
+      {
+        "name": "snap_media_id",
+        "type": "string"
+      },
+      {
+        "name": "snap_story_id",
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "EKgkMOaTX8UP7kKO",
+    "name": "25_provider_usage",
+    "columns": [
+      {
+        "name": "actual_cost",
+        "type": "number"
+      },
+      {
+        "name": "attempt_number",
+        "type": "number"
+      },
+      {
+        "name": "currency",
+        "type": "string"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "estimated_cost",
+        "type": "number"
+      },
+      {
+        "name": "execution_id",
+        "type": "string"
+      },
+      {
+        "name": "input_tokens",
+        "type": "number"
+      },
+      {
+        "name": "job_key",
+        "type": "string"
+      },
+      {
+        "name": "media_units",
+        "type": "number"
+      },
+      {
+        "name": "model",
+        "type": "string"
+      },
+      {
+        "name": "occurred_at",
+        "type": "date"
+      },
+      {
+        "name": "operation",
+        "type": "string"
+      },
+      {
+        "name": "output_tokens",
+        "type": "number"
+      },
+      {
+        "name": "provider",
+        "type": "string"
+      },
+      {
+        "name": "provider_request_id",
+        "type": "string"
+      },
+      {
+        "name": "request_count",
+        "type": "number"
+      },
+      {
+        "name": "service",
+        "type": "string"
+      },
+      {
+        "name": "usage_key",
+        "type": "string"
+      },
+      {
+        "name": "usage_status",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "id": "DifRwUyVCp69Iqjq",
+    "name": "14_analytics",
+    "columns": [
+      {
+        "name": "analytics_id",
+        "type": "string"
+      },
+      {
+        "name": "collected_at",
+        "type": "string"
+      },
+      {
+        "name": "comments",
+        "type": "number"
+      },
+      {
+        "name": "content_id",
+        "type": "string"
+      },
+      {
+        "name": "engagement_rate",
+        "type": "string"
+      },
+      {
+        "name": "followers_gained",
+        "type": "number"
+      },
+      {
+        "name": "impressions",
+        "type": "number"
+      },
+      {
+        "name": "language",
+        "type": "string"
+      },
+      {
+        "name": "likes",
+        "type": "number"
+      },
+      {
+        "name": "platform",
+        "type": "string"
+      },
+      {
+        "name": "platform_post_id",
+        "type": "string"
+      },
+      {
+        "name": "publication_id",
+        "type": "string"
+      },
+      {
+        "name": "raw_json",
+        "type": "string"
+      },
+      {
+        "name": "reach",
+        "type": "number"
+      },
+      {
+        "name": "saves",
+        "type": "number"
+      },
+      {
+        "name": "shares",
+        "type": "number"
+      },
+      {
+        "name": "views",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "QXtHY2Zpcb3ygsRW",
+    "name": "21_platform_accounts",
+    "columns": [
+      {
+        "name": "account_id",
+        "type": "string"
+      },
+      {
+        "name": "account_name",
+        "type": "string"
+      },
+      {
+        "name": "account_status",
+        "type": "string"
+      },
+      {
+        "name": "created_at",
+        "type": "date"
+      },
+      {
+        "name": "credential_reference",
+        "type": "string"
+      },
+      {
+        "name": "details_json",
+        "type": "string"
+      },
+      {
+        "name": "is_enabled",
+        "type": "boolean"
+      },
+      {
+        "name": "last_verified_at",
+        "type": "date"
+      },
+      {
+        "name": "platform",
+        "type": "string"
+      },
+      {
+        "name": "platform_account_id",
+        "type": "string"
+      },
+      {
+        "name": "scopes_json",
+        "type": "string"
+      },
+      {
+        "name": "timezone",
+        "type": "string"
+      },
+      {
+        "name": "updated_at",
+        "type": "date"
+      }
+    ]
+  }
+]

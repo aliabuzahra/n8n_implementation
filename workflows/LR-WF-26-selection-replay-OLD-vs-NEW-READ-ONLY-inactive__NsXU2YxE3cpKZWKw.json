@@ -1,0 +1,196 @@
+{
+  "id": "NsXU2YxE3cpKZWKw",
+  "name": "LR — WF-26 selection replay OLD vs NEW (READ ONLY, inactive)",
+  "description": "READ ONLY, manual, inactive. Reads 04_fixtures, 20_ai_content_drafts, 12_publishing_queue, 13_publications and replays WF-26 slot selection (published vs draft code) at simulated times; outputs only differences. No writes, no sub-workflows, no HTTP. Fixtu",
+  "active": false,
+  "isArchived": true,
+  "versionId": "4bd86d53-596f-40f8-9803-bea7f0fc28b2",
+  "activeVersionId": null,
+  "createdAt": "2026-11-28T20:44:18.745Z",
+  "updatedAt": "2026-11-30T21:29:30.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "a2cd6b8d-eb63-4279-84a7-5a95c20319b2",
+      "name": "Start Replay",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7d19e3d4-8bdf-475c-8ce0-d4946fb1a049",
+      "name": "Read Stored Fixtures",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "e57634cf-088a-41a2-9543-0f578472adad",
+      "name": "Read AI Content Drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5ae184bc-8bbb-4408-a407-b142541cd576",
+      "name": "Read Existing Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "1ff8ac3c-0825-4444-ac42-2bf0909ae4d6",
+      "name": "Read Existing Publications",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "18ee3075-7731-4f48-9c6f-9147beeaf99a",
+      "name": "Replay Old vs New Selection",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// READ-ONLY replay of WF-26 eligibility: OLD (published) vs NEW (draft) \"already published\" block, same live reads,\n// several simulated clock times. Everything except that block is copied verbatim from WF-26. Writes nothing.\nconst PRIORITY = {}; const compRank = cid => 99;\nfunction evalAt(now, V) {\nconst rows = name => {\n  try { return $(name).all().map(i => i.json).filter(r => r && r.id != null); } catch { return []; }\n};\nconst obj = v => {\n  try { return typeof v === \"string\" ? JSON.parse(v || \"{}\") : (v ?? {}); } catch { return {}; }\n};\n\n// Editorial exclusion: EFL Championship (league 40) is disabled; EFL Cup (48) remains enabled.\nconst fixtures = rows(\"Read Stored Fixtures\").filter(f => Number(f.competition_id) !== 40);\nconst drafts = rows(\"Read AI Content Drafts\").filter(d =>\n  Number(d.competition_id ?? -1) !== 40 &&\n  d.platform === \"INSTAGRAM\" &&\n  d.language === \"en\" &&\n  d.media_type === \"IMAGE\" &&\n  d.generation_status === \"COMPLETED\" &&\n  d.review_status !== \"REJECTED\"\n);\nconst queueRows = rows(\"Read Existing Queue\");\nconst pubRows = rows(\"Read Existing Publications\");\n\n// 2026-11-07: a slide counts as published only if it is really live — its own row is PUBLISHING/PUBLISHED,\n// or its container is a child of a published carousel. A container that was created but never published\n// (run ran out of time) is resumable, not \"published\".\nconst qObj = v => { try { return typeof v === \"string\" ? JSON.parse(v || \"{}\") : (v ?? {}); } catch { return {}; } };\nconst liveChildContainers = new Set();\nconst leadsWithoutChildren = [];\nfor (const q of queueRows) {\n  if (![\"PUBLISHING\", \"PUBLISHED\"].includes(q.queue_status)) continue;\n  const lp = qObj(q.details_json).live_publish || {};\n  const kids = String(lp.children || \"\").split(\",\").map(x => x.trim()).filter(Boolean);\n  if (kids.length) kids.forEach(k => liveChildContainers.add(k));\n  else if (lp.media_type === \"CAROUSEL_ALBUM\" || qObj(q.details_json).live_container?.is_carousel_item) leadsWithoutChildren.push(String(q.queue_id));\n}\n// Older carousels recorded no children list: fall back to the publication's fixture list for that queue suffix.\nconst legacyCarouselQueueIds = new Set();\nfor (const p of pubRows) {\n  if (p.publication_status !== \"PUBLISHED\" || !leadsWithoutChildren.includes(String(p.queue_id))) continue;\n  const m = String(p.queue_id).match(/^(QUEUE_.+_)(\\d+)(_[A-Z0-9]+)$/);\n  if (!m) continue;\n  for (const f of (qObj(p.raw_json).fixture_ids || [])) legacyCarouselQueueIds.add(m[1] + f + m[3]);\n}\nconst alreadyPublishedDraftKeys = new Set([\n  ...queueRows.filter(q => [\"PUBLISHING\", \"PUBLISHED\"].includes(q.queue_status)\n    || (String(q.provider_container_id ?? \"\").trim() !== \"\" && liveChildContainers.has(String(q.provider_container_id).trim()))\n    || legacyCarouselQueueIds.has(String(q.queue_id))).map(q => String(q.draft_key)),\n  ...pubRows.filter(p => p.publication_status === \"PUBLISHED\").map(p => String(p.draft_key))\n]);\n\nconst fixtureById = new Map(fixtures.map(f => [Number(f.fixture_id), f]));\n\n\nconst draftsByFixture = new Map();\nfor (const d of drafts) {\n  const fid = Number(d.fixture_id);\n  if (!draftsByFixture.has(fid)) draftsByFixture.set(fid, []);\n  draftsByFixture.get(fid).push(d);\n}\n\nconst pub = V === 'old' ? (() => {\n// fixture-level \"already published\" per content type (covers REV_2 / re-generated drafts)\nconst publishedFixtureType = new Set();\nconst draftByKey = new Map(rows(\"Read AI Content Drafts\").map(d => [String(d.draft_key), d]));\nconst kickoffToken = d => {\n const key=String(d?.draft_key||\"\");\n const v=key.match(/CLASS_PRE_MATCH_\\d+_(\\d{8}T\\d{6}Z)/);\n const cap=String(d?.caption||\"\").match(/Kickoff:\\s*(\\d{4}-\\d{2}-\\d{2})\\s+(\\d{2}:\\d{2})/i);\n const t=cap?Date.parse(cap[1]+\"T\"+cap[2]+\":00+03:00\"):NaN;\n return v?v[1]:Number.isFinite(t)?new Date(t).toISOString().replace(/[-:]/g,\"\").replace(/\\.\\d{3}Z$/,\"Z\"):null;\n};\nconst keyToFixtureType = k => {\n const m=String(k||\"\").match(/CLASS_(PRE_MATCH|FULLTIME)_(\\d+)/);\n if(!m)return null;\n if(m[1]===\"FULLTIME\")return Number(m[2])+\"|FULLTIME_ANALYSIS\";\n const token=kickoffToken(draftByKey.get(String(k))||{draft_key:k});\n return Number(m[2])+\"|PRE_MATCH_ANALYSIS|\"+(token||\"UNKNOWN\");\n};\nfor(const k of alreadyPublishedDraftKeys){const ft=keyToFixtureType(k);if(ft)publishedFixtureType.add(ft);}\nconst isPublished=d=>alreadyPublishedDraftKeys.has(String(d.draft_key))||publishedFixtureType.has(keyToFixtureType(d.draft_key))||(d.content_type===\"PRE_MATCH_ANALYSIS\"&&publishedFixtureType.has(Number(d.fixture_id)+\"|PRE_MATCH_ANALYSIS|UNKNOWN\"));\n\n\nreturn { isPublished, kickoffToken };\n})() : (() => {\n// fixture-level \"already published\" per content type.\n// 2026-11-28 (T13): a pre-match post is identified by fixture + the kickoff it announced. The kickoff is read from\n// IMMUTABLE evidence: the content_snapshot WF-22 stored on the queue row when the post was queued. The current draft\n// caption is mutable (WF-13 rewrites it after a reschedule) and is only a last resort for rows without a snapshot.\n// An old revision being published never blocks the current revision; the current revision being published does.\nconst publishedFixtureType = new Set();\nconst draftByKey = new Map(rows(\"Read AI Content Drafts\").map(d => [String(d.draft_key), d]));\nconst queueById = new Map(queueRows.map(q => [String(q.queue_id), q]));\nconst tokenFromCaption = c => { const m = String(c || \"\").match(/Kickoff:\\s*(\\d{4}-\\d{2}-\\d{2})\\s+(\\d{2}:\\d{2})/i); const t = m ? Date.parse(m[1] + \"T\" + m[2] + \":00+03:00\") : NaN; return Number.isFinite(t) ? new Date(t).toISOString().replace(/[-:]/g, \"\").replace(/\\.\\d{3}Z$/, \"Z\") : null; };\nconst kickoffToken = d => {\n const v = String(d?.draft_key || \"\").match(/CLASS_PRE_MATCH_\\d+_(\\d{8}T\\d{6}Z)/);\n return v ? v[1] : tokenFromCaption(d?.caption);\n};\nconst snapshotToken = q => { const s = obj(obj(q?.details_json).content_snapshot); return tokenFromCaption(s.caption); };\nconst markPublished = (draftKey, q) => {\n const m = String(draftKey || \"\").match(/CLASS_(PRE_MATCH|FULLTIME)_(\\d+)/);\n if (!m) return;\n if (m[1] === \"FULLTIME\") { publishedFixtureType.add(Number(m[2]) + \"|FULLTIME_ANALYSIS\"); return; }\n const legacy = String(draftKey).match(/CLASS_PRE_MATCH_\\d+_(\\d{8}T\\d{6}Z)/);\n const token = (legacy && legacy[1]) || snapshotToken(q) || kickoffToken(draftByKey.get(String(draftKey)) || {});\n publishedFixtureType.add(Number(m[2]) + \"|PRE_MATCH_ANALYSIS|\" + (token || \"UNKNOWN\"));\n};\nfor (const q of queueRows) {\n const live = [\"PUBLISHING\", \"PUBLISHED\"].includes(q.queue_status)\n  || (String(q.provider_container_id ?? \"\").trim() !== \"\" && liveChildContainers.has(String(q.provider_container_id).trim()))\n  || legacyCarouselQueueIds.has(String(q.queue_id));\n if (live) markPublished(q.draft_key, q);\n}\nfor (const p of pubRows) if (p.publication_status === \"PUBLISHED\") markPublished(p.draft_key, queueById.get(String(p.queue_id)));\nconst keyToFixtureType = (k, d) => {\n const m = String(k || \"\").match(/CLASS_(PRE_MATCH|FULLTIME)_(\\d+)/);\n if (!m) return null;\n if (m[1] === \"FULLTIME\") return Number(m[2]) + \"|FULLTIME_ANALYSIS\";\n return Number(m[2]) + \"|PRE_MATCH_ANALYSIS|\" + (kickoffToken(d || draftByKey.get(String(k)) || { draft_key: k }) || \"UNKNOWN\");\n};\n// Pre-match: revision-aware (fixture + announced kickoff). Other types keep the draft_key check.\nconst isPublished = d => {\n if (d.content_type === \"PRE_MATCH_ANALYSIS\") return publishedFixtureType.has(keyToFixtureType(d.draft_key, d)) || publishedFixtureType.has(Number(d.fixture_id) + \"|PRE_MATCH_ANALYSIS|UNKNOWN\");\n return alreadyPublishedDraftKeys.has(String(d.draft_key)) || publishedFixtureType.has(keyToFixtureType(d.draft_key, d));\n};\n\n\nreturn { isPublished, kickoffToken };\n})();\nconst isPublished = pub.isPublished, kickoffToken = pub.kickoffToken;\n// Daily per-competition preview: target 4h before first kickoff; permit later readiness.\n// All scheduled fixtures on the same Saudi calendar date belong to one preview.\nconst ksaDay = ms => new Date(ms + 3 * 3600000).toISOString().slice(0,10);\nconst todayKsa = ksaDay(now);\nconst dayFixtures = fixtures.filter(f => {\n  const st = String(f.match_status ?? \"\").toUpperCase();\n  const k = Date.parse(f.kickoff_at);\n  return [\"\", \"NS\", \"TBD\", \"TIMED\"].includes(st) && Number.isFinite(k) && ksaDay(k) === todayKsa && k > now;\n});\nconst byCompetition = new Map();\nfor (const f of dayFixtures) {\n  const cid = Number(f.competition_id);\n  if (!byCompetition.has(cid)) byCompetition.set(cid, []);\n  byCompetition.get(cid).push(f);\n}\nconst upcomingCandidates = [];\nconst missingPrematchDrafts = [];\nfor (const [cid, group] of byCompetition) {\n  const firstKickoff = Math.min(...group.map(f => Date.parse(f.kickoff_at)));\n  const leadMinutes = (firstKickoff - now) / 60000;\n  // Never publish too early; if drafts become ready late, allow until first kickoff.\n  if (leadMinutes > 240 || leadMinutes <= 0) continue;\n  const chosen = [];\n  let incomplete = false;\n  let alreadyOut = 0;\n  for (const f of group) {\n    const fid = Number(f.fixture_id);\n    const pre = (draftsByFixture.get(fid) || []).filter(d => d.content_type === \"PRE_MATCH_ANALYSIS\" && kickoffToken(d) === new Date(Date.parse(f.kickoff_at)).toISOString().replace(/[-:]/g,\"\").replace(/\\.\\d{3}Z$/,\"Z\")).sort((a,b) => Number(b.id)-Number(a.id));\n    // 2026-11-07: skip only fixtures already live; the rest of the competition still gets its preview.\n    if (pre.some(isPublished)) { alreadyOut++; continue; }\n    if (!pre[0]) {\n      missingPrematchDrafts.push({fixture_id:fid,competition_id:cid,kickoff_at:f.kickoff_at,minutes_to_kickoff:Math.round((Date.parse(f.kickoff_at)-now)/60000)});\n      continue;\n    }\n    chosen.push({draft:pre[0],fixture:f,diffMinutes:(Date.parse(f.kickoff_at)-now)/60000,rank:compRank(cid)});\n  }\n  // Publish the competition preview with whatever PRE_MATCH drafts are ready.\n  // Missing fixtures are skipped and listed in missing_prematch_drafts; do not block the rest.\n  if (chosen.length > 0) upcomingCandidates.push(...chosen);\n}\nupcomingCandidates.sort((a,b) => (a.rank-b.rank) || (a.diffMinutes-b.diffMinutes) || (Number(a.fixture.fixture_id)-Number(b.fixture.fixture_id)));\n\n// Post 2: results — ONLY matches that FINISHED in the previous hour (+ small grace; per-match dedup prevents doubles)\nconst RESULTS_WINDOW_MIN = 60;\nconst RESULTS_GRACE_MIN = 20;        // overlap with previous run so nothing slips between runs\nconst RESULTS_EARLY_MIN = 20;        // estimate may be slightly after the real final whistle\nconst LATE_DRAFT_MAX_MIN = 180;      // a match whose FT draft only became ready after the last run\n// 2026-11-08: catch-up. A result that missed its window (run crashed or timed out on a busy evening)\n// is still posted up to 8h after full time; at most MAX_RESULTS_PER_RUN per run so runs never time out.\nconst RESULTS_CATCHUP_MAX_MIN = 480;\nconst MAX_RESULTS_PER_RUN = 10;\nconst resultsCandidates = [];\nconst missingFulltimeDrafts = [];\nfor (const f of fixtures) {\n  const st = String(f.match_status ?? \"\").toUpperCase();\n  if (![\"FT\", \"AET\", \"PEN\"].includes(st)) continue;\n  const fid = Number(f.fixture_id);\n  const raw = obj(f.raw_json);\n  const kMs = Date.parse(f.kickoff_at);\n  const secondHalfSec = Number(raw?.fixture?.periods?.second);\n  const extra = st === \"FT\" ? 0 : (st === \"AET\" ? 35 : 50);\n  let endMs = NaN, endSource = \"\";\n  if (Number.isFinite(secondHalfSec) && secondHalfSec > 0) { endMs = secondHalfSec * 1000 + (52 + extra) * 60000; endSource = \"second_half_start+52m\"; }\n  else if (Number.isFinite(kMs)) { endMs = kMs + (112 + extra) * 60000; endSource = \"kickoff+112m\"; }\n  else { endMs = Date.parse(f.last_synced_at || f.updated_at); endSource = \"last_synced\"; }\n  const finishedAgoMin = Number.isFinite(endMs) ? ((now - endMs) / 60000) : 9999;\n  const ft = (draftsByFixture.get(fid) || []).filter(d => d.content_type === \"FULLTIME_ANALYSIS\").sort((a, b) => Number(b.id) - Number(a.id));\n  const inWindow = finishedAgoMin >= -RESULTS_EARLY_MIN && finishedAgoMin <= (RESULTS_WINDOW_MIN + RESULTS_GRACE_MIN);\n  const draftReadyMs = ft[0] ? Date.parse(ft[0].created_at || ft[0].createdAt || \"\") : NaN;\n  const lateDraft = !inWindow && finishedAgoMin > 0 && finishedAgoMin <= LATE_DRAFT_MAX_MIN && Number.isFinite(draftReadyMs) && (now - draftReadyMs) <= 65 * 60000;\n  const catchUp = !inWindow && !lateDraft && finishedAgoMin > 0 && finishedAgoMin <= RESULTS_CATCHUP_MAX_MIN;\n  if (!inWindow && !lateDraft && !catchUp) continue;\n  if (ft.some(isPublished)) continue;\n  const chosen = ft[0];\n  if (!chosen) { missingFulltimeDrafts.push({ fixture_id: fid, competition_id: Number(f.competition_id), home_team: f.home_team_name, away_team: f.away_team_name, status: st, finished_ago_min: Math.round(finishedAgoMin) }); continue; }\n  resultsCandidates.push({ draft: chosen, fixture: f, rank: compRank(f.competition_id), kMs: Number.isFinite(kMs) ? kMs : 0, finishedAgoMin: Math.round(finishedAgoMin), endSource, lateDraft });\n}\nresultsCandidates.sort((a, b) => (a.rank - b.rank) || (b.kMs - a.kMs) || (Number(a.fixture.fixture_id) - Number(b.fixture.fixture_id)));\nconst resultsOverflow = resultsCandidates.splice(MAX_RESULTS_PER_RUN).map(c => Number(c.fixture.fixture_id));\n\n\n\nreturn {\n  upcoming: upcomingCandidates.map(c => c.fixture.fixture_id + ':' + c.draft.draft_key + ':v' + (c.draft.content_version || 1)),\n  results: resultsCandidates.map(c => String(c.fixture.fixture_id)).concat(resultsOverflow.map(String)),\n  missing_pre: missingPrematchDrafts.map(m => String(m.fixture_id)),\n};\n}\nconst minus = (a, b) => a.filter(x => !b.includes(x));\nconst times = [Date.now()];\nfor (let h = 0; h <= 16; h++) times.push(Date.parse('2026-11-29T05:00:00Z') + h * 3600000);\nconst report = []; let diffs = 0;\nfor (const t of times) {\n  const o = evalAt(t, 'old'), n = evalAt(t, 'new'), d = {};\n  for (const k of Object.keys(o)) { const a = minus(n[k], o[k]), r = minus(o[k], n[k]); if (a.length || r.length) d[k] = { only_new: a, only_old: r }; }\n  if (Object.keys(d).length) diffs++;\n  report.push({ at: new Date(t).toISOString(), old_upcoming: o.upcoming.length, new_upcoming: n.upcoming.length, old_results: o.results.length, new_results: n.results.length, diff: d });\n}\nreturn [{ json: { replay: 'WF-26 eligibility OLD vs NEW', times: times.length, times_with_differences: diffs, report } }];\n"
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Start Replay": {
+      "main": [
+        [
+          {
+            "node": "Read Stored Fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Stored Fixtures": {
+      "main": [
+        [
+          {
+            "node": "Read AI Content Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read AI Content Drafts": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Queue": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Publications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Publications": {
+      "main": [
+        [
+          {
+            "node": "Replay Old vs New Selection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

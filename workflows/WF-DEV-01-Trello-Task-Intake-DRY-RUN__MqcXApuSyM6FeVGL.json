@@ -1,0 +1,159 @@
+{
+  "id": "MqcXApuSyM6FeVGL",
+  "name": "WF-DEV-01 — Trello Task Intake — DRY RUN",
+  "description": "Inactive manual-trigger simulation only; no external I/O, no production writes.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "04315b1b-e190-4874-8628-ce6082811793",
+  "activeVersionId": null,
+  "createdAt": "2026-11-16T11:27:38.286Z",
+  "updatedAt": "2026-11-30T21:29:43.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "saveManualExecutions": true,
+    "executionTimeout": 60
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "72cd09b0-8896-4aeb-ae5e-1dc91333e442",
+      "name": "Manual Dry Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a1fd0757-4382-4b7f-89a8-d746a74b24f8",
+      "name": "Safety Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dry",
+              "name": "dryRun",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "stage",
+              "name": "stage",
+              "value": "card_validation",
+              "type": "string"
+            },
+            {
+              "id": "input",
+              "name": "simulatedInput",
+              "value": "READY_FOR_AI",
+              "type": "string"
+            },
+            {
+              "id": "writes",
+              "name": "externalWritesEnabled",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "1ee19724-3a3f-4c04-a75b-fbf13580360a",
+      "name": "Simulated Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "value": "DRY_RUN_VALIDATED",
+              "type": "string"
+            },
+            {
+              "id": "note",
+              "name": "note",
+              "value": "No Trello, GitHub, runner, database, or production calls are made. Replace simulation only after separate approval.",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c180cd7f-94b3-4ae8-8d93-ea6da6d6d0e8",
+      "name": "Phase 2 Domain Simulation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const card={id:'DRYRUN-001',list:'Ready for AI',approved:true,repository:'sandbox/ai-dev-disposable',risk:'low',description:'Create a README heading',acceptanceCriteria:['README updated']};const eligible=card.list==='Ready for AI'&&card.approved===true&&card.risk==='low'&&card.acceptanceCriteria.length>0;return [{json:{stage:'intake',eligible,card,status:eligible?'READY_TO_QUEUE_SIMULATED':'BLOCKED',dryRun:true,externalWritesEnabled:false}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Dry Run": {
+      "main": [
+        [
+          {
+            "node": "Safety Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Safety Configuration": {
+      "main": [
+        [
+          {
+            "node": "Phase 2 Domain Simulation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Phase 2 Domain Simulation": {
+      "main": [
+        [
+          {
+            "node": "Simulated Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

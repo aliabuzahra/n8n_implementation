@@ -1,0 +1,380 @@
+{
+  "id": "iX4YxbtLsEHf2weP",
+  "name": "TMP — WF-23 retry loop test (mock, no network)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "d6c309f7-724e-4d1e-8ed0-9a07f5d6eb46",
+  "activeVersionId": null,
+  "createdAt": "2026-10-29T11:29:04.274Z",
+  "updatedAt": "2026-10-29T11:30:29.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "cf4d0fc4-b7fd-4fa4-8610-056a56ddbdc7",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e2543066-7b44-41c5-8c7d-dbfef4f703d0",
+      "name": "Record Dry Run Without Social Requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{http1_method:'POST',http1_url:'https://graph.instagram.com/v26.0/17841423534836858/media_publish',http1_qname:'creation_id',http1_qval:'C1'}}];"
+      }
+    },
+    {
+      "id": "e0cb9cbc-c53e-4c78-87d4-21ff8e4019e8",
+      "name": "Read Instagram Account Identity",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{error:{code:2,is_transient:true,message:'mock transient'}}}];"
+      }
+    },
+    {
+      "id": "7f5e62d9-6e07-403e-a69a-6f9e05714119",
+      "name": "IG Call 1 Retry Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Safe retry gate (added 2026-10-29). Passes the Instagram response through unchanged unless it is a\n// TRANSIENT failure; then waits (backoff) and asks for a platform check before any re-send. Max 2 retries.\nconst MAX_RETRIES = 2;\nconst BACKOFF_MS = [3000, 9000];\nconst r = $input.first().json || {};\nconst attempt = $runIndex; // 0 = original call, 1..2 = retries\nlet req = null;\ntry { if ($('Record Dry Run Without Social Requests').isExecuted) { const x = $('Record Dry Run Without Social Requests').first().json; if (x && x.http1_url) req = x; } } catch (err) {}\nif (!req) { try { req = $('Validate Instagram Adapter Request').first().json; } catch (err) { req = null; } }\nif (req) req = { method: req.http1_method, url: req.http1_url, qname: req.http1_qname, qval: req.http1_qval };\nconst e = r.error;\nconst transient = (() => {\n  if (!e) return false;\n  if (typeof e === 'string') return /timeout|timed out|ECONN|socket|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|network|50[0234]/i.test(e);\n  const code = Number(e.code), sub = Number(e.error_subcode), http = Number(e.httpCode || e.status || e.statusCode || 0);\n  if (e.is_transient === true) return true;\n  if ([1, 2, 4, 17, 32, 341, -1, -2].includes(code)) return true;\n  if (code === 9007 || sub === 2207027) return true; // container not ready yet\n  if (http >= 500) return true;\n  const msg = String(e.message || '') + ' ' + String(e.description || '');\n  return /timeout|timed out|ECONN|socket hang up|ETIMEDOUT|EAI_AGAIN|network error|temporarily unavailable|unexpected error|please retry|try again/i.test(msg);\n})();\nif (!transient || attempt >= MAX_RETRIES || !req || !req.url) return [{ json: r }];\nawait new Promise(res => setTimeout(res, BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)]));\nconst isPublish = /\\/media_publish/.test(String(req.url));\nconst creationId = isPublish ? String(req.qname === 'creation_id' ? req.qval : '') : '';\nconst isStory = /media_type=STORIES/.test(String(req.url));\nreturn [{ json: {\n  __retry: true,\n  attempt: attempt + 1,\n  last_error: e,\n  req_method: req.method || 'GET', req_url: req.url, req_qname: req.qname || 'fields', req_qval: req.qval ?? '',\n  is_publish: isPublish, is_story: isStory, creation_id: creationId,\n  check_url: isPublish && creationId ? 'https://graph.instagram.com/v26.0/' + creationId : 'https://graph.instagram.com/v26.0/17841423534836858/content_publishing_limit',\n  check_qval: isPublish && creationId ? 'id,status_code,status' : 'quota_usage'\n} }];\n"
+      }
+    },
+    {
+      "id": "f040b23c-4744-4119-97f0-4252259265a6",
+      "name": "IG Call 1 Needs Retry?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1000,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.__retry === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4a468bb1-983c-4786-b599-6243958cab7a",
+      "name": "IG Call 1 Pre-Retry Platform Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{id:$input.first().json.creation_id,status_code:'PUBLISHED'}}];"
+      }
+    },
+    {
+      "id": "5f1fa7ab-2a58-40dd-8eac-a786759cf92f",
+      "name": "IG Call 1 Retry Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Decide after the pre-retry platform check. A publish call is re-sent ONLY if Instagram confirms the\n// container is NOT yet published; if it is already PUBLISHED we reuse the existing post (no duplicate);\n// if the check itself fails we do NOT re-publish and return the original error.\nconst g = $('IG Call 1 Retry Gate').first(0, $runIndex).json;\nconst c = $input.first().json || {};\nconst base = { req_method: g.req_method, req_url: g.req_url, req_qname: g.req_qname, req_qval: g.req_qval, attempt: g.attempt, is_story: g.is_story };\nif (!g.is_publish) return [{ json: { ...base, route: 'RETRY' } }];\nif (!g.creation_id || c.error || !c.status_code) {\n  return [{ json: { route: 'ABORT', error: g.last_error, retry_aborted_reason: 'PLATFORM_CHECK_FAILED_NO_REPUBLISH', platform_check: c } }];\n}\nconst st = String(c.status_code).toUpperCase();\nif (st === 'PUBLISHED') {\n  return [{ json: { ...base, route: 'ALREADY', latest_url: 'https://graph.instagram.com/v26.0/17841423534836858/' + (g.is_story ? 'stories' : 'media'), latest_qval: 'id,timestamp,permalink' } }];\n}\nif (st === 'ERROR' || st === 'EXPIRED') {\n  return [{ json: { route: 'ABORT', error: g.last_error, retry_aborted_reason: 'CONTAINER_' + st, platform_check: c } }];\n}\nreturn [{ json: { ...base, route: 'RETRY', container_status: st } }];\n"
+      }
+    },
+    {
+      "id": "67e1d41f-738b-473f-9fcf-f46776390677",
+      "name": "IG Call 1 Re-send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1600,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.route === 'RETRY' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8246c418-50c1-4245-a03d-2859768c065a",
+      "name": "IG Call 1 Retry Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        -150
+      ],
+      "parameters": {
+        "jsCode": "if($runIndex===0) return [{json:{error:{code:1,message:'mock unexpected error'}}}];\nreturn [{json:{id:'M77',seen_qval:$input.first().json.req_qval}}];"
+      }
+    },
+    {
+      "id": "92122313-2939-475c-846d-d646a843ed9b",
+      "name": "IG Call 1 Already Published?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1800,
+        150
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.route === 'ALREADY' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fe70b5e4-060b-4322-90fa-b52e72e6639d",
+      "name": "IG Call 1 Use Published Media",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        150
+      ],
+      "parameters": {
+        "jsCode": "// Container was already published on Instagram: reuse the newest media id instead of publishing again.\nconst d = ($input.first().json || {}).data || [];\nif (!Array.isArray(d) || !d.length || !d[0].id) return [{ json: { error: { message: 'Container already PUBLISHED but media id lookup failed' }, retry_aborted_reason: 'ALREADY_PUBLISHED_ID_UNKNOWN' } }];\nreturn [{ json: { id: String(d[0].id), recovered_via_platform_check: true } }];\n"
+      }
+    },
+    {
+      "id": "ef32da12-0b3f-442f-86ed-090fa013544b",
+      "name": "Validate leaguesroundup Identity",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{received:$input.first().json, gate_runs: $('IG Call 1 Retry Gate').runIndex}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Record Dry Run Without Social Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Dry Run Without Social Requests": {
+      "main": [
+        [
+          {
+            "node": "Read Instagram Account Identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Instagram Account Identity": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Retry Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Retry Gate": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Needs Retry?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Needs Retry?": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Pre-Retry Platform Check",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validate leaguesroundup Identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Pre-Retry Platform Check": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Retry Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Retry Decision": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Re-send?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Re-send?": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Retry Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG Call 1 Already Published?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Retry Request": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Retry Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Already Published?": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Use Published Media",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validate leaguesroundup Identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Use Published Media": {
+      "main": [
+        [
+          {
+            "node": "Validate leaguesroundup Identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "99 Maintenance and Tests (inactive)",
+  "published_same_as_draft": false
+}

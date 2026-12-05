@@ -1,0 +1,173 @@
+{
+  "id": "qVXbMI7odVGUh0ko",
+  "name": "WF-40 — Today Matches Video Generator (DRAFT ONLY)",
+  "description": "Manual-only read-only matchday storyboard; no render, upload, queue or publishing.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "8d11b3fe-2d0b-4d50-a209-4bff3628e188",
+  "activeVersionId": null,
+  "createdAt": "2026-11-13T19:08:07.267Z",
+  "updatedAt": "2026-11-30T21:29:41.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "5cab5794-8efb-469c-a180-8db14600192f",
+      "name": "Manual Preview Only",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5f1d98a2-5222-4b7b-b8a9-670a48875080",
+      "name": "Read Fixtures (Read Only)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "612e141c-45c0-433e-8829-1b4fa1a25e5e",
+      "name": "Build Today Match Video Storyboard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const tz='Asia/Riyadh';const day=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const local=s=>{try{const p=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(s));return p}catch{return ''}};const rows=$input.all().map(x=>x.json).filter(x=>x.fixture_id&&local(x.kickoff_at)===day);const priority={'5':100,'36':95,'10':65,'143':75,'536':55};const ranked=rows.filter(x=>!['PST','CANC','ABD'].includes(String(x.match_status).toUpperCase())).sort((a,b)=>(priority[b.competition_id]||20)-(priority[a.competition_id]||20)||Date.parse(a.kickoff_at)-Date.parse(b.kickoff_at)).slice(0,7);const scenes=[{kind:'INTRO',text:'TODAY IN FOOTBALL',seconds:3},...ranked.map(x=>({kind:'MATCH',fixture_id:x.fixture_id,competition_id:x.competition_id,home:x.home_team_name,away:x.away_team_name,kickoff_riyadh:new Intl.DateTimeFormat('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit'}).format(new Date(x.kickoff_at)),status:x.match_status,home_goals:x.home_goals,away_goals:x.away_goals,seconds:4})),{kind:'OUTRO',text:'FOLLOW @LEAGUESROUNDUP',seconds:3}];return [{json:{workflow:'WF-40',date:day,source:'04_fixtures',fixture_count:rows.length,selected_count:ranked.length,render:false,publish:false,upload:false,approval_required:true,status:'STORYBOARD_DRAFT_ONLY',video_spec:{width:1080,height:1920,fps:25,format:'mp4',safe_top:250,safe_bottom:400},scenes,estimated_duration_seconds:scenes.reduce((s,x)=>s+x.seconds,0),next_gate:'Review selected fixtures, verify logos, configure and test Shotstack rendering separately'}}];"
+      }
+    },
+    {
+      "id": "b7aefb95-ec9c-4bb2-98d6-ce2df2ca66a0",
+      "name": "Prepare Shotstack Edit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1050,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const src=$input.first().json;const matches=src.scenes.filter(s=>s.kind==='MATCH').slice(0,5);if(!matches.length)throw Error('No matches');const tracks=[];const add=(text,start,length,position,size,color)=>{tracks.push({clips:[{asset:{type:'title',text,style:'minimal',color,size},start,length,position,transition:{in:'fade',out:'fade'}}]});};add('LEAGUES ROUNDUP',0,2.5,'top','medium','#35E0D0');add('TODAY\\'S MATCHES',0,2.5,'center','large','#FFFFFF');let t=2.5;for(let i=0;i<matches.length;i++){const m=matches[i],duration=4.5;const status=String(m.status||'').toUpperCase();const line=status==='FT'?('FULL TIME  '+m.home_goals+' - '+m.away_goals):('KICKOFF  '+m.kickoff_riyadh+'  KSA');add('MATCH '+String(i+1).padStart(2,'0')+'  /  '+matches.length,t,duration,'top','small','#35E0D0');add(String(m.home).toUpperCase(),t,duration,'center','large','#FFFFFF');add('VS',t,duration,'bottom','medium','#35E0D0');add(String(m.away).toUpperCase(),t,duration,'bottom','large','#FFFFFF');add(line,t,duration,'bottom','small','#FFD56A');t+=duration;}add('MORE FOOTBALL. EVERY DAY.',t,3,'center','medium','#FFFFFF');add('@LEAGUESROUNDUP',t,3,'bottom','medium','#35E0D0');const edit={timeline:{background:'#081624',tracks},output:{format:'mp4',resolution:'hd',aspectRatio:'9:16',fps:25}};return [{json:{...src,shotstack_edit:edit,render:false,publish:false,upload:false,render_intent:'MANUAL_DESIGN_PREVIEW_V2',estimated_duration_seconds:t+3}}];"
+      }
+    },
+    {
+      "id": "07bcf779-d2ab-4dda-badd-f2af75a3bfe9",
+      "name": "Submit Shotstack Test Render",
+      "type": "@shotstack/n8n-nodes-shotstack.shotstack",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        300
+      ],
+      "parameters": {
+        "resource": "render",
+        "operation": "postRender",
+        "edit": "={{ $json.shotstack_edit }}"
+      },
+      "credentials": {
+        "shotstackApi": {
+          "id": "V6zDCer63ZY4juiX",
+          "name": "Shotstack API"
+        }
+      }
+    },
+    {
+      "id": "97e64ab0-3ccd-4952-a1cc-4033ab2f2c12",
+      "name": "Check First Shotstack Render",
+      "type": "@shotstack/n8n-nodes-shotstack.shotstack",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        650
+      ],
+      "parameters": {
+        "resource": "render",
+        "operation": "getRender",
+        "renderId": "7bb31797-1199-489b-a0c3-7b8b9c635822",
+        "waitForCompletion": false
+      },
+      "credentials": {
+        "shotstackApi": {
+          "id": "V6zDCer63ZY4juiX",
+          "name": "Shotstack API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Preview Only": {
+      "main": [
+        [
+          {
+            "node": "Read Fixtures (Read Only)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Fixtures (Read Only)": {
+      "main": [
+        [
+          {
+            "node": "Build Today Match Video Storyboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Today Match Video Storyboard": {
+      "main": [
+        [
+          {
+            "node": "Prepare Shotstack Edit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Shotstack Edit": {
+      "main": [
+        [
+          {
+            "node": "Submit Shotstack Test Render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

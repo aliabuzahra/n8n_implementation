@@ -1,0 +1,63 @@
+{
+  "id": "PF4lvlyOjbJ9K0VA",
+  "name": "WF-31 — Reels Renderer & Publisher Readiness (Safe)",
+  "description": "Manual-only safety check. No video rendering or Instagram publishing until renderer and permissions verified.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "c49c519f-b8c9-43a7-8022-4d9cb1fc49b1",
+  "activeVersionId": null,
+  "createdAt": "2026-11-01T19:54:14.057Z",
+  "updatedAt": "2026-11-10T13:08:46.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "5b5eb1a2-648f-4e84-94db-9201cc4e38da",
+      "name": "Manual Renderer Readiness Check",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a0ce3834-50c3-4206-bf98-63a2afe3443a",
+      "name": "Verify Video Rendering Prerequisites",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{ready:false,status:'BLOCKED_RENDERER_NOT_CONFIGURED',publish:false,required:['External renderer endpoint supporting 1080x1920 H.264 MP4','Accessible HTTPS MP4 URL for Instagram','Verified Instagram Reels publishing permissions','Video validation and duplicate protection'],note:'No production changes or publishing. Configure a renderer before activation.'}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Renderer Readiness Check": {
+      "main": [
+        [
+          {
+            "node": "Verify Video Rendering Prerequisites",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

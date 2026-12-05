@@ -1,0 +1,146 @@
+{
+  "id": "Ep56c3djZPXtBskv",
+  "name": "LR-V2 — Migrated Content Reader (Read Only)",
+  "description": "Manual read-only source for approved migrated V2 content; publishing locked.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "7d2c2a34-dc99-42c6-b43b-189ec71b9991",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T17:53:56.511Z",
+  "updatedAt": "2026-11-10T13:08:51.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "cad24ba5-7930-419d-bcf6-aa9d2be3da9d",
+      "name": "Manual V2 Source Check",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5e9f3000-c58c-4fe2-ada2-0e85cde47a2b",
+      "name": "Read Migrated V2 Approved Content",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "fpE6zCiKXVcjGUQS"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "validation_status",
+              "condition": "eq",
+              "keyValue": "APPROVED"
+            },
+            {
+              "keyName": "generation_status",
+              "condition": "eq",
+              "keyValue": "COMPLETED"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 10,
+        "orderBy": true,
+        "orderByColumn": "created_at",
+        "orderByDirection": "DESC"
+      }
+    },
+    {
+      "id": "b514de28-8859-45ae-9f47-a13b7cf3ca76",
+      "name": "V2 Read Only Content Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items=$input.all();if(items.length>10)throw new Error('V2_BATCH_OVER_LIMIT');return items.filter(i=>i.json.content_id&&i.json.title&&i.json.validation_status==='APPROVED'&&i.json.generation_status==='COMPLETED').map(i=>{const c=i.json;const title=String(c.title);const type=String(c.content_type||'');let home='',away='',hg=null,ag=null;const match=title.match(/:\\s*(.+?)\\s+vs\\s+(.+)$/i);if(match){home=match[1].trim();away=match[2].trim();}else{const full=title.match(/:\\s*(.+?)\\s+(\\d+)\\s*[-–:]\\s*(\\d+)\\s+(.+)$/i);if(full){home=full[1].trim();hg=Number(full[2]);ag=Number(full[3]);away=full[4].trim();}}const supported=Boolean(home&&away)&&(!/FULLTIME|RESULT/i.test(type)||hg!==null&&ag!==null);return {json:{content_id:c.content_id,content_version:c.content_version,fixture_id:c.fixture_id,content_type:type,title,home_team:home,away_team:away,home_goals:hg,away_goals:ag,validation_status:c.validation_status,generation_status:c.generation_status,source:'V2_MIGRATED_CONTENT',render_eligible:supported,render_block_reason:supported?'':'UNPARSEABLE_MATCH_OR_SCORE',publication_gate:'LOCKED'}};}).filter(i=>i.json.render_eligible);"
+      }
+    },
+    {
+      "id": "a99400be-93ef-47f7-babf-53f29746386a",
+      "name": "Render Approved V2 Content",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1kZPofmSOkOolaVX"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual V2 Source Check": {
+      "main": [
+        [
+          {
+            "node": "Read Migrated V2 Approved Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Migrated V2 Approved Content": {
+      "main": [
+        [
+          {
+            "node": "V2 Read Only Content Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "V2 Read Only Content Gate": {
+      "main": [
+        [
+          {
+            "node": "Render Approved V2 Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

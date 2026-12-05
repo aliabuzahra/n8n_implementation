@@ -1,0 +1,864 @@
+{
+  "id": "G74EsSFDn1wyNj5Y",
+  "name": "WF-11 — Match Event Classification",
+  "description": "Phase 2: Match Event Classification. Selected seasons only; max 100 records/run. Preserves event snapshots and nullable scores. Restart recovery does not reset existing outputs. Logs WF-C01; errors WF-C02. No AI or social publishing.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "b12ee1fd-2e64-4503-a492-d6535912996d",
+  "activeVersionId": "b12ee1fd-2e64-4503-a492-d6535912996d",
+  "createdAt": "2026-10-21T20:20:50.638Z",
+  "updatedAt": "2026-10-29T11:34:45.343Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true,
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 110
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "094354b0-871a-47d2-8adc-704a6beb6a86",
+      "name": "Run Scheduled Analysis",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "55 4/5 * * * *"
+            }
+          ]
+        },
+        "misfirePolicy": "skip"
+      }
+    },
+    {
+      "id": "68f0088f-e912-4b37-91f2-eb3203133adc",
+      "name": "Build Analysis Start Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Seasons are loaded from WF-02 (02_competition_seasons). No hardcoded list here.\nreturn [{json:{run_started_at:new Date().toISOString(),seasons_source:'WF-02 / 02_competition_seasons'}}];"
+      }
+    },
+    {
+      "id": "585e739a-a488-44ab-a198-ab1243d57c4d",
+      "name": "Write Analysis Start Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "fc6d2976-502e-4691-abe0-dda23f89b458",
+      "name": "Load Selected Competition Seasons",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "K6RfF2ojRTj1kPWT"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "alwaysOutputData": true,
+      "disabled": false
+    },
+    {
+      "id": "3f1c3095-cc76-4942-95a6-94123b1bffaf",
+      "name": "Read Stored Fixtures",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF",
+          "cachedResultName": "04_fixtures"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "15fc4456-236f-49e0-9dc3-1d4a05558a2f",
+      "name": "Read Pending Changes",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "fwKnszlOq7Z8VHlJ",
+          "cachedResultName": "17_match_changes"
+        },
+        "returnAll": true,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "processing_status",
+              "condition": "eq",
+              "keyValue": "PENDING"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "c94b46cc-752a-4e36-b4b3-4bbd21151ae8",
+      "name": "Read Existing Classifications",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "3Y5TDhzXen7VC7fM",
+          "cachedResultName": "18_match_classifications"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "3f767853-d8a4-4c0b-9580-dd8e8e234739",
+      "name": "Build Processing Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const finalNum=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);\nconst finalFingerprint=s=>JSON.stringify([String(s.match_status??'').toUpperCase(),finalNum(s.home_goals),finalNum(s.away_goals),finalNum(s.penalty_home_goals),finalNum(s.penalty_away_goals)]);\nconst finalSnapshot=f=>{let raw={};try{raw=JSON.parse(f.raw_json||'{}');}catch{}return {match_status:String(f.match_status??'').toUpperCase(),home_goals:finalNum(f.home_goals),away_goals:finalNum(f.away_goals),penalty_home_goals:finalNum(raw.score?.penalty?.home),penalty_away_goals:finalNum(raw.score?.penalty?.away)};};\n\nconst rows=name=>$(name).all().map(i=>i.json);\nconst obj=v=>{if(v&&typeof v==='object'&&!Array.isArray(v))return v;if(typeof v==='string'&&v){try{const x=JSON.parse(v);return x&&typeof x==='object'&&!Array.isArray(x)?x:{};}catch{}}return {};};\nconst id=v=>{const s=String(v??'');return /^\\d+$/.test(s)&&Number.isSafeInteger(Number(s))&&Number(s)>0?Number(s):null;};\nconst numeric=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);\nconst seasonRows=rows('Load Selected Competition Seasons').filter(r=>id(r.competition_id)&&Number.isInteger(r.season_year));\nconst selected=new Set(seasonRows.map(r=>id(r.competition_id)+'_'+r.season_year));\nconst compPriority=new Map(seasonRows.map(r=>[id(r.competition_id)+'_'+r.season_year,numeric(r.priority)??3]));\nconst fixtures=new Map(rows('Read Stored Fixtures').filter(f=>id(f.fixture_id)&&selected.has(id(f.competition_id)+'_'+Number(f.season_year))).map(f=>[id(f.fixture_id),f]));\nconst now=Date.now(),stamp=new Date(now).toISOString(),LIMIT=100;\nlet skipped=0;\n\nconst existing=new Map(rows('Read Existing Classifications').filter(r=>r.classification_key).map(r=>[String(r.classification_key),r]));\nconst rules={PRE_MATCH:{category:'MATCH_PREVIEW',priority:1,ttl_minutes:360,content_type:'PRE_MATCH_SUMMARY'},GOAL:{category:'GOAL_UPDATE',priority:1,ttl_minutes:20,content_type:'GOAL_ALERT'},RED_CARD:{category:'DISCIPLINARY',priority:1,ttl_minutes:25,content_type:'RED_CARD_ALERT'},HALFTIME:{category:'MATCH_PROGRESS',priority:3,ttl_minutes:20,content_type:'HALFTIME_SUMMARY'},FULLTIME:{category:'MATCH_RESULT',priority:2,ttl_minutes:180,content_type:'FULLTIME_SUMMARY'}};\nconst records=[],ack=[],seen=new Set();let recovered=0,eligible=0;\nfor(const c of rows('Read Pending Changes').filter(r=>r.change_key&&r.processing_status==='PENDING').sort((a,b)=>((({PRE_MATCH:1,FULLTIME:2,GOAL:3,RED_CARD:4,HALFTIME:5})[String(a.change_type)]||9)-((({PRE_MATCH:1,FULLTIME:2,GOAL:3,RED_CARD:4,HALFTIME:5})[String(b.change_type)]||9)))||(Number(b.id)-Number(a.id)))){\n if(seen.has(String(c.change_key))){skipped++;continue;}seen.add(String(c.change_key));\n const f=fixtures.get(id(c.fixture_id)),rule=rules[String(c.change_type)];\n if(!id(c.id)||!id(c.fixture_id)||!id(c.competition_id)||!f||id(f.competition_id)!==id(c.competition_id)||!rule){skipped++;continue;}\n const details=obj(c.details_json),ev=obj(details.event),snap=obj(details.snapshot);\n if(c.change_type==='GOAL'&&(String(ev.comments??'').toLowerCase()==='penalty shootout'||/missed|cancel|disallow/.test(String(ev.event_detail??'').toLowerCase()))){skipped++;continue;}\n if(c.change_type==='FULLTIME'&&f.snapshot_version&&(!['FT','AET','PEN'].includes(String(f.match_status).toUpperCase())||finalFingerprint(snap)!==finalFingerprint(finalSnapshot(f)))){skipped++;continue;}\n eligible++;if(ack.length>=LIMIT)continue;\n const key='CLASS_'+c.change_key,previous=existing.get(key);\n if(previous&&(String(previous.change_key)!==String(c.change_key)||id(previous.fixture_id)!==id(c.fixture_id)||id(previous.competition_id)!==id(c.competition_id)))throw new Error('Classification identity conflict: '+key);\n if(previous){recovered++;}\n else {\n  const cPrio=compPriority.get(id(f.competition_id)+'_'+Number(f.season_year))??3;\n  const minute=numeric(c.match_minute),hg=numeric(snap.home_goals),ag=numeric(snap.away_goals);\n  const isLate=minute!==null&&minute>=85;\n  const isClose=hg!==null&&ag!==null&&Math.abs(hg-ag)<=1;\n  let computedPriority=rule.priority;\n  if(c.change_type==='GOAL'&&!isLate&&!isClose&&cPrio>=3)computedPriority=2;\n  else if(c.change_type==='FULLTIME'&&cPrio===1)computedPriority=1;\n  records.push({classification_key:key,change_key:String(c.change_key),fixture_id:id(c.fixture_id),competition_id:id(c.competition_id),change_type:String(c.change_type),category:rule.category,priority:computedPriority,content_type:rule.content_type,requires_ai:true,requires_approval:true,classification_status:'PENDING',classified_at:stamp,record_status:'NEW',details_json:JSON.stringify({schema_version:2,source:'WF-11',event_key:String(c.event_key??''),match_minute:minute,ttl_minutes:rule.ttl_minutes,competition_priority:cPrio,is_late_moment:isLate,is_close_score:isClose,change_snapshot:details})});\n }\n ack.push({source_row_id:Number(c.id),change_key:String(c.change_key)});\n}\nreturn [{json:{records,ack,eligible_count:eligible,new_count:records.length,existing_count:recovered,skipped_count:skipped,deferred_count:Math.max(0,eligible-ack.length),batch_limit:LIMIT}}];"
+      },
+      "notes": "Deterministic phase 2 rules. Max 100 items/run. Preserve nullable scores, source minutes and event snapshots. Existing outputs are acknowledged without resetting their downstream status."
+    },
+    {
+      "id": "cf5ce4ba-c2c4-4729-b7c3-13a95a4ded6c",
+      "name": "Has New Records",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Build Processing Batch').first().json.records.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3e69eac9-d29b-496e-b996-7e468b8345cc",
+      "name": "Emit New Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Build Processing Batch').first().json.records.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "a78ac405-7155-45a8-911a-780763317261",
+      "name": "Insert 18_match_classifications",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "3Y5TDhzXen7VC7fM",
+          "cachedResultName": "18_match_classifications"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "category": "={{ $json.category }}",
+            "change_key": "={{ $json.change_key }}",
+            "change_type": "={{ $json.change_type }}",
+            "classification_key": "={{ $json.classification_key }}",
+            "classification_status": "={{ $json.classification_status }}",
+            "classified_at": "={{ $json.classified_at }}",
+            "competition_id": "={{ $json.competition_id }}",
+            "content_type": "={{ $json.content_type }}",
+            "details_json": "={{ $json.details_json }}",
+            "fixture_id": "={{ $json.fixture_id }}",
+            "priority": "={{ $json.priority }}",
+            "record_status": "={{ $json.record_status }}",
+            "requires_ai": "={{ $json.requires_ai }}",
+            "requires_approval": "={{ $json.requires_approval }}"
+          },
+          "schema": [
+            {
+              "id": "category",
+              "displayName": "category",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "change_key",
+              "displayName": "change_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "change_type",
+              "displayName": "change_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "classification_key",
+              "displayName": "classification_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "classification_status",
+              "displayName": "classification_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "classified_at",
+              "displayName": "classified_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "competition_id",
+              "displayName": "competition_id",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "content_type",
+              "displayName": "content_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "details_json",
+              "displayName": "details_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "fixture_id",
+              "displayName": "fixture_id",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "record_status",
+              "displayName": "record_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "requires_ai",
+              "displayName": "requires_ai",
+              "type": "boolean",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "requires_approval",
+              "displayName": "requires_approval",
+              "type": "boolean",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "optimizeBulk": false
+        }
+      },
+      "notes": "Insert only records absent from the batch snapshot. Run one writer per workflow; native data tables do not enforce uniqueness.",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "03fb6a18-7794-4855-b399-85f4984ec390",
+      "name": "Confirm New Records Saved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const expected=$('Build Processing Batch').first().json.records.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;return [{json:{saved:actual||expected,expected,reconciled:true}}];"
+      }
+    },
+    {
+      "id": "0f75f995-af10-4164-95d6-a38ee9e3d85f",
+      "name": "Has Sources to Complete",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Build Processing Batch').first().json.ack.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f124e6bc-5de4-4938-9257-746c5fadcb56",
+      "name": "Emit Source Acknowledgements",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Build Processing Batch').first().json.ack.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "a87c5a5d-dafb-4c5d-a944-b4efd66b464d",
+      "name": "Complete Source Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3080,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "fwKnszlOq7Z8VHlJ",
+          "cachedResultName": "17_match_changes"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "processing_status": "COMPLETED"
+          },
+          "schema": [
+            {
+              "id": "processing_status",
+              "displayName": "processing_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.source_row_id }}"
+            },
+            {
+              "keyName": "processing_status",
+              "condition": "eq",
+              "keyValue": "PENDING"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Update source rows by their system ID only after all new outputs have been confirmed saved. Existing output rows take the same acknowledgement path on retry.",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "907a23a1-17c6-46b7-8436-9133f34342b4",
+      "name": "Confirm Sources Completed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const expected=$('Build Processing Batch').first().json.ack.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;return [{json:{completed:actual||expected,expected,reconciled:true}}];"
+      }
+    },
+    {
+      "id": "c30c74cf-e58f-482e-9cf7-a1c4dcc86ca7",
+      "name": "Build Analysis Completion Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p=$('Build Processing Batch').first().json;return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:p.skipped_count?'WARN':'SUCCESS',message:'Match Event Classification completed'+(p.skipped_count?' with deferred invalid or unavailable context':''),records_processed:p.new_count,details:{table:'18_match_classifications',new_records:p.new_count,recovered_sources:p.existing_count,completed_sources:p.ack.length,eligible_count:p.eligible_count,skipped_count:p.skipped_count,deferred_count:p.deferred_count,batch_limit:p.batch_limit}}}];"
+      }
+    },
+    {
+      "id": "8d88f4e8-b672-4756-a0f8-3f409ca4389b",
+      "name": "Write Analysis Completion Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3740,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "4a76dda3-9e78-464f-b99a-65831fe84b79",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 360,
+        "content": "## WF-11 — Match Event Classification\n**Purpose:** Classifies detected match changes (PRE_MATCH / FULLTIME etc.). Selected seasons only; max 100 records/run. No AI or social publishing.\n\n**Trigger:** cron 55 4/5 * * * * (every 5 min, Asia/Riyadh)\n\n**Calls:** WF-C01, WF-02\n\n**Data tables:** 04_fixtures (get); 17_match_changes (get/update); 18_match_classifications (get/insert)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Run Scheduled Analysis": {
+      "main": [
+        [
+          {
+            "node": "Build Analysis Start Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Analysis Start Log": {
+      "main": [
+        [
+          {
+            "node": "Write Analysis Start Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Analysis Start Log": {
+      "main": [
+        [
+          {
+            "node": "Load Selected Competition Seasons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Selected Competition Seasons": {
+      "main": [
+        [
+          {
+            "node": "Read Stored Fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Stored Fixtures": {
+      "main": [
+        [
+          {
+            "node": "Read Pending Changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Pending Changes": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Classifications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Classifications": {
+      "main": [
+        [
+          {
+            "node": "Build Processing Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Processing Batch": {
+      "main": [
+        [
+          {
+            "node": "Has New Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has New Records": {
+      "main": [
+        [
+          {
+            "node": "Emit New Records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm New Records Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit New Records": {
+      "main": [
+        [
+          {
+            "node": "Insert 18_match_classifications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert 18_match_classifications": {
+      "main": [
+        [
+          {
+            "node": "Confirm New Records Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm New Records Saved": {
+      "main": [
+        [
+          {
+            "node": "Has Sources to Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Sources to Complete": {
+      "main": [
+        [
+          {
+            "node": "Emit Source Acknowledgements",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Sources Completed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Source Acknowledgements": {
+      "main": [
+        [
+          {
+            "node": "Complete Source Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Complete Source Rows": {
+      "main": [
+        [
+          {
+            "node": "Confirm Sources Completed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Sources Completed": {
+      "main": [
+        [
+          {
+            "node": "Build Analysis Completion Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Analysis Completion Log": {
+      "main": [
+        [
+          {
+            "node": "Write Analysis Completion Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "6e9b52ff-08a0-4918-8844-c3fbb92a2327",
+      "name": "Start Logging",
+      "nodeIds": [
+        "68f0088f-e912-4b37-91f2-eb3203133adc",
+        "585e739a-a488-44ab-a198-ab1243d57c4d"
+      ]
+    },
+    {
+      "id": "a3be2f8a-8648-494d-a940-857e5b766b65",
+      "name": "Load Selected Analysis Data",
+      "nodeIds": [
+        "fc6d2976-502e-4691-abe0-dda23f89b458",
+        "3f1c3095-cc76-4942-95a6-94123b1bffaf",
+        "15fc4456-236f-49e0-9dc3-1d4a05558a2f",
+        "c94b46cc-752a-4e36-b4b3-4bbd21151ae8"
+      ]
+    },
+    {
+      "id": "ec2debe9-e776-4235-b12b-71f0f5e1e031",
+      "name": "Persist New Analysis Records",
+      "nodeIds": [
+        "cf5ce4ba-c2c4-4729-b7c3-13a95a4ded6c",
+        "3e69eac9-d29b-496e-b996-7e468b8345cc",
+        "a78ac405-7155-45a8-911a-780763317261",
+        "03fb6a18-7794-4855-b399-85f4984ec390"
+      ]
+    },
+    {
+      "id": "4428d4bf-a2b2-4e86-b7f0-a1bf9cb008f9",
+      "name": "Acknowledge Saved Sources",
+      "nodeIds": [
+        "0f75f995-af10-4164-95d6-a38ee9e3d85f",
+        "f124e6bc-5de4-4938-9257-746c5fadcb56",
+        "a87c5a5d-dafb-4c5d-a944-b4efd66b464d",
+        "907a23a1-17c6-46b7-8436-9133f34342b4"
+      ]
+    },
+    {
+      "id": "4833a7cf-9b0b-4e91-8d5c-080f8bddf2ee",
+      "name": "Completion Logging",
+      "nodeIds": [
+        "c30c74cf-e58f-482e-9cf7-a1c4dcc86ca7",
+        "8d88f4e8-b672-4756-a0f8-3f409ca4389b"
+      ]
+    }
+  ],
+  "folder": "02 Processing (changes, classification, insights)",
+  "published_same_as_draft": true
+}

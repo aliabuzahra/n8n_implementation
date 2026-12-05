@@ -1,0 +1,1341 @@
+{
+  "id": "2LFhsGsrW0mX3n3u",
+  "name": "WF-13 — English Instagram Draft Generation (Free Templates)",
+  "versionId": "d6a37e08-5782-4c35-a1f5-dc843495c5fb",
+  "activeVersionId": "fc967b92-ac05-4c0d-89fd-63c8257044e9",
+  "nodes": [
+    {
+      "id": "765bbc9f-5c99-442f-b8af-7e381c7332d3",
+      "name": "Run Scheduled Draft Generation",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "40 9,24,39,54 * * * *"
+            }
+          ]
+        },
+        "misfirePolicy": "skip"
+      }
+    },
+    {
+      "id": "4a50eb8d-68ff-4bdc-b49a-60ff9a70ce63",
+      "name": "Build Phase Start Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Seasons are loaded from WF-02 (02_competition_seasons). No hardcoded list here.\nreturn [{json:{run_started_at:new Date().toISOString(),seasons_source:'WF-02 / 02_competition_seasons'}}];"
+      }
+    },
+    {
+      "id": "6f8763b4-8cab-403a-8297-90b1b07d4b5f",
+      "name": "Write Phase Start Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "9003c790-c247-4bfd-9139-05e24c7c3e0f",
+      "name": "Load Selected Competition Seasons",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "K6RfF2ojRTj1kPWT"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "alwaysOutputData": true,
+      "disabled": false
+    },
+    {
+      "id": "ac2f9527-b445-4984-9561-77d6b6128458",
+      "name": "Read Stored Fixtures",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF",
+          "cachedResultName": "04_fixtures"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "bbeed405-b854-4915-82c3-b35ecaceaa34",
+      "name": "Read Pending Insights",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "2lYRaLSXfIzZzAfE",
+          "cachedResultName": "19_match_insights"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "insight_status",
+              "condition": "eq",
+              "keyValue": "PENDING"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "20687355-1c86-4157-aa74-147716372ddf",
+      "name": "Read Existing Drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej",
+          "cachedResultName": "20_ai_content_drafts"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "ceb46274-fa62-4c77-a8db-24c20e231998",
+      "name": "Build Processing Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const str=v=>String(v??'').trim();\nconst id=v=>v===null||v===undefined||v===''?'':String(v).trim();\nconst parse=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v||{});}catch{return{};}};\nconst rows=name=>{try{return $(name).all().map(i=>i.json||{}).filter(j=>Object.keys(j).length);}catch{return[];}};\nconst positive=v=>Number.isSafeInteger(Number(v))&&Number(v)>0?Number(v):null;\nconst AR_TEAMS={\n  'Al-Nassr':'النصر','Al-Hilal Saudi FC':'الهلال','Al-Ittihad FC':'الاتحاد','Al-Ahli Jeddah':'الأهلي',\n  'Al-Ettifaq':'الاتفاق','Al Shabab':'الشباب','Al-Shabab':'الشباب','Al Taawon':'التعاون',\n  'Al-Fateh':'الفتح','Al-Fayha':'الفيحاء','Al Riyadh':'الرياض','Al-Riyadh':'الرياض',\n  'Al-Qadisiyah FC':'القادسية','Al Kholood':'الخلود','Al-Kholood':'الخلود','Al Khaleej Saihat':'الخليج',\n  'Al-Faisaly FC':'الفيصلي','Al-Hazm':'الحزم','Al Diriyah':'الدرعية','Abha':'أبها','NEOM':'نيوم',\n  'Real Madrid':'ريال مدريد','Barcelona':'برشلونة','Atletico Madrid':'أتلتيكو مدريد','Sevilla':'إشبيلية',\n  'Osasuna':'أوساسونا','Valencia':'فالنسيا','Villarreal':'فياريال','Athletic Club':'أتلتيك بلباو',\n  'Real Sociedad':'ريال سوسيداد','Real Betis':'ريال بيتيس','Celta Vigo':'سيلتا فيغو','Getafe':'خيتافي',\n  'Girona':'جيرونا','Rayo Vallecano':'رايو فايكانو','Espanyol':'إسبانيول','Alaves':'ألافيس',\n  'Levante':'ليفانتي','Elche':'إلتشي','Mallorca':'مايوركا','Las Palmas':'لاس بالماس','Leganes':'ليغانيس','Valladolid':'بلد الوليد',\n  'Arsenal':'أرسنال','Liverpool':'ليفربول','Manchester City':'مانشستر سيتي','Manchester United':'مانشستر يونايتد',\n  'Chelsea':'تشيلسي','Tottenham':'توتنهام','Aston Villa':'أستون فيلا','Newcastle':'نيوكاسل',\n  'Brighton':'برايتون','Fulham':'فولهام','Brentford':'برينتفورد','Crystal Palace':'كريستال بالاس',\n  'Everton':'إيفرتون','Bournemouth':'بورنموث','Nottingham Forest':'نوتنغهام فورست','Ipswich':'إيبسويتش تاون',\n  'Leeds':'ليدز يونايتد','Sunderland':'سندرلاند','Hull City':'هال سيتي','Coventry':'كوفنتري سيتي',\n  'Inter':'إنتر ميلان','AC Milan':'ميلان','Juventus':'يوفنتوس','Napoli':'نابولي','AS Roma':'روما',\n  'Lazio':'لاتسيو','Atalanta':'أتالانتا','Fiorentina':'فيورنتينا','Bologna':'بولونيا','Torino':'تورينو',\n  'Udinese':'أودينيزي','Genoa':'جنوى','Como':'كومو','Parma':'بارما','Cagliari':'كالياري','Lecce':'ليتشي',\n  'Sassuolo':'ساسولو','Venezia':'فينيتسيا','Monza':'مونزا','Frosinone':'فروزينوني',\n  'Bayern München':'بايرن ميونخ','Borussia Dortmund':'بوروسيا دورتموند','Bayer Leverkusen':'باير ليفركوزن',\n  'RB Leipzig':'لايبزيغ','VfB Stuttgart':'شتوتغارت','Eintracht Frankfurt':'آينتراخت فرانكفورت',\n  'VfL Wolfsburg':'فولفسبورغ','SC Freiburg':'فرايبورغ','Borussia Mönchengladbach':'بوروسيا مونشنغلادباخ',\n  'Union Berlin':'يونيون برلين','Werder Bremen':'فيردر بريمن','FC Augsburg':'أوغسبورغ',\n  'FSV Mainz 05':'ماينتس','1899 Hoffenheim':'هوفنهايم','1. FC Köln':'كولن','Hamburger SV':'هامبورغ','FC Schalke 04':'شالكه',\n  'Paris Saint Germain':'باريس سان جيرمان','Marseille':'مارسيليا','Monaco':'موناكو','Lyon':'ليون',\n  'Lille':'ليل','Nice':'نيس','Lens':'لانس','Rennes':'رين','Strasbourg':'ستراسبورغ','Toulouse':'تولوز',\n  'Stade Brestois 29':'بريست','Auxerre':'أوكسير','Angers':'أنجيه','Le Havre':'لوهافر','Lorient':'لوريان','Paris FC':'باريس إف سي',\n  'Ajax':'أياكس','Feyenoord':'فينورد','AZ Alkmaar':'ألكمار','Twente':'تفينتي','Benfica':'بنفيكا',\n  'Sporting CP':'سبورتينغ لشبونة','SC Braga':'براغا','Galatasaray':'غلطة سراي','Beşiktaş':'بشكتاش',\n  'Trabzonspor':'طرابزون سبور','Celtic':'سيلتيك','Club Brugge KV':'كلوب بروج','Anderlecht':'أندرلخت',\n  'Red Bull Salzburg':'ريد بول سالزبورغ','Shakhtar Donetsk':'شاختار دونيتسك','Dinamo Zagreb':'دينامو زغرب',\n  'Olympiakos Piraeus':'أولمبياكوس','Panathinaikos':'باناثينايكوس'\n};\nconst AR_COMP_TAGS={\n  '307':'#دوري_روشن #الدوري_السعودي','39':'#الدوري_الإنجليزي #البريميرليغ',\n  '140':'#الدوري_الإسباني #لاليغا','135':'#الدوري_الإيطالي #الكالتشيو',\n  '78':'#الدوري_الألماني #بوندسليغا','61':'#الدوري_الفرنسي','2':'#دوري_أبطال_أوروبا',\n  '3':'#الدوري_الأوروبي','848':'#دوري_المؤتمر_الأوروبي'\n};\nconst EN_COMP_TAGS={\n  '307':'#SaudiProLeague #RoshnSaudiLeague','39':'#PremierLeague #EPL',\n  '140':'#LaLiga','135':'#SerieA','78':'#Bundesliga','61':'#Ligue1',\n  '2':'#UCL #ChampionsLeague','3':'#UEL #EuropaLeague','848':'#UECL'\n};\nconst COMP_NAME_EN={'5':'UEFA Nations League','36':'AFCON Qualifiers','536':'CONCACAF Nations League','10':'International Friendlies'};\n\nconst arTeam=name=>{const n=str(name);return AR_TEAMS[n]||n;};\nconst arTag=name=>'#'+arTeam(name).replace(/[^\\p{L}\\p{N}_]+/gu,'_').replace(/^_+|_+$/g,'');\nconst enTag=name=>'#'+str(name).replace(/[^A-Za-z0-9]+/g,'');\nconst clamp=(s,max)=>{const t=str(s);return t.length<=max?t:t.slice(0,Math.max(1,max-3)).trim()+'...';};\nconst validateDraft=(hl,cp,ht,maxH,maxC,allowedNums)=>{\n  if(!hl||hl.length>maxH||!cp||cp.length>maxC||!ht||!ht.includes('#'))return false;\n  const nums=(hl+' '+cp).match(/\\d+/g)||[];\n  for(const n of nums){if(!allowedNums.has(String(Number(n))))return false;}\n  return true;\n};\nconst addNums=(set,txt)=>{for(const m of String(txt??'').match(/\\d+/g)||[])set.add(String(Number(m)));};\nconst enabled=new Set(rows('Load Selected Competition Seasons').filter(r=>r.is_enabled!==false).map(r=>id(r.competition_id)).filter(Boolean));\nconst fixtures=new Map(rows('Read Stored Fixtures').filter(r=>id(r.fixture_id)).map(r=>[id(r.fixture_id),r]));\nconst existing=new Map(rows('Read Existing Drafts').filter(r=>str(r.draft_key)).map(r=>[str(r.draft_key),r]));\nconst lineupsByFixture=new Map();\nfor(const l of rows('Read Stored Lineups')){const fid=id(l.fixture_id);if(!fid)continue;if(!lineupsByFixture.has(fid))lineupsByFixture.set(fid,[]);lineupsByFixture.get(fid).push(l);}\nconst standingsByComp=new Map();\nfor(const s of rows('Read Stored Standings')){const cid=id(s.competition_id);if(!cid)continue;if(!standingsByComp.has(cid))standingsByComp.set(cid,[]);standingsByComp.get(cid).push(s);}\nconst eventsByFixture=new Map();\nfor(const e of rows('Read Stored Match Events')){if(e.is_current===false)continue;const fid=id(e.fixture_id);if(!fid)continue;if(!eventsByFixture.has(fid))eventsByFixture.set(fid,[]);eventsByFixture.get(fid).push(e);}\nconst statsByFixture=new Map();\nfor(const s of rows('Read Stored Statistics')){const fid=id(s.fixture_id);if(!fid)continue;if(!statsByFixture.has(fid))statsByFixture.set(fid,[]);statsByFixture.get(fid).push(s);}\nconst typeOrder={'PRE_MATCH_ANALYSIS':1,'FULLTIME_ANALYSIS':2,'HALFTIME_ANALYSIS':3,'GOAL_IMPACT':4,'RED_CARD_IMPACT':5};\nconst pending=rows('Read Pending Insights').filter(r=>str(r.insight_key)&&r.insight_status==='PENDING').sort((a,b)=>(typeOrder[str(a.insight_type)]||9)-(typeOrder[str(b.insight_type)]||9)||str(b.generated_at).localeCompare(str(a.generated_at))||str(a.insight_key).localeCompare(str(b.insight_key)));\nconst limit=20;\nconst records=[],ack=[];\nlet eligible=0,skipped=0,deferred=0;\nfor(const i of pending){\n  const rowId=positive(i.id),fid=id(i.fixture_id),cid=id(i.competition_id),f=fixtures.get(fid),d=parse(i.details_json);\n  const srcChange=parse(d.source_change),srcFacts=parse(d.source_facts);\n  const srcSnap=parse(srcChange.snapshot||srcFacts.snapshot);\n  const srcEvent=parse(srcChange.event||srcFacts.event);\n  const home=str(i.home_team_name||f?.home_team_name),away=str(i.away_team_name||f?.away_team_name);\n  const validScore=v=>v===null||v===undefined||v===''||(Number.isInteger(Number(v))&&Number(v)>=0);\n  const validMinute=i.match_minute===null||i.match_minute===undefined||i.match_minute===''||(Number.isFinite(Number(i.match_minute))&&Number(i.match_minute)>=0&&Number(i.match_minute)<=130);\n  if(!rowId||!f||!enabled.has(cid)||cid!==id(f.competition_id)||!home||!away||!validScore(i.home_goals)||!validScore(i.away_goals)||!validMinute){skipped++;continue;}\n  eligible++;\n  const hg=i.home_goals===null||i.home_goals===undefined||i.home_goals===''?null:Number(i.home_goals);\n  const ag=i.away_goals===null||i.away_goals===undefined||i.away_goals===''?null:Number(i.away_goals);\n  const known=hg!==null&&ag!==null;\n  const score=known?`${hg}–${ag}`:'غير متاحة';\n  const scoreEn=known?`${hg}-${ag}`:'unavailable';\n  const rawExtra=d.added_time_minutes??srcEvent.added_time_minutes;\n  const extra=rawExtra===null||rawExtra===undefined||rawExtra===''?null:Number(rawExtra);\n  const minVal=i.match_minute===null||i.match_minute===undefined||i.match_minute===''?null:Number(i.match_minute);\n  const min=str(d.display_minute||(minVal!==null?`${minVal}${extra!==null&&extra>0?`+${extra}`:''}`:''));\n  const team=str(d.team_name||srcEvent.team_name||'');\n  const player=str(d.player_name||srcEvent.player_name||'');\n  const assist=str(d.assist_player_name||srcEvent.assist_player_name||'');\n  const eventDetail=str(d.event_detail||srcEvent.event_detail||'').toLowerCase();\n  const isPenalty=eventDetail.includes('penalty');\n  const isOwnGoal=eventDetail.includes('own goal');\n  const homeAr=arTeam(home),awayAr=arTeam(away),teamAr=team?arTeam(team):'';\n  const type=str(i.insight_type||'MATCH_UPDATE');\n  const ph=srcSnap.penalty_home_goals===null||srcSnap.penalty_home_goals===undefined||srcSnap.penalty_home_goals===''?null:Number(srcSnap.penalty_home_goals);\n  const pa=srcSnap.penalty_away_goals===null||srcSnap.penalty_away_goals===undefined||srcSnap.penalty_away_goals===''?null:Number(srcSnap.penalty_away_goals);\n  const cCtx=parse(d.carousel_context),rawFix=parse(f.raw_json);\n  const venueName=str(f.venue_name||rawFix.fixture?.venue?.name||cCtx.venue_name||''); // fixture table first (source of truth); context last\n  const venueCity=(c=>({daman:'Dammam','ad-dammam':'Dammam','ad dammam':'Dammam','er-riyadh':'Riyadh','ar-riyadh':'Riyadh',jiddah:'Jeddah',jedda:'Jeddah'})[c.toLowerCase()]||c)(str(f.venue_city||rawFix.fixture?.venue?.city||cCtx.venue_city||''));\n  const refereeName=str(cCtx.referee||rawFix.fixture?.referee||'');\n  const roundName=str(cCtx.round||rawFix.league?.round||'');\n  const compName=str(COMP_NAME_EN[cid]||cCtx.competition_name||rawFix.league?.name||'');\n  const kickoffIso=str(f.kickoff_at||rawFix.fixture?.date||'');\n  const kickoffRiyadh=(kickoffIso&&Number.isFinite(Date.parse(kickoffIso)))?(new Date(Date.parse(kickoffIso)+3*3600000).toISOString().slice(0,16).replace('T',' ')+' (UTC+3)'):'';\n  const compStandings=(standingsByComp.get(cid)||[]).sort((a,b)=>Number(a.rank_position||999)-Number(b.rank_position||999));\n  const homeSt=compStandings.find(s=>id(s.team_id)===id(f.home_team_id)||str(s.team_name).toLowerCase()===home.toLowerCase())||null;\n  const awaySt=compStandings.find(s=>id(s.team_id)===id(f.away_team_id)||str(s.team_name).toLowerCase()===away.toLowerCase())||null;\n  const top5St=compStandings.slice(0,5);\n  const fLineups=lineupsByFixture.get(fid)||[];\n  const homeLineupRows=fLineups.filter(l=>id(l.team_id)===id(f.home_team_id)||str(l.team_name).toLowerCase()===home.toLowerCase());\n  const awayLineupRows=fLineups.filter(l=>id(l.team_id)===id(f.away_team_id)||str(l.team_name).toLowerCase()===away.toLowerCase());\n  const homeXI=homeLineupRows.filter(l=>l.is_starting===true||l.is_starting==='true').map(l=>`${l.player_number?l.player_number+' ':''}${l.player_name}`);\n  const awayXI=awayLineupRows.filter(l=>l.is_starting===true||l.is_starting==='true').map(l=>`${l.player_number?l.player_number+' ':''}${l.player_name}`);\n  const homeSubs=homeLineupRows.filter(l=>l.is_starting===false||l.is_starting==='false').slice(0,7).map(l=>str(l.player_name));\n  const awaySubs=awayLineupRows.filter(l=>l.is_starting===false||l.is_starting==='false').slice(0,7).map(l=>str(l.player_name));\n  const homeFormation=str(homeLineupRows[0]?.formation||''),awayFormation=str(awayLineupRows[0]?.formation||'');\n  const homeCoach=str(homeLineupRows[0]?.coach_name||''),awayCoach=str(awayLineupRows[0]?.coach_name||'');\n  const fEvents=(eventsByFixture.get(fid)||[]).sort((a,b)=>(Number(a.match_minute||0)-Number(b.match_minute||0))||(Number(a.added_time_minutes||0)-Number(b.added_time_minutes||0)));\n  // CAPTIONFIX 2026-10-30: skip events with no real player name (never print blank/Unknown), drop shootout kicks, dedupe feed duplicates\n  const okName=v=>{const t=str(v).replace(/\\s+/g,' ');return t&&!/^(unknown|null|undefined|n\\/a|na|tbd|-+)$/i.test(t)?t:'';};\n  const evMin=e=>`${Number(e.match_minute||0)}${Number(e.added_time_minutes||0)>0?'+'+Number(e.added_time_minutes):''}`;\n  const evAbs=e=>Number(e.match_minute||0)+Number(e.added_time_minutes||0);\n  const dedupeEvents=(list,sameTeamMinute)=>{const out=[];for(const e of [...list].sort((a,b)=>(okName(b.player_id)?1:0)-(okName(a.player_id)?1:0))){const dup=out.find(o=>str(o.team_name)===str(e.team_name)&&str(o.event_detail)===str(e.event_detail)&&((sameTeamMinute&&evMin(o)===evMin(e))||(evMin(o)===evMin(e)&&okName(o.player_id)&&!okName(e.player_id))||(okName(o.player_name).toLowerCase()===okName(e.player_name).toLowerCase()&&Math.abs(evAbs(o)-evAbs(e))<=3)));if(!dup)out.push(e);}return out.sort((a,b)=>evAbs(a)-evAbs(b));};\n  const goalEvents=dedupeEvents(fEvents.filter(e=>str(e.event_type).toLowerCase()==='goal'&&okName(e.player_name)&&!/missed|cancel|disallow/.test(str(e.event_detail).toLowerCase())&&!/shoot-?out/i.test(str(e.comments))),true);\n  const cardEvents=dedupeEvents(fEvents.filter(e=>str(e.event_type).toLowerCase()==='card'&&okName(e.player_name)),false);\n  const rawGoalCount=fEvents.filter(e=>str(e.event_type).toLowerCase()==='goal'&&!/missed|cancel|disallow/.test(str(e.event_detail).toLowerCase())&&!/shoot-?out/i.test(str(e.comments))).length;\n  const rawCardCount=fEvents.filter(e=>str(e.event_type).toLowerCase()==='card').length;\n  const fStats=statsByFixture.get(fid)||[];\n  const getStat=(tName,sType)=>{const r=fStats.find(s=>str(s.team_name).toLowerCase()===tName.toLowerCase()&&str(s.statistic_type).toLowerCase()===sType.toLowerCase());return r&&r.statistic_value!=null&&str(r.statistic_value)!==''?str(r.statistic_value):null;};\n  const keyStatPairs=[];\n  for(const [labelEn,labelAr,sType] of [['Possession','الاستحواذ','Ball Possession'],['Total Shots','التسديدات','Total Shots'],['Shots on Target','على المرمى','Shots on Goal'],['xG','الأهداف المتوقعة xG','expected_goals'],['Corners','الركنيات','Corner Kicks'],['Fouls','الأخطاء','Fouls']]){\n    const hVal=getStat(home,sType),aVal=getStat(away,sType);if(hVal!==null&&aVal!==null)keyStatPairs.push({labelEn,labelAr,hVal,aVal});\n  }\n  const standingsArLine=()=>{const p=[];if(homeSt)p.push(`${homeAr}: المركز ${homeSt.rank_position} (${homeSt.points} نقطة من ${homeSt.played} جولات)`);if(awaySt)p.push(`${awayAr}: المركز ${awaySt.rank_position} (${awaySt.points} نقطة من ${awaySt.played} جولات)`);if(top5St.length)p.push('أعلى الترتيب: '+top5St.map(s=>`${s.rank_position}.${arTeam(s.team_name)} (${s.points})`).join(' | '));return p.length?p.join(' — '):'جدول الترتيب محدث وفق آخر جولة معتمدة.';};\n  const standingsEnLine=()=>{const p=[];if(homeSt)p.push(`${home}: #${homeSt.rank_position} (${homeSt.points} pts, ${homeSt.played} GP)`);if(awaySt)p.push(`${away}: #${awaySt.rank_position} (${awaySt.points} pts, ${awaySt.played} GP)`);if(top5St.length)p.push('Top 5: '+top5St.map(s=>`${s.rank_position}.${s.team_name} (${s.points})`).join(' | '));return p.length?p.join(' — '):'Standings updated per official competition table.';};\n  const allowedNums=new Set(['1','2','3','4','5']);\n  for(const n of [hg,ag,minVal,extra,ph,pa]){if(n!==null&&Number.isFinite(n))allowedNums.add(String(Number(n)));}\n  for(const txt of [home,away,homeAr,awayAr,player,assist,venueName,refereeName,roundName,kickoffRiyadh,homeFormation,awayFormation,standingsArLine(),standingsEnLine()])addNums(allowedNums,txt);\n  for(const x of [...homeXI,...awayXI])addNums(allowedNums,x);\n  for(const e of [...goalEvents,...cardEvents]){addNums(allowedNums,e.match_minute);addNums(allowedNums,e.added_time_minutes);addNums(allowedNums,e.player_name);}\n  for(const sp of keyStatPairs){addNums(allowedNums,sp.hVal);addNums(allowedNums,sp.aVal);}\n  const variants=[];\n  for(const platform of ['INSTAGRAM']){\n    for(const language of ['en']){\n      const draft_key=`DRAFT_${str(i.insight_key)}_${platform}_${language}`;\n      const old=existing.get(draft_key); const oldKick=str(old?.caption).match(/Kickoff:\\s*(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2})/); const changed=type==='PRE_MATCH_ANALYSIS'&&oldKick&&kickoffRiyadh&&!kickoffRiyadh.startsWith(oldKick[1]); if(!old||changed||old.generation_status==='SUPERSEDED')variants.push({platform,language,draft_key});\n    }\n  }\n  if(!variants.length){\n    ack.push({source_row_id:rowId,insight_key:str(i.insight_key),insight_status:'COMPLETED'});\n    continue;\n  }\n  if(ack.length>=limit){deferred++;continue;}\n  const now=new Date().toISOString();\n  const batchRecords=[];\n  let allValid=true;\n  for(const v of variants){\n    const ar=v.language==='ar';\n    const isTikTok=v.platform==='TIKTOK';\n    let baseHeadline='',baseCaption='',baseHashtags='';\n    if(ar){\n      const matchPair=known?`${homeAr} ${score} ${awayAr}`:`${homeAr} ضد ${awayAr}`;\n      const teamTags=`${arTag(home)} ${arTag(away)}`;\n      if(type==='GOAL_IMPACT'){\n        if(isPenalty){\n          baseHeadline=`هدف من ركلة جزاء! ${matchPair}${min?` (د ${min}')`:''}`;\n          baseCaption=`تم تسجيل هدف من ركلة جزاء${min?` في الدقيقة ${min}`:''}${teamAr?` لصالح ${teamAr}`:''}${player?` عن طريق ${player}`:''} في مواجهة ${homeAr} ضد ${awayAr}. النتيجة المسجلة عند الرصد: ${score}.`;\n        }else if(isOwnGoal){\n          baseHeadline=`هدف عكسي! ${matchPair}${min?` (د ${min}')`:''}`;\n          baseCaption=`تم تسجيل هدف عكسي بالخطأ في مرماه${teamAr?` لصالح ${teamAr}`:''}${min?` في الدقيقة ${min}`:''}${player?` (سجله ${player} بالخطأ في مرماه)`:''} في مواجهة ${homeAr} ضد ${awayAr}. النتيجة المسجلة عند الرصد: ${score}.`;\n        }else{\n          baseHeadline=`هدف! ${matchPair}${min?` (د ${min}')`:''}`;\n          baseCaption=`تم تسجيل هدف${min?` في الدقيقة ${min}`:''}${teamAr?` لصالح ${teamAr}`:''}${player?` عن طريق ${player}`:''}${assist?` (بصناعة ${assist})`:''} في مواجهة ${homeAr} ضد ${awayAr}. النتيجة المسجلة عند الرصد: ${score}.`;\n        }\n        baseHashtags=`#هدف #كرة_القدم #مباريات ${teamTags}${AR_COMP_TAGS[cid]?' '+AR_COMP_TAGS[cid]:' #نتائج'}`;\n      }else if(type==='RED_CARD_IMPACT'){\n        baseHeadline=`بطاقة حمراء: ${matchPair}${min?` (د ${min}')`:''}`;\n        baseCaption=`تم إشهار بطاقة حمراء${min?` في الدقيقة ${min}`:''}${teamAr?` على فريق ${teamAr}`:''}${player?` للاعب ${player}`:''} خلال لقاء ${homeAr} ضد ${awayAr}. النتيجة عند الرصد: ${score}.`;\n        baseHashtags=`#بطاقة_حمراء #كرة_القدم #مباريات ${teamTags}${AR_COMP_TAGS[cid]?' '+AR_COMP_TAGS[cid]:' #نتائج'}`;\n      }else if(type==='HALFTIME_ANALYSIS'){\n        baseHeadline=`نهاية الشوط الأول: ${matchPair}`;\n        baseCaption=known?`استراحة ما بين الشوطين في مواجهة ${homeAr} ضد ${awayAr}، والنتيجة المسجلة: ${score}.`:`نهاية الشوط الأول من مواجهة ${homeAr} ضد ${awayAr}. نتيجة الشوط الأول غير متاحة.`;\n        baseHashtags=`#الشوط_الأول #كرة_القدم #مباريات ${teamTags}${AR_COMP_TAGS[cid]?' '+AR_COMP_TAGS[cid]:' #نتائج'}`;\n      }else if(type==='PRE_MATCH_ANALYSIS'){\n        baseHeadline=`بطاقة ما قبل المباراة والتشكيلة: ${homeAr} ضد ${awayAr}`;\n        const s1=`[شريحة 1 — بطاقة اللقاء] ${homeAr} ضد ${awayAr}${compName?` | ${compName}`:''}${roundName?` (${roundName})`:''}${kickoffRiyadh?` | الموعد: ${kickoffRiyadh}`:''}${venueName?` | الملعب: ${venueName}${venueCity?' - '+venueCity:''}`:''}${refereeName?` | الحكم: ${refereeName}`:''}.`;\n        const s2=homeXI.length&&awayXI.length?`[شريحة 2 و3 — التشكيلة والاحتياط] ${homeAr}${homeFormation?` (${homeFormation})`:''}${homeCoach?` المدرب ${homeCoach}`:''}: ${homeXI.join('، ')}${homeSubs.length?` | الاحتياط: ${homeSubs.join('، ')}`:''}. ${awayAr}${awayFormation?` (${awayFormation})`:''}${awayCoach?` المدرب ${awayCoach}`:''}: ${awayXI.join('، ')}${awaySubs.length?` | الاحتياط: ${awaySubs.join('، ')}`:''}.`:`[شريحة 2 و3 — التشكيلة والبدلاء] تُعتمد التشكيلة الأساسية والاحتياط لمواجهة ${homeAr} ضد ${awayAr} فور صدورها رسمياً قبل انطلاق اللقاء.`;\n        const s4=`[شريحة 4 — جدول الترتيب] ${standingsArLine()}`;\n        baseCaption=isTikTok?`${s1} ${s4}`:`${s1}\\n${s2}\\n${s4}`;\n        baseHashtags=`#ما_قبل_المباراة #تشكيلة_المباراة #كرة_القدم ${teamTags}${AR_COMP_TAGS[cid]?' '+AR_COMP_TAGS[cid]:' #مباريات'}`;\n      }else if(type==='FULLTIME_ANALYSIS'){\n        baseHeadline=`نهاية المباراة والحصيلة الكاملة: ${matchPair}`;\n        let stageTxt='';\n        if(srcSnap.match_status==='AET')stageTxt=' (بعد الأشواط الإضافية)';\n        if(srcSnap.match_status==='PEN')stageTxt=ph!==null&&pa!==null?` (بركلات الترجيح ${ph}–${pa})`:' (بركلات الترجيح)';\n        const s1=`[شريحة 1 — النتيجة النهائية] صافرة النهاية: ${homeAr} ${score} ${awayAr}${stageTxt}${venueName?` | الملعب: ${venueName}`:''}${refereeName?` | الحكم: ${refereeName}`:''}.`;\n        const goalsAr=goalEvents.length?goalEvents.map(g=>`${arTeam(g.team_name)}: ${okName(g.player_name)} (${evMin(g)}'${okName(g.assist_player_name)?' صناعة '+okName(g.assist_player_name):''})`).join('، '):((known&&(Number(hg)+Number(ag))===0&&rawGoalCount===0)?'بدون أهداف مسجلة':'');\n        const cardsAr=cardEvents.length?cardEvents.map(c=>`${okName(c.player_name)} (${str(c.event_detail)} ${evMin(c)}')`).join('، '):(rawCardCount===0?'بدون بطاقات بارزة':'');\n        const s2=`[شريحة 2 — الأهداف والبطاقات والأحداث] ${[goalsAr?`الأهداف: ${goalsAr}`:'',cardsAr?`البطاقات: ${cardsAr}`:''].filter(Boolean).join(' | ')}.`;\n        const statsAr=keyStatPairs.length?keyStatPairs.map(sp=>`${sp.labelAr}: ${homeAr} ${sp.hVal} - ${sp.aVal} ${awayAr}`).join(' | '):'الإحصائيات الرسمية مسجلة';\n        const s3=`[شريحة 3 — إحصائيات المباراة] ${statsAr}.`;\n        const s4=`[شريحة 4 — جدول الترتيب المحدث] ${standingsArLine()}`;\n        baseCaption=isTikTok?`${s1}${goalsAr?` الأهداف: ${goalsAr}.`:''} ${s4}`:`${s1}\\n${s2}\\n${s3}\\n${s4}`;\n        baseHashtags=`#نهاية_المباراة #إحصائيات #كرة_القدم #نتائج ${teamTags}${AR_COMP_TAGS[cid]?' '+AR_COMP_TAGS[cid]:' #مباريات'}`;\n      }else{\n        baseHeadline=`تحديث مباراة: ${matchPair}`;\n        baseCaption=`تحديث مسجل لمواجهة ${homeAr} ضد ${awayAr}. النتيجة المسجلة: ${score}.`;\n        baseHashtags=`#كرة_القدم #مباريات #نتائج ${teamTags}${AR_COMP_TAGS[cid]?' '+AR_COMP_TAGS[cid]:''}`;\n      }\n    }else{\n      const teamTags=`${enTag(home)} ${enTag(away)}`;\n      baseHeadline=str(i.headline);\n      let cleanSummary=str(i.summary)\n        .replace(/\\bA Own Goal\\b/gi,'An Own Goal')\n        .replace(/\\ba own goal\\b/g,'an own goal')\n        .replace(/\\b1-goal margin\\b/gi,'single-goal margin')\n    .replace(/(\\d+\\s*[-–]\\s*\\d+)\\.\\s*after penalties\\.?\\s*Penalties:\\s*(\\d+\\s*[-–]\\s*\\d+)\\.?/gi,'$1 ($2 on penalties).')\n    .replace(/(\\d+\\s*[-–]\\s*\\d+)\\.\\s*(after extra time|after penalties)\\.?/gi,'$1 ($2).')\n    .replace(/\\.{2,}/g,'.')\n    .replace(/\\s{2,}/g,' ')\n    .trim();\n      for(const m of cleanSummary.match(/\\d+/g)||[])allowedNums.add(String(Number(m)));\n      if(type==='GOAL_IMPACT'){\n        if(isOwnGoal&&player&&cleanSummary.includes(`(${player})`)&&!cleanSummary.toLowerCase().includes('own goal by')){\n          cleanSummary=cleanSummary.replace(`(${player})`,`(own goal by ${player})`);\n        }else if(assist&&!isOwnGoal&&!isPenalty&&!cleanSummary.includes(assist)){\n          if(player&&cleanSummary.includes(`(${player})`)){\n            cleanSummary=cleanSummary.replace(`(${player})`,`(${player}, assisted by ${assist})`);\n          }else if(player&&cleanSummary.includes(`by ${player}`)){\n            cleanSummary=cleanSummary.replace(`by ${player}`,`by ${player} (assisted by ${assist})`);\n          }else{\n            cleanSummary+=` Assist: ${assist}.`;\n          }\n        }\n        baseCaption=cleanSummary;\n        baseHashtags=`#Goal #Football #MatchUpdate ${teamTags}${EN_COMP_TAGS[cid]?' '+EN_COMP_TAGS[cid]:' #FootballResults'}`;\n      }else if(type==='PRE_MATCH_ANALYSIS'){\n        baseHeadline=`Pre-Match Preview & Lineups: ${home} vs ${away}`;\n        const s1=`${home} vs ${away}${compName?` | ${compName}`:''}${roundName?` (${roundName})`:''}${kickoffRiyadh?` | Kickoff: ${kickoffRiyadh}`:''}${venueName?` | Venue: ${venueName}${venueCity?' - '+venueCity:''}`:''}${refereeName?` | Referee: ${refereeName}`:''}.`;\n        const s2=homeXI.length&&awayXI.length?`${home}${homeFormation?` (${homeFormation})`:''}${homeCoach?` Coach ${homeCoach}`:''}: ${homeXI.join(', ')}${homeSubs.length?` | Bench: ${homeSubs.join(', ')}`:''}. ${away}${awayFormation?` (${awayFormation})`:''}${awayCoach?` Coach ${awayCoach}`:''}: ${awayXI.join(', ')}${awaySubs.length?` | Bench: ${awaySubs.join(', ')}`:''}.`:`Official starting XI and bench for ${home} vs ${away} are updated upon official pre-match release.`;\n        const s4=`${standingsEnLine()}`;\n        baseCaption=isTikTok?`${s1} ${s4}`:`${s1}\\n${s2}\\n${s4}`;\n        baseHashtags=`#PreMatch #Lineups #Football ${teamTags}${EN_COMP_TAGS[cid]?' '+EN_COMP_TAGS[cid]:' #MatchPreview'}`;\n      }else if(type==='FULLTIME_ANALYSIS'&&known){\n        baseHeadline=`Full-Time Report & Standings: ${home} ${scoreEn} ${away}`;\n        const s1=`Full-Time: ${home} ${scoreEn} ${away}. ${cleanSummary}${venueName?` Venue: ${venueName}.`:''}${refereeName?` Referee: ${refereeName}.`:''}`;\n        const goalsEn=goalEvents.length?goalEvents.map(g=>`${str(g.team_name)}: ${okName(g.player_name)} (${evMin(g)}'${okName(g.assist_player_name)?' ast. '+okName(g.assist_player_name):''})`).join(', '):((known&&(Number(hg)+Number(ag))===0&&rawGoalCount===0)?'No goals scored':'');\n        const cardsEn=cardEvents.length?cardEvents.map(c=>`${okName(c.player_name)} (${str(c.event_detail)} ${evMin(c)}')`).join(', '):(rawCardCount===0?'No major cards':'');\n        const s2=[goalsEn?`Goals: ${goalsEn}`:'',cardsEn?`Cards: ${cardsEn}`:''].filter(Boolean).join(' | ')+'.';\n        const statsEn=keyStatPairs.length?keyStatPairs.map(sp=>`${sp.labelEn}: ${home} ${sp.hVal} - ${sp.aVal} ${away}`).join(' | '):'Official match statistics recorded';\n        const s3=`${statsEn}.`;\n        const s4=`${standingsEnLine()}`;\n        baseCaption=isTikTok?`${s1}${goalsEn?` Goals: ${goalsEn}.`:''} ${s4}`:[s1,s2==='.'?'':s2,s3,s4].filter(Boolean).join('\\n');\n        baseHashtags=`#FullTime #MatchStats #Football #FootballResults ${teamTags}${EN_COMP_TAGS[cid]?' '+EN_COMP_TAGS[cid]:' #MatchUpdate'}`;\n      }else if(type==='HALFTIME_ANALYSIS'&&known){\n        baseCaption=`Half-time update: ${home} ${scoreEn} ${away}. ${cleanSummary}`;\n        baseHashtags=`#HalfTime #Football #MatchUpdate ${teamTags}${EN_COMP_TAGS[cid]?' '+EN_COMP_TAGS[cid]:' #FootballResults'}`;\n      }else if(type==='RED_CARD_IMPACT'){\n        baseCaption=cleanSummary;\n        baseHashtags=`#RedCard #Football #MatchUpdate ${teamTags}${EN_COMP_TAGS[cid]?' '+EN_COMP_TAGS[cid]:' #FootballResults'}`;\n      }else{\n        baseCaption=cleanSummary;\n        baseHashtags=`#Football #MatchUpdate #FootballResults ${teamTags}${EN_COMP_TAGS[cid]?' '+EN_COMP_TAGS[cid]:''}`;\n      }\n    }\n    const maxHeadline=180;\n    const maxCaption=isTikTok?950:2200;\n    for(const m of (baseHeadline+' '+baseCaption).match(/\\d+/g)||[])allowedNums.add(String(Number(m)));\n    const headline=clamp(isTikTok?`⚡ ${baseHeadline}`:baseHeadline,maxHeadline);\n    const caption=clamp(\n      ar\n        ?(isTikTok?`لقطة سريعة | ${baseCaption} تابعنا للحظات الكروية السريعة!`:`${baseCaption} شاركنا قراءتك للمباراة في التعليقات.`)\n        :(isTikTok?`Quick Match Flash | ${baseCaption} Follow for rapid match updates!`:`${baseCaption} Share your match takeaway in the comments.`),\n      maxCaption\n    );\n    const hashtags=ar\n      ?(isTikTok?`${baseHashtags} #تيك_توك_رياضي #ملخصات_كروية`:`${baseHashtags} #انستغرام_رياضي`)\n      :(isTikTok?`${baseHashtags} #TikTokFootball #FootballShorts`:`${baseHashtags} #InstaFootball`);\n    const visual_prompt=ar\n      ?'تصميم أصلي بخلفية ملعب تجريدية ونص واضح لأسماء الفريقين والحقائق المسجلة فقط. لا تستخدم لقطات بث أو شعارات غير مرخصة.'\n      :'Original abstract football background with clear typography for supplied team names and recorded facts only. No broadcast footage or unlicensed club logos.';\n    if(!validateDraft(headline,caption,hashtags,maxHeadline,maxCaption,allowedNums)){\n      allValid=false;\n      break;\n    }\n    batchRecords.push({\n      draft_key:v.draft_key,\n      insight_key:str(i.insight_key),\n      fixture_id:Number(fid),\n      competition_id:Number(cid),\n      content_type:type,\n      platform:v.platform,\n      language:v.language,\n      headline,\n      caption,\n      hashtags,\n      visual_prompt,\n      media_type:isTikTok?'VIDEO':'IMAGE',\n      generation_model:'RULE_TEMPLATE_V2',\n      generation_status:'COMPLETED',\n      approval_status:'PENDING',\n      created_at:existing.get(v.draft_key)?.created_at||now,\n      updated_at:now,\n      content_version:1,\n      details_json:JSON.stringify({\n        source:'WF-13',\n        generation_mode:'FREE_RULE_TEMPLATE_V3_CAROUSEL',\n        post_format:['PRE_MATCH_ANALYSIS','FULLTIME_ANALYSIS'].includes(type)?'CAROUSEL_4_SLIDES':'SINGLE_CARD',\n        ai_gateway_used:false,\n        guardrails:{facts_only:true,no_broadcast_footage:true,no_unlicensed_logos:true,requires_manual_approval:true},\n        validation:{passed:true,headline_len:headline.length,caption_len:caption.length,max_headline:maxHeadline,max_caption:maxCaption,numbers_verified:true},\n        script_text:isTikTok?`${headline}\\n${caption}`:'',\n        source_insight:{\n          insight_key:str(i.insight_key),\n          change_key:str(i.change_key),\n          classification_key:str(i.classification_key),\n          fixture_id:Number(fid),\n          competition_id:Number(cid),\n          insight_type:type,\n          home_team_name:home,\n          away_team_name:away,\n          home_team_name_ar:homeAr,\n          away_team_name_ar:awayAr,\n          home_goals:hg,\n          away_goals:ag,\n          match_minute:minVal,\n          assist_player_name:assist||null,\n          event_detail:str(d.event_detail||srcEvent.event_detail||'')||null\n        }\n      })\n    });\n  }\n  if(!allValid){skipped++;continue;}\n  records.push(...batchRecords);\n  ack.push({source_row_id:rowId,insight_key:str(i.insight_key),insight_status:'COMPLETED'});\n}\nreturn[{json:{records,ack,new_count:records.length,completed_insights:ack.length,eligible_count:eligible,skipped_count:skipped,deferred_count:deferred,batch_limit:limit,generation_mode:'TEMPLATE',ai_used:false}}];\n"
+      },
+      "notes": "Free deterministic templates, two platforms × two languages per selected insight. No AI calls. All drafts require approval; visuals/scripts are instructions only, not rendered media."
+    },
+    {
+      "id": "ac3b77dc-e0ff-4ec1-b956-8d8da38e4cd0",
+      "name": "Has Draft Records",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Build Processing Batch').first().json.records.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b58e4b41-5fc2-4c44-81ee-1bf3d6d9c4f8",
+      "name": "Emit Draft Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Build Processing Batch').first().json.records.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "2af85a12-298a-48b9-8e9f-f585320e1fd0",
+      "name": "Insert Draft Records",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej",
+          "cachedResultName": "20_ai_content_drafts"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "approval_status": "={{ $json.approval_status }}",
+            "caption": "={{ $json.caption }}",
+            "competition_id": "={{ $json.competition_id }}",
+            "content_type": "={{ $json.content_type }}",
+            "content_version": "={{ (() => { const o = $('Read Existing Drafts').all().map(i => i.json).find(r => r.draft_key === $json.draft_key); return o ? Number(o.content_version || 1) + 1 : Number($json.content_version || 1); })() }}",
+            "created_at": "={{ $json.created_at }}",
+            "details_json": "={{ $json.details_json }}",
+            "draft_key": "={{ $json.draft_key }}",
+            "fixture_id": "={{ $json.fixture_id }}",
+            "generation_model": "={{ $json.generation_model }}",
+            "generation_status": "={{ $json.generation_status }}",
+            "hashtags": "={{ $json.hashtags }}",
+            "headline": "={{ $json.headline }}",
+            "insight_key": "={{ $json.insight_key }}",
+            "language": "={{ $json.language }}",
+            "media_type": "={{ $json.media_type }}",
+            "platform": "={{ $json.platform }}",
+            "updated_at": "={{ $json.updated_at }}",
+            "visual_prompt": "={{ $json.visual_prompt }}"
+          },
+          "schema": [
+            {
+              "id": "approval_status",
+              "displayName": "approval_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "caption",
+              "displayName": "caption",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "competition_id",
+              "displayName": "competition_id",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "content_type",
+              "displayName": "content_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "content_version",
+              "displayName": "content_version",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "details_json",
+              "displayName": "details_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "draft_key",
+              "displayName": "draft_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "fixture_id",
+              "displayName": "fixture_id",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "generation_model",
+              "displayName": "generation_model",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "generation_status",
+              "displayName": "generation_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "hashtags",
+              "displayName": "hashtags",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "headline",
+              "displayName": "headline",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "insight_key",
+              "displayName": "insight_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "media_type",
+              "displayName": "media_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "platform",
+              "displayName": "platform",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            },
+            {
+              "id": "visual_prompt",
+              "displayName": "visual_prompt",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "optimizeBulk": false
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.draft_key }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "167f2d90-1c64-4a35-b130-86a903be8bef",
+      "name": "Confirm Draft Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const expected=$('Build Processing Batch').first().json.records.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;if(actual!==expected)throw new Error('Draft persistence mismatch: '+actual+'/'+expected);return [{json:{confirmed:actual,expected,reconciled:true}}];"
+      }
+    },
+    {
+      "id": "01541a40-9841-4963-ace6-65ec26b0b486",
+      "name": "Has Completed Insights",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Build Processing Batch').first().json.ack.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0ef4c858-ed4e-4859-b893-41d173ffa167",
+      "name": "Emit Completed Insights",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Build Processing Batch').first().json.ack.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "7a6f3b56-520e-448f-8627-170c23c44cf9",
+      "name": "Update Completed Insights",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3080,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "2lYRaLSXfIzZzAfE",
+          "cachedResultName": "19_match_insights"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "insight_status": "COMPLETED"
+          },
+          "schema": [
+            {
+              "id": "insight_status",
+              "displayName": "insight_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {},
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.source_row_id }}"
+            },
+            {
+              "keyName": "insight_status",
+              "condition": "eq",
+              "keyValue": "PENDING"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "018acdca-905e-4972-8d36-007cae383f9f",
+      "name": "Confirm Completed Insights",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const expected=$('Build Processing Batch').first().json.ack.length;const actual=expected?$input.all().filter(i=>i.json.id!=null).length:0;return [{json:{confirmed:actual||expected,expected,reconciled:true}}];"
+      }
+    },
+    {
+      "id": "c9bb6ebd-966d-41fd-9a9a-338feea52f33",
+      "name": "Build Phase Result and Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p=$('Build Processing Batch').first().json;return [{json:{execution_id:String($execution.id),workflow_name:$workflow.name,event_type:p.skipped_count?'WARN':'SUCCESS',message:'Free bilingual draft generation completed',records_processed:p.new_count,details:{new_drafts:p.new_count,completed_insights:p.ack.length,skipped_count:p.skipped_count,deferred_count:p.deferred_count,generation_mode:'TEMPLATE',ai_used:false}}}];"
+      }
+    },
+    {
+      "id": "f04e9434-07b8-4c2b-8009-73d20eff108b",
+      "name": "Write Phase Result Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3740,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "iTt8AdpqZ0Whv1Bn"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "b7f255f6-fcda-4336-9c0f-2b1c198bfa5b",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 420,
+        "content": "## WF-13 — English Instagram Draft Generation (Free Templates)\n**Purpose:** Free template drafts (not AI) — **English + Instagram only** (since 2026-10-29; Arabic & TikTok variants removed). 10 insights/run. Captions use stored match events, statistics, lineups and standings (read nodes added 2026-10-29 — previously missing, which caused the wrong \"No goals scored\").\n\n**Trigger:** cron 40 9,24,39,54 * * * * (every 15 min, Asia/Riyadh)\n\n**Calls:** WF-C01, WF-02\n\n**Called by:** —\n\n**Data tables:** 04_fixtures, 05_match_events, 06_match_statistics, 07_lineups, 08_standings (get); 19_match_insights (get/update); 20_ai_content_drafts (get/insert)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    },
+    {
+      "id": "5c9e8d46-2165-4c7d-857d-4d045fcaa911",
+      "name": "Read Stored Match Events",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        220
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "AJiefeycRN7rKKNX",
+          "cachedResultName": "05_match_events"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "251e3e54-7f4e-4af2-ab88-438d8375fbde",
+      "name": "Read Stored Statistics",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1430,
+        220
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "DBeYlGzIjt2zVB1d",
+          "cachedResultName": "06_match_statistics"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "0d4200de-022c-4e2c-9865-88fd03ebf4eb",
+      "name": "Read Stored Lineups",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        220
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "leIaTsvGiT2L3nxK",
+          "cachedResultName": "07_lineups"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "2d432a76-3da0-4db6-a489-5c6949ae9dd1",
+      "name": "Read Stored Standings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1650,
+        220
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "zOfDyM5LURQBGcfk",
+          "cachedResultName": "08_standings"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "877f6aa7-6302-4605-928e-d3b565b39d04",
+      "name": "Read Unused Pre-Match Drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        420
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "content_type",
+              "keyValue": "PRE_MATCH_ANALYSIS"
+            },
+            {
+              "condition": "eq",
+              "keyName": "generation_status",
+              "keyValue": "COMPLETED"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "operation": "get",
+        "resource": "row",
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "3b28c1e6-c41c-41e5-be0f-a6d0023d1b23",
+      "name": "Find Rescheduled Drafts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        420
+      ],
+      "parameters": {
+        "jsCode": "// Find Rescheduled Drafts (WF-13). Revision-aware regeneration on the SAME draft_key (no renaming).\n// A pre-match draft states kickoff and venue in its caption. When the fixture's authoritative kickoff or venue\n// differs from what the draft says, the existing draft is reopened and rebuilt with a higher content_version.\n// Publishing eligibility (already published / old revision published) is decided by WF-26 from immutable queue\n// snapshots, so old queue or publication rows never block regeneration here. Only a publish in flight blocks.\nconst now = Date.now();\nconst ksa = ms => new Date(ms + 3 * 3600000).toISOString().slice(0, 16).replace('T', ' ');\nconst norm = s => String(s ?? '').normalize('NFKC').replace(/\\s+/g, ' ').trim().toLowerCase();\nconst fixtures = new Map($('Read Stored Fixtures').all().map(i => i.json).filter(f => f && f.fixture_id != null).map(f => [String(f.fixture_id), f]));\nconst drafts = $('Read Unused Pre-Match Drafts').all().map(i => i.json).filter(d => d && d.id != null && d.content_type === 'PRE_MATCH_ANALYSIS' && d.generation_status === 'COMPLETED' && ['PENDING', 'APPROVED'].includes(d.approval_status));\nconst queue = $('Read Reschedule Queue').all().map(i => i.json);\nconst inFlight = new Set(queue.filter(q => String(q.queue_status) === 'PUBLISHING').map(q => String(q.draft_key)));\nconst items = [];\nconst seen = new Set();\nfor (const d of drafts) {\n  const key = String(d.draft_key || '');\n  // Legacy pilot/STALE keys are history only; the canonical key is DRAFT_INSIGHT_CLASS_PRE_MATCH_<id>_<PLATFORM>_<lang>.\n  if (!/^DRAFT_INSIGHT_CLASS_PRE_MATCH_\\d+_[A-Z]+_[a-z]{2}$/.test(key) || seen.has(key)) continue;\n  const f = fixtures.get(String(d.fixture_id));\n  if (!f) continue;\n  const st = String(f.match_status ?? '').toUpperCase();\n  if (!['', 'NS', 'TBD', 'TIMED'].includes(st)) continue; // started/finished/postponed: no upcoming content\n  const k = Date.parse(f.kickoff_at);\n  if (!Number.isFinite(k) || k <= now || k > now + 14 * 86400000) continue;\n  const cap = String(d.caption || '');\n  const m = cap.match(/Kickoff:\\s*(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2})/);\n  if (!m) continue;\n  const drafted = m[1], current = ksa(k);\n  const venueMatch = cap.match(/Venue:\\s*([^.|\\n]+)/);\n  const draftedVenue = venueMatch ? norm(venueMatch[1]) : '';\n  const currentVenue = norm(f.venue_name);\n  const venueChanged = !!draftedVenue && !!currentVenue && !draftedVenue.startsWith(currentVenue) && !currentVenue.startsWith(draftedVenue);\n  if (drafted === current && !venueChanged) continue;\n  const insight_key = String(d.insight_key || '');\n  if (!insight_key) continue;\n  if (inFlight.has(key)) continue; // never change content that is being published right now; next run retries\n  seen.add(key);\n  items.push({ draft_row_id: d.id, fixture_id: Number(d.fixture_id), insight_key, approval_status: d.approval_status, old_key: key, new_key: key, content_version: Number(d.content_version || 1), drafted_kickoff: drafted, current_kickoff: current, venue_changed: venueChanged, stamp: new Date().toISOString() });\n}\nreturn [{ json: { has: items.length > 0, count: items.length, items } }];\n",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "fd1e9eb9-01cd-4412-b63d-674a2ad4f8cf",
+      "name": "Any Rescheduled Drafts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        420
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.has }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          }
+        }
+      }
+    },
+    {
+      "id": "ab5da663-7c91-4dde-b010-def5dc15d2c0",
+      "name": "Emit Rescheduled Drafts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        340
+      ],
+      "parameters": {
+        "jsCode": "return $('Find Rescheduled Drafts').first().json.items.map(json => ({ json }));",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "a1af8545-de6c-4834-9d5a-79c5b053f64d",
+      "name": "Reopen Rescheduled Insights",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        340
+      ],
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [],
+          "value": {
+            "insight_status": "PENDING"
+          }
+        },
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "2lYRaLSXfIzZzAfE"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "insight_key",
+              "keyValue": "={{ $json.insight_key }}"
+            },
+            {
+              "condition": "eq",
+              "keyName": "insight_status",
+              "keyValue": "COMPLETED"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "operation": "update",
+        "options": {},
+        "resource": "row"
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "885117ef-f696-4479-b3e9-eb27ba95aaed",
+      "name": "Emit Drafts To Retire",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        340
+      ],
+      "parameters": {
+        "jsCode": "// Retire only drafts whose insight was actually reopened, so a draft is never retired without a rebuild.\nconst reopened = new Set($input.all().map(i => i.json).filter(r => r && r.id != null && r.insight_status === 'PENDING').map(r => String(r.insight_key)));\nconst out = $('Find Rescheduled Drafts').first().json.items.filter(x => reopened.has(String(x.insight_key)));\nreturn out.length ? out.map(json => ({ json })) : [{ json: { draft_row_id: -1, old_key: '__none__', new_key: '__none__', stamp: new Date().toISOString() } }];",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "237a34db-1095-4ccb-8997-4b3f9b46d885",
+      "name": "Retire Rescheduled Drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        340
+      ],
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [],
+          "value": {
+            "draft_key": "={{ $json.new_key }}",
+            "generation_status": "SUPERSEDED",
+            "updated_at": "={{ $json.stamp }}",
+            "approval_status": "PENDING"
+          }
+        },
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "id",
+              "keyValue": "={{ $json.draft_row_id }}"
+            },
+            {
+              "condition": "eq",
+              "keyName": "draft_key",
+              "keyValue": "={{ $json.old_key }}"
+            },
+            {
+              "condition": "eq",
+              "keyName": "approval_status",
+              "keyValue": "={{ $json.approval_status }}"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "operation": "update",
+        "options": {},
+        "resource": "row"
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "2c54d695-2e69-4110-b2aa-7cb7fb2945fc",
+      "name": "Read Reschedule Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        650
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "191d3583-d573-4083-afaa-8214bfd5b6c2",
+      "name": "Read Reschedule Publications",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        650
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Run Scheduled Draft Generation": {
+      "main": [
+        [
+          {
+            "node": "Build Phase Start Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Phase Start Log": {
+      "main": [
+        [
+          {
+            "node": "Write Phase Start Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Phase Start Log": {
+      "main": [
+        [
+          {
+            "node": "Load Selected Competition Seasons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Selected Competition Seasons": {
+      "main": [
+        [
+          {
+            "node": "Read Stored Fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Pending Insights": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Processing Batch": {
+      "main": [
+        [
+          {
+            "node": "Has Draft Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Draft Records": {
+      "main": [
+        [
+          {
+            "node": "Emit Draft Records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Draft Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Draft Records": {
+      "main": [
+        [
+          {
+            "node": "Insert Draft Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Draft Records": {
+      "main": [
+        [
+          {
+            "node": "Confirm Draft Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Draft Records": {
+      "main": [
+        [
+          {
+            "node": "Has Completed Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Completed Insights": {
+      "main": [
+        [
+          {
+            "node": "Emit Completed Insights",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Completed Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Completed Insights": {
+      "main": [
+        [
+          {
+            "node": "Update Completed Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Completed Insights": {
+      "main": [
+        [
+          {
+            "node": "Confirm Completed Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Completed Insights": {
+      "main": [
+        [
+          {
+            "node": "Build Phase Result and Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Phase Result and Log": {
+      "main": [
+        [
+          {
+            "node": "Write Phase Result Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Drafts": {
+      "main": [
+        [
+          {
+            "node": "Read Stored Match Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Stored Match Events": {
+      "main": [
+        [
+          {
+            "node": "Read Stored Statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Stored Statistics": {
+      "main": [
+        [
+          {
+            "node": "Read Stored Lineups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Stored Lineups": {
+      "main": [
+        [
+          {
+            "node": "Read Stored Standings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Stored Standings": {
+      "main": [
+        [
+          {
+            "node": "Build Processing Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Stored Fixtures": {
+      "main": [
+        [
+          {
+            "node": "Read Unused Pre-Match Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Rescheduled Drafts": {
+      "main": [
+        [
+          {
+            "node": "Any Rescheduled Drafts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Rescheduled Drafts?": {
+      "main": [
+        [
+          {
+            "node": "Emit Rescheduled Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Pending Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Rescheduled Drafts": {
+      "main": [
+        [
+          {
+            "node": "Reopen Rescheduled Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reopen Rescheduled Insights": {
+      "main": [
+        [
+          {
+            "node": "Emit Drafts To Retire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Drafts To Retire": {
+      "main": [
+        [
+          {
+            "node": "Retire Rescheduled Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retire Rescheduled Drafts": {
+      "main": [
+        [
+          {
+            "node": "Read Pending Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Unused Pre-Match Drafts": {
+      "main": [
+        [
+          {
+            "node": "Read Reschedule Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Reschedule Queue": {
+      "main": [
+        [
+          {
+            "node": "Read Reschedule Publications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Reschedule Publications": {
+      "main": [
+        [
+          {
+            "node": "Find Rescheduled Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

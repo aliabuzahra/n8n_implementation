@@ -1,0 +1,284 @@
+{
+  "id": "BlUuGLXQigTJoR0P",
+  "name": "LR V2-Q4 — IG Dry-Run Adapter (SHADOW, no HTTP, inactive)",
+  "description": "SHADOW sub-workflow (inactive). No HTTP/Instagram node. Fail closed on mode=SHADOW+publish_enabled=false. Validates a claimed queue row and writes only dry_run_result_json (CAS).",
+  "active": false,
+  "isArchived": false,
+  "versionId": "52498a02-2088-4a57-aec2-719ce4e93354",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T12:51:32.297Z",
+  "updatedAt": "2026-11-10T14:19:57.682Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "66bf320a-ba8b-4aa7-93e7-db3e5a074448",
+      "name": "Receive Dry-Run Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "7057a62b-9b84-4cc7-9386-4c03274c9942",
+      "name": "Read V2 Settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bl0jvgb6SXRemPcx",
+          "cachedResultName": "V2_settings"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "87cd68e5-3ece-4e86-9e9c-a7efd13487a2",
+      "name": "Read Queue Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Receive Dry-Run Request').first().json.queue_row_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "597103f3-8cef-4e6a-8fad-a72870533710",
+      "name": "Dry-Run Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const req = $('Receive Dry-Run Request').first().json || {};\nconst settings = {};\nfor (const it of $('Read V2 Settings').all()) { const r = it.json || {}; if (r.setting_key) settings[String(r.setting_key)] = String(r.setting_value); }\nif (!('mode' in settings) || !('publish_enabled' in settings)) throw new Error('KILL_SWITCH: mode/publish_enabled missing in V2_settings - fail closed, nothing processed');\nif (settings.mode !== 'SHADOW' || settings.publish_enabled !== 'false') throw new Error('KILL_SWITCH: this adapter is dry-run only; requires mode=SHADOW and publish_enabled=false (got mode=' + settings.mode + ', publish_enabled=' + settings.publish_enabled + ')');\nconst rows = $input.all().map(i => i.json).filter(r => r && r.id != null);\nconst id = Number(req.queue_row_id);\nconst token = String(req.claim_token || '');\nif (!Number.isFinite(id)) throw new Error('ADAPTER: queue_row_id missing');\nif (!token) throw new Error('ADAPTER: claim_token missing (row must be claimed by the caller first)');\nif (rows.length !== 1 || Number(rows[0].id) !== id) throw new Error('ADAPTER: queue row ' + id + ' not found exactly once');\nconst row = rows[0];\nif ((row.claim_token || '') !== token) throw new Error('ADAPTER: LOST_CLAIM (claim_token differs) - nothing written');\nif (String(row.status || '') !== 'PUBLISHING') throw new Error('ADAPTER: row status is ' + row.status + ', expected PUBLISHING - refused');\nif (row.dry_run !== true) throw new Error('ADAPTER: row.dry_run is not true - refused');\nfunction priorResultReason(row) {\n  const st = String(row.status || '');\n  if (st === 'DRY_RUN_DONE' || st === 'PUBLISHED') return 'status already ' + st;\n  if (row.platform_post_id) return 'platform_post_id already set';\n  const raw = row.dry_run_result_json;\n  if (raw == null || raw === '') return '';\n  if (typeof raw === 'string' && !String(raw).trim()) return '';\n  let obj = raw;\n  if (typeof raw === 'string') {\n    const t = raw.trim();\n    if (t === 'null' || t === '{}' || t === '[]') return '';\n    try { obj = JSON.parse(t); } catch (e) { return 'dry_run_result_json already present'; }\n  }\n  if (!obj || typeof obj !== 'object') return '';\n  if ((Array.isArray(obj) ? obj.length : Object.keys(obj).length) === 0) return '';\n  const tag = obj.verdict || obj.adapter || obj.at || obj.published_at || obj.platform_post_id;\n  return 'prior result already recorded' + (obj.verdict ? ' (' + obj.verdict + ')' : '');\n}\nconst prior = priorResultReason(row);\nif (prior) throw new Error('ADAPTER: refused re-publish — ' + prior);\nconst maxSlides = Number(settings.max_slides || 20);\nconst KEY_APPROVED = /^(upcoming|results|standings|postponed|cancelled|news):(\\d+|all):\\d{4}-\\d{2}-\\d{2}:(post|story|reel)(:(\\d+|agg\\d*|p\\d+))?(:r\\d+)?$/;\nconst KEY_CORE = /^[A-Z]+:INSTAGRAM:(FEED|STORY|REEL):[A-Z0-9]+:\\d{4}-\\d{2}-\\d{2}(:.+)?$/;\nconst key = String(row.publish_key || '');\nconst keyFormat = KEY_APPROVED.test(key) ? 'approved_lowercase' : (KEY_CORE.test(key) ? 'core_uppercase' : 'unknown');\nconst fmt = String(row.format || '').toLowerCase();\nconst n = Number(row.item_count || 0);\nlet mediaType = 'UNKNOWN';\nif (fmt === 'story') mediaType = 'STORIES';\nelse if (fmt === 'reel') mediaType = 'REELS';\nelse if (fmt === 'post' || fmt === 'feed_carousel' || fmt === 'feed') mediaType = n > 1 ? 'CAROUSEL' : 'IMAGE';\nlet payload = {};\ntry { payload = typeof row.payload_json === 'string' ? JSON.parse(row.payload_json || '{}') : (row.payload_json || {}); } catch (e) { payload = { _parse_error: true }; }\nconst caption = String(row.caption || payload.caption || '');\nconst hashtags = (caption.match(/#[A-Za-z0-9_]+/g) || []);\nconst ARABIC = /[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF]/;\nconst PLACEHOLDERS = ['official stadium', 'host city', 'official appointed', 'official round'];\nlet media = [];\ntry { const m = typeof row.rendered_media_json === 'string' ? JSON.parse(row.rendered_media_json || '[]') : (row.rendered_media_json || []); media = Array.isArray(m) ? m : (Array.isArray(m.items) ? m.items : []); } catch (e) { media = []; }\nconst mediaUrls = media.map(x => typeof x === 'string' ? x : (x && (x.url || x.image_url || x.video_url))).filter(Boolean);\nconst expectSize = mediaType === 'STORIES' ? '1080x1920' : '1080x1350';\nconst checks = {\n  key_format: keyFormat,\n  media_type_known: mediaType !== 'UNKNOWN',\n  item_count_ok: mediaType === 'STORIES' ? n >= 1 : (n >= 1 && n <= maxSlides),\n  caption_present: mediaType === 'STORIES' ? true : caption.length > 0,\n  caption_len_ok: caption.length <= 2200,\n  hashtags_ok: hashtags.length <= 5,\n  no_arabic: !ARABIC.test(caption),\n  no_placeholders: !PLACEHOLDERS.some(p => caption.toLowerCase().includes(p)),\n  size_ok: !payload.size || payload.size === expectSize,\n  media_rendered: mediaUrls.length > 0,\n  media_urls_https: mediaUrls.every(u => /^https:\\/\\//.test(String(u))),\n  media_count_ok: mediaUrls.length === 0 || mediaType === 'STORIES' || mediaUrls.length === n\n};\nconst hard = ['media_type_known', 'item_count_ok', 'caption_present', 'caption_len_ok', 'hashtags_ok', 'no_arabic', 'no_placeholders', 'size_ok', 'media_urls_https', 'media_count_ok'].filter(k => !checks[k]);\nconst verdict = hard.length ? 'DRY_RUN_FAIL' : (checks.media_rendered ? 'DRY_RUN_PASS' : 'DRY_RUN_PASS_NO_MEDIA');\nconst result = {\n  adapter: 'LR V2 IG dry-run adapter',\n  dry_run: true,\n  platform_calls: 0,\n  run: String($workflow.id) + ':' + String($execution.id),\n  at: new Date().toISOString(),\n  publish_key: key,\n  verdict,\n  failed_checks: hard,\n  checks,\n  would_send: {\n    note: 'NOT SENT. No HTTP node exists in this workflow.',\n    media_type: mediaType,\n    children_count: mediaType === 'CAROUSEL' ? n : 0,\n    caption_length: caption.length,\n    hashtag_count: hashtags.length,\n    media_url_count: mediaUrls.length,\n    expected_size: expectSize\n  }\n};\nreturn [{ json: { id, claim_token: token, dry_run_result_json: JSON.stringify(result), verdict, updated_at: result.at } }];\n"
+      }
+    },
+    {
+      "id": "dff9664f-1df4-45f2-9930-3e32f5d5a17f",
+      "name": "Write Dry-Run Result (CAS)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "claim_token",
+              "condition": "eq",
+              "keyValue": "={{ $json.claim_token }}"
+            },
+            {
+              "keyName": "dry_run",
+              "condition": "isTrue"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "dry_run_result_json": "={{ $json.dry_run_result_json }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": []
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "85d1185e-2ad4-4f73-b48b-5cb979cfaf64",
+      "name": "Re-read Queue Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Dry-Run Validate').first().json.id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "399c027a-bd3d-4ea4-94be-68f02bb44982",
+      "name": "Return Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const plan = $('Dry-Run Validate').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.id != null && Number(r.id) === Number(plan.id));\nlet written = false;\nif (rows.length === 1) { try { written = JSON.parse(rows[0].dry_run_result_json || '{}').at === plan.updated_at && (rows[0].claim_token || '') === plan.claim_token; } catch (e) { written = false; } }\nreturn [{ json: { queue_row_id: plan.id, verdict: plan.verdict, written, reason: written ? 'DRY_RUN_RESULT_WRITTEN' : 'LOST_CLAIM_OR_NOT_WRITTEN', platform_calls: 0 } }];\n"
+      }
+    },
+    {
+      "id": "82a9790f-6b1b-4817-a7c6-21ced04e5ccb",
+      "name": "Sticky Note c559c6c2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        608,
+        192
+      ],
+      "parameters": {
+        "content": "## LR V2-Q4 IG Dry-Run Adapter (SHADOW, inactive)\nSub-workflow. NO HTTP node, no Instagram/Meta call, no quota read.\nFail closed: needs V2_settings mode=SHADOW AND publish_enabled=false, else throws and writes nothing.\nInput: queue_row_id + claim_token (row must already be claimed). Validates the row and writes ONLY dry_run_result_json (+updated_at) with CAS on id+claim_token+dry_run=true.\nDoes NOT change status (status vocabulary still open between core design and queue proposal).",
+        "color": 4
+      }
+    }
+  ],
+  "connections": {
+    "Receive Dry-Run Request": {
+      "main": [
+        [
+          {
+            "node": "Read V2 Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read V2 Settings": {
+      "main": [
+        [
+          {
+            "node": "Read Queue Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue Row": {
+      "main": [
+        [
+          {
+            "node": "Dry-Run Validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dry-Run Validate": {
+      "main": [
+        [
+          {
+            "node": "Write Dry-Run Result (CAS)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Dry-Run Result (CAS)": {
+      "main": [
+        [
+          {
+            "node": "Re-read Queue Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read Queue Row": {
+      "main": [
+        [
+          {
+            "node": "Return Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "LR V2 (shadow)",
+  "published_same_as_draft": false
+}

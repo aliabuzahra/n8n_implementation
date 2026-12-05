@@ -1,0 +1,1387 @@
+{
+  "id": "mOviNZ6LRBhJbuIP",
+  "name": "LR V2-Q1 — Queue Step / Enqueue (SHADOW, inactive)",
+  "description": "SHADOW. RENDERED->QUEUED with cap gate (45, v2_only), batch max, priority. V2 tables only. No HTTP. Inactive. Owner Majed.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "c729abdb-542b-443b-a701-aff73cdcde20",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T12:59:06.774Z",
+  "updatedAt": "2026-11-12T07:28:28.012Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "72bd1822-5ecf-4b2c-ab4f-b4b5f663101b",
+      "name": "Every 5 min (inactive)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        80
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "168cd586-02ac-4c88-9fe7-6c7f54a38804",
+      "name": "Read V2 Settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bl0jvgb6SXRemPcx",
+          "cachedResultName": "V2_settings"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "dcd91d7d-df18-490b-ac2e-489a9a551d52",
+      "name": "Guard Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const S = {};\nfor (const it of $input.all()) { const r = it.json || {}; if (r.setting_key) S[String(r.setting_key)] = String(r.setting_value ?? ''); }\nconst need = ['mode', 'publish_enabled', 'ig_daily_cap', 'safety_margin', 'upcoming_batch_max', 'cap_cut_order', 'league_priority', 'max_slides', 'stories_count_toward_cap'];\nconst missing = need.filter(k => !(k in S) || S[k] === '');\nif (missing.length) throw new Error('GUARD: V2_settings missing ' + missing.join(',') + ' - fail closed, nothing processed');\nif (S.mode !== 'SHADOW' || S.publish_enabled !== 'false') throw new Error('GUARD: requires mode=SHADOW and publish_enabled=false (got ' + S.mode + '/' + S.publish_enabled + ')');\nif (S.stories_count_toward_cap !== 'true') throw new Error('GUARD: stories_count_toward_cap must be true (got ' + S.stories_count_toward_cap + ')');\nconst list = v => { const t = String(v).trim(); if (t.startsWith('[')) return JSON.parse(t).map(String); return t.split(',').map(x => x.trim()).filter(Boolean); };\nlet lp = {};\ntry { lp = S.league_priority.trim() ? JSON.parse(S.league_priority) : {}; } catch (e) { throw new Error('GUARD: league_priority is not valid JSON'); }\nconst cap = Number(S.ig_daily_cap), margin = Number(S.safety_margin), batchMax = Number(S.upcoming_batch_max), maxSlides = Number(S.max_slides);\nif (![cap, margin, batchMax, maxSlides].every(Number.isFinite)) throw new Error('GUARD: numeric settings invalid');\nreturn [{ json: { effective_cap: cap - margin, ig_daily_cap: cap, safety_margin: margin, upcoming_batch_max: batchMax, max_slides: maxSlides, stories_count_toward_cap: true, cap_cut_order: list(S.cap_cut_order), league_priority: lp, cap_count_scope: 'v2_only', checked_at: new Date().toISOString() } }];\n"
+      }
+    },
+    {
+      "id": "bbc1184c-7946-40f0-8bc3-7755e8b7c2bd",
+      "name": "Build Lease Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { lock_key: 'QUEUE_ENQUEUER', action: 'ACQUIRE', ttl_seconds: 300 } }];\n"
+      }
+    },
+    {
+      "id": "99934c99-3811-437b-ae38-9c448ff22034",
+      "name": "Acquire Lease",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        896,
+        80
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "cRBv2t0VxxgqxTix",
+          "cachedResultName": "LR V2-Q0 — Queue Lease Coordinator"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "2e274a1e-9cd7-4305-bd1a-f66c94a9c7f9",
+      "name": "Lease Acquired?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.acquired }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "08b70e14-a432-4b82-9599-8d7247eff343",
+      "name": "Read Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "8d414fd5-324d-40a2-aeb0-653485cf8dcc",
+      "name": "Plan Queue Step",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst KEY_APPROVED = /^(upcoming|results|standings|postponed|cancelled|news):(\\d+|all):\\d{4}-\\d{2}-\\d{2}:(post|story|reel)(:(\\d+|agg\\d*|p\\d+))?(:r\\d+)?$/;\nconst keyOk = k => KEY_APPROVED.test(String(k || ''));\n\nconst ms = v => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : NaN; };\nconst ctype = r => String(r.content_type || '').toUpperCase();\nconst fmt = r => String(r.format || '').toUpperCase();\nconst isIG = r => String(r.platform || '').toLowerCase() === 'instagram';\nconst payloadOf = r => { try { return typeof r.payload_json === 'string' ? JSON.parse(r.payload_json || '{}') : (r.payload_json || {}); } catch (e) { return {}; } };\nconst payloadStr = p => JSON.stringify(p);\nconst ksaToMs = s => { const m = String(s || '').match(/^(\\d{4}-\\d{2}-\\d{2})[ T](\\d{2}:\\d{2})/); return m ? Date.parse(m[1] + 'T' + m[2] + ':00+03:00') : NaN; };\nconst uniqKey = r => String(r.unique_key || r.publish_key || '');\nconst DAY = 864e5;\n\nfunction validUntil(r) {\n  const p = payloadOf(r);\n  if (p.valid_until && Number.isFinite(ms(p.valid_until))) return ms(p.valid_until);\n  const ct = ctype(r);\n  if (ct === 'UPCOMING') { const ks = [].concat(p.slides || [], p.rows || []).map(x => ksaToMs(x && x.kickoff_ksa)).filter(Number.isFinite); if (ks.length) return Math.min(...ks); }\n  if (ct === 'UPCOMING' || ct === 'POSTPONED' || ct === 'STANDINGS') { const s = ms(r.scheduled_at); if (Number.isFinite(s)) return s + DAY; }\n  return Infinity;\n}\nfunction groupOf(r) {\n  const ct = ctype(r), f = fmt(r);\n  if (ct === 'POSTPONED') return 'postponed_post';\n  if (f === 'STORY') return 'league_story';\n  if (['UPCOMING', 'RESULTS', 'STANDINGS'].includes(ct)) return 'league_post';\n  return ct.toLowerCase() + '_post';\n}\nfunction rankKey(r, cfg) {\n  const order = cfg.cap_cut_order || [];\n  const gi = order.indexOf(groupOf(r)); const g = gi === -1 ? order.length : gi;\n  const lp = cfg.league_priority || {};\n  const lr = lp[String(r.league_id)] ?? (Number.isFinite(Number(r.priority)) ? Number(r.priority) : 99);\n  return [g, Number(lr), ms(r.scheduled_at) || 0, Number(r.id)];\n}\nconst byRank = cfg => (a, b) => { const x = rankKey(a, cfg), y = rankKey(b, cfg); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };\n\nfunction usedInWindow(slots, T) {\n  return slots.filter(t => t > T - DAY && t <= T).length;\n}\n// J33 helper (shared text, identical in Q1 Plan Queue Step and Q1 Build Logs; harness checks they match).\n// Rolling 24h window (T - DAY, T], the SAME window as usedInWindow / canReserve.\n// maxWindow24h(slots, fromMs): peak occupancy over windows that are current or upcoming only, i.e. ending at\n//   T = fromMs, or at a slot time T >= fromMs. Past peaks are ignored (J33), so the log does not stick at\n//   cap_remaining=0 after the first day. The window ending at fromMs counts slots in (fromMs - DAY, fromMs].\n//   Exhaustive: any later window's occupancy is bounded by the one ending at its last slot >= fromMs, or at fromMs.\n//   If fromMs is not a finite number, every slot time is scanned (same as the all-time value).\n// maxWindow24hAllTime(slots): diagnostic only, peak over every slot time T (the J31 value).\n// Log-only: planning still uses canReserve. Non-finite times ignored; no slots -> 0.\nfunction occ24h(ts, T) { const D = 864e5; return ts.filter(t => t > T - D && t <= T).length; }\nfunction maxWindow24h(slots, fromMs) {\n  const ts = (slots || []).filter(Number.isFinite);\n  const ends = Number.isFinite(fromMs) ? [fromMs].concat(ts.filter(t => t >= fromMs)) : ts;\n  let m = 0;\n  for (const T of ends) { const u = occ24h(ts, T); if (u > m) m = u; }\n  return m;\n}\nfunction maxWindow24hAllTime(slots) {\n  const ts = (slots || []).filter(Number.isFinite);\n  let m = 0;\n  for (const T of ts) { const u = occ24h(ts, T); if (u > m) m = u; }\n  return m;\n}\n// end J33 helper\n/** B1: every rolling 24h window that contains S, counting reserved future slots. */\nfunction canReserve(existingSlots, S, cap) {\n  const checkpoints = [S];\n  for (const t of existingSlots) if (t >= S && t < S + DAY) checkpoints.push(t);\n  for (const T of checkpoints) {\n    if (usedInWindow(existingSlots, T) + 1 > cap) return false;\n  }\n  return true;\n}\n\nfunction cutoffMsForDate(slotDate) {\n  // 11:58 Riyadh on slot_date_riyadh\n  return Date.parse(String(slotDate) + 'T11:58:00+03:00');\n}\n\nconst BLOCKING = new Set(['SUPERSEDED', 'FAILED']);\n\nfunction planQueueStep(cfg, rows, now) {\n  const nowIso = new Date(now).toISOString();\n  const ig = rows.filter(r => r && r.id != null && isIG(r));\n  // cap rows: reserved slots only, counts_toward_cap === true (m1 consistency)\n  const capRows = ig.filter(r => r.counts_toward_cap === true && r.cap_slot_at);\n  const reserved = capRows.map(r => ms(r.cap_slot_at)).filter(Number.isFinite);\n  const batchUsed = {};\n  const BATCH_IGNORE = { SUPERSEDED: 1, FAILED: 1, EXPIRED: 1 };\n  for (const r of ig) {\n    if (!['UPCOMING', 'POSTPONED'].includes(ctype(r))) continue;\n    if (BATCH_IGNORE[String(r.status || '').toUpperCase()]) continue;\n    if (['QUEUED', 'PUBLISHING', 'DRY_RUN_DONE', 'PUBLISHED'].includes(r.status) || r.cap_slot_at) {\n      batchUsed[r.slot_date_riyadh] = (batchUsed[r.slot_date_riyadh] || 0) + 1;\n    }\n  }\n\n  const rendered = ig.filter(r => r.status === 'RENDERED' && r.dry_run === true);\n\n  // M3: if a 12:00 batch date still has DRAFT/APPROVED and now < 11:58 Riyadh, wait.\n  const waitDates = new Set();\n  const dates = new Set(ig.filter(r => ['UPCOMING', 'POSTPONED'].includes(ctype(r))).map(r => r.slot_date_riyadh).filter(Boolean));\n  for (const d of dates) {\n    const pending = ig.filter(r => r.slot_date_riyadh === d && r.is_test !== true && ['UPCOMING', 'POSTPONED'].includes(ctype(r)) && ['DRAFT', 'APPROVED', 'RENDERED'].includes(r.status));\n    const incomplete = pending.some(r => r.status === 'DRAFT' || r.status === 'APPROVED');\n    const cutoff = cutoffMsForDate(d);\n    if (incomplete && Number.isFinite(cutoff) && now < cutoff) waitDates.add(d);\n  }\n\n  const cands = rendered.sort(byRank(cfg));\n  const plan = [], cuts = [], skipped = [];\n  const newSlots = [];\n\n  function slotsNow() { return reserved.concat(newSlots); }\n\n  for (const r of cands) {\n    const pk = r.publish_key;\n    if (!keyOk(pk)) {\n      const reason = 'KEY_FORMAT_UNKNOWN';\n      skipped.push({ id: r.id, publish_key: pk, reason });\n      cuts.push(makeCut(r, 'RENDERED', reason, reason, nowIso));\n      continue;\n    }\n    if (validUntil(r) <= now) {\n      const reason = 'PAST_VALID_UNTIL';\n      skipped.push({ id: r.id, publish_key: pk, reason });\n      cuts.push(makeCut(r, 'RENDERED', reason, reason, nowIso));\n      continue;\n    }\n\n    // M2: unique_key — any other row not SUPERSEDED/FAILED blocks, except we allow the smallest id in a same-status candidate group if none is already reserved.\n    const uk = uniqKey(r);\n    const others = uk ? ig.filter(o => o.id !== r.id && uniqKey(o) === uk && !BLOCKING.has(String(o.status || '').toUpperCase())) : [];\n    const alreadyHeld = others.some(o => o.cap_slot_at || ['QUEUED', 'PUBLISHING', 'DRY_RUN_DONE', 'PUBLISHED'].includes(o.status));\n    const otherNonRendered = others.filter(o => o.status !== 'RENDERED');\n    const smallerRendered = others.some(o => o.status === 'RENDERED' && Number(o.id) < Number(r.id));\n    if (alreadyHeld || otherNonRendered.length || smallerRendered) {\n      const reason = 'DUPLICATE_UNIQUE_KEY';\n      skipped.push({ id: r.id, publish_key: pk, reason });\n      cuts.push(makeCut(r, 'RENDERED', reason, reason, nowIso));\n      continue;\n    }\n\n    const isBatch = ['UPCOMING', 'POSTPONED'].includes(ctype(r));\n    if (isBatch && waitDates.has(r.slot_date_riyadh)) {\n      skipped.push({ id: r.id, publish_key: pk, reason: 'WAIT_BATCH_INCOMPLETE' });\n      continue; // do not persist a cut — try again when the batch is complete or past cutoff\n    }\n\n    const sched = ms(r.scheduled_at);\n    const S = Number.isFinite(sched) && sched > now ? sched : now;\n\n    if (isBatch && (batchUsed[r.slot_date_riyadh] || 0) >= cfg.upcoming_batch_max) {\n      const reason = 'DEFERRED_BATCH_MAX';\n      skipped.push({ id: r.id, publish_key: pk, reason: 'BATCH_MAX' });\n      cuts.push(makeCut(r, 'RENDERED', reason, reason, nowIso));\n      continue;\n    }\n\n    const counts = r.counts_toward_cap === true;\n    if (counts && !r.cap_slot_at && !canReserve(slotsNow(), S, cfg.effective_cap)) {\n      const reason = 'DEFERRED_CAP';\n      skipped.push({ id: r.id, publish_key: pk, reason: 'CAP_REACHED' });\n      cuts.push(makeCut(r, 'RENDERED', reason, reason, nowIso));\n      continue;\n    }\n    const slot = r.cap_slot_at || (counts ? new Date(S).toISOString() : null);\n    if (counts && !r.cap_slot_at) newSlots.push(S);\n    if (isBatch && !r.cap_slot_at) batchUsed[r.slot_date_riyadh] = (batchUsed[r.slot_date_riyadh] || 0) + 1;\n    plan.push({ op: 'queue', id: r.id, publish_key: pk, unique_key: uk, old_status: 'RENDERED', status: 'QUEUED', cap_slot_at: slot, queued_at: nowIso, status_reason: 'QUEUED_CAP_OK', updated_at: nowIso });\n  }\n\n  const usedNow = usedInWindow(slotsNow(), now);\n  const summary = {\n    effective_cap: cfg.effective_cap,\n    scope: 'v2_only',\n    used_24h_now: usedNow,\n    queued: plan.length,\n    cut: cuts.length,\n    skipped,\n    wait_batch_dates: [...waitDates],\n    reserved_after: slotsNow().length, // raw SUM of reserved slots (diagnostic only, not the cap measure)\n    max_window: maxWindow24h(slotsNow(), now), // J31/J33: peak rolling-24h occupancy over windows ending at now or later\n    max_window_all_time: maxWindow24hAllTime(slotsNow()) // J33 diagnostic: peak over all windows incl. past\n  };\n  return { plan, cuts, skipped, summary };\n}\n\nfunction makeCut(r, newStatus, statusReason, cutReason, nowIso) {\n  const p = payloadOf(r);\n  p.cut_reason = cutReason;\n  return {\n    op: 'cut',\n    id: r.id,\n    publish_key: r.publish_key,\n    old_status: 'RENDERED',\n    status: newStatus,\n    status_reason: statusReason,\n    cut_reason: cutReason,\n    payload_json: payloadStr(p),\n    updated_at: nowIso\n  };\n}\n\n\nconst cfg = $('Guard Settings').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.id != null);\nconst now = Date.now();\nconst { plan, cuts, skipped, summary } = planQueueStep(cfg, rows, now);\nconst items = plan.concat(cuts);\nif (!items.length) return [{ json: { op: 'none', summary } }];\nreturn items.map((p, i) => ({ json: i === 0 ? { ...p, summary } : p }));\n"
+      }
+    },
+    {
+      "id": "e59b29e3-0e4a-44ba-a4a8-71362c40b2e7",
+      "name": "Has Rows To Queue?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "queue",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "cut",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "e5e2ee3d-0543-4316-aff6-24c3b8eee483",
+      "name": "Queue Row (CAS RENDERED->QUEUED)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "={{ $json.old_status }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.status }}",
+            "cap_slot_at": "={{ $json.cap_slot_at }}",
+            "queued_at": "={{ $json.queued_at }}",
+            "status_reason": "={{ $json.status_reason }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": []
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "27ee273d-fe0c-4f57-bdf9-44cfda0e8d42",
+      "name": "Re-read Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3584,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c4fa6b67-10c0-4100-bc7c-d25211dad4e9",
+      "name": "Build Release Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4704,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a = $('Acquire Lease').first().json;\nreturn [{ json: { lock_key: a.lock_key, action: 'RELEASE', claim_token: a.claim_token } }];\n"
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "05c9f9cf-7579-4d9f-af0f-3e5dce45cf97",
+      "name": "Release Lease",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        4928,
+        80
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "cRBv2t0VxxgqxTix",
+          "cachedResultName": "LR V2-Q0 — Queue Lease Coordinator"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f7a93cc5-d187-43a1-8423-ae74f7470319",
+      "name": "Run Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6272,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const plan = $('Plan Queue Step').all().map(i => i.json);\nlet reread = [];\ntry { reread = $('Re-read Queue').all().map(i => i.json); } catch (e) { reread = []; }\nconst byId = Object.fromEntries(reread.map(r => [String(r.id), r]));\nconst queued = plan.filter(p => p.op === 'queue');\nconst won = queued.filter(p => byId[String(p.id)] && byId[String(p.id)].status === 'QUEUED' && byId[String(p.id)].queued_at && new Date(byId[String(p.id)].queued_at).toISOString() === p.queued_at);\nreturn [{ json: { run: String($workflow.id) + ':' + String($execution.id), summary: plan[0] && plan[0].summary, queued_planned: queued.length, queued_verified: won.length, lost: queued.filter(p => !won.includes(p)).map(p => p.publish_key), release: $input.first().json } }];\n"
+      }
+    },
+    {
+      "id": "3e5d7a5d-97df-40bc-b3a0-0386ab46d830",
+      "name": "Sticky Note 82869dab",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1392,
+        272
+      ],
+      "parameters": {
+        "content": "## LR V2-Q1 Queue Step (SHADOW, inactive, 2026-11-10 Adel review fixes)\nSchedule remains disabled. Never run until Adel/Waleed say so. No HTTP. Folder HkF4 only.\nB1: cap checks every rolling 24h window containing the candidate slot (before and after), counting reserved future slots.\nB2: accept only §6.1 KEY_APPROVED; KEY_CORE removed.\nM1: TTL 300s (Q0 cannot renew a held lock). Verify Lease re-reads V2_queue_locks before every write (claim_token match, RUNNING, expires > now+15s). Post-write recount; rollback newest QUEUED→RENDERED with CAP_RACE_ROLLBACK if any window exceeds the cap.\nM2: unique_key — any existing row not SUPERSEDED/FAILED blocks a new slot; among two RENDERED, smallest id only.\nM3: priority cut over the full batch; WAIT_BATCH_INCOMPLETE if UPCOMING/POSTPONED for date D still have DRAFT/APPROVED and now < 11:58 Riyadh on D (not persisted).\nM4: no cut_reason column (schema has status_reason). Persist status_reason + payload_json.cut_reason.\nM5: append-only inserts to v2_runs (6iHNKrmxmeTjKWIv) and v2_state_transitions (WQ9IX7oTdOOWJjjt). IDs listed in Log Tables Config; do not update or delete those rows; do not touch other lowercase v2_* tables.\nGuard throws if stories_count_toward_cap is not true.\ninclusion_reason is planner (V2-01) payload_json only — Q1 does not write it.\n",
+        "color": 4
+      }
+    },
+    {
+      "id": "72b86277-96d7-4079-9545-0beae3c81c73",
+      "name": "Log Tables Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        240
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: {\n  v2_runs_table_id: '6iHNKrmxmeTjKWIv',\n  v2_state_transitions_table_id: 'WQ9IX7oTdOOWJjjt',\n  v2_publish_queue_table_id: '4uFYDFxF5nOptshQ',\n  v2_queue_locks_table_id: 'rADCPy4y0qXbcSY5',\n  v2_settings_table_id: 'bl0jvgb6SXRemPcx',\n  v2_postponed_ledger_table_id: 'ZUDyNI4dVOS9OGTa'\n} }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "06293cf8-8632-40cf-aa3e-bdb55f7afc49",
+      "name": "Read Queue Locks",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "rADCPy4y0qXbcSY5",
+          "cachedResultName": "V2_queue_locks"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "8ecbc738-2127-4bbf-a24f-e2f96627cff1",
+      "name": "Verify Lease",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a = $('Acquire Lease').first().json;\nfunction fail(msg) {\n  return [{ json: { op: 'error', error: msg, skip_writes: true } }];\n}\nif (!a || a.acquired !== true || !a.claim_token) return fail('LEASE: not acquired; refusing to write');\nconst lockKey = a.lock_key || 'QUEUE_ENQUEUER';\nconst locks = $input.all().map(i => i.json).filter(r => r && r.lock_key === lockKey);\nif (locks.length !== 1) return fail('LEASE: expected 1 lock row for ' + lockKey + ', got ' + locks.length);\nconst row = locks[0];\nconst now = Date.now();\nconst exp = Date.parse(row.lock_expires_at || '');\nif (String(row.claim_token || '') !== String(a.claim_token)) return fail('LEASE: claim_token mismatch; refusing to write');\nif (String(row.lock_status || '') !== 'RUNNING') return fail('LEASE: lock_status is ' + row.lock_status + '; refusing to write');\nif (!Number.isFinite(exp) || exp <= now + 15000) return fail('LEASE: lock expires too soon (' + row.lock_expires_at + '); refusing to write');\nlet items = [];\ntry { items = $('Plan Queue Step').all().map(i => i.json).filter(x => x.op === 'queue' || x.op === 'cut'); } catch (e) { items = []; }\nif (!items.length) return [{ json: { op: 'none' } }];\nreturn items.map(x => ({ json: x }));\n"
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "26675287-5ea6-4897-acf0-5ce0563b4662",
+      "name": "Is Queue?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2464,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "queue",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "dc202ee5-7e54-40f8-89e6-b25b1dc7c0e8",
+      "name": "Apply Cut (CAS)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3360,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "={{ $json.old_status }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.status }}",
+            "status_reason": "={{ $json.status_reason }}",
+            "payload_json": "={{ $json.payload_json }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": []
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "62c8fe5a-8f77-4e5b-81c6-d70a1f4d0a5a",
+      "name": "Merge Writes",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2912,
+        80
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      },
+      "disabled": true
+    },
+    {
+      "id": "57cb7b7a-c1c5-4686-b1c5-118d649c43b5",
+      "name": "Plan Cap Rollback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3808,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "try {\nfunction usedSlots(slots, T) { return slots.filter(t => t > T - 864e5 && t <= T).length; }\nfunction overflowWindows(slots, cap) {\n  const wins = [];\n  for (const T of new Set(slots)) if (usedSlots(slots, T) > cap) wins.push(T);\n  return wins;\n}\nfunction inOverflow(slotMs, wins) {\n  return Number.isFinite(slotMs) && wins.some(T => slotMs > T - 864e5 && slotMs <= T);\n}\nconst cfg = $('Guard Settings').first().json;\nconst cap = Number(cfg.effective_cap);\nconst plan = $('Plan Queue Step').all().map(i => i.json);\nconst queued = plan.filter(p => p.op === 'queue');\nconst reread = $('Re-read Queue').all().map(i => i.json).filter(r => r && r.id != null);\nconst byId = Object.fromEntries(reread.map(r => [String(r.id), r]));\nconst won = queued.filter(p => {\n  const r = byId[String(p.id)];\n  return r && r.status === 'QUEUED' && r.queued_at && p.queued_at && new Date(r.queued_at).toISOString() === p.queued_at;\n}).slice().sort((a, b) => Number(b.id) - Number(a.id));\nlet slots = reread.filter(r => r.counts_toward_cap === true && r.cap_slot_at).map(r => Date.parse(r.cap_slot_at)).filter(Number.isFinite);\nconst nowIso = new Date().toISOString();\nconst out = [];\nconst remaining = won.slice();\nwhile (remaining.length) {\n  const overflows = overflowWindows(slots, cap);\n  if (!overflows.length) break;\n  const idx = remaining.findIndex(p => {\n    const r = byId[String(p.id)];\n    const slotMs = r && r.cap_slot_at ? Date.parse(r.cap_slot_at) : NaN;\n    return inOverflow(slotMs, overflows);\n  });\n  if (idx < 0) break;\n  const newest = remaining.splice(idx, 1)[0];\n  const r = byId[String(newest.id)];\n  const slotMs = r && r.cap_slot_at ? Date.parse(r.cap_slot_at) : NaN;\n  out.push({\n    op: 'rollback', id: newest.id, publish_key: newest.publish_key,\n    old_status: 'QUEUED', old_queued_at: newest.queued_at,\n    status: 'RENDERED', status_reason: 'CAP_RACE_ROLLBACK',\n    cap_slot_at: null, queued_at: null, updated_at: nowIso\n  });\n  if (Number.isFinite(slotMs)) {\n    const si = slots.indexOf(slotMs);\n    if (si >= 0) slots.splice(si, 1);\n  }\n}\nif (!out.length) return [{ json: { op: 'none' } }];\nreturn out.map(x => ({ json: x }));\n} catch (e) {\n  return [{ json: { op: 'error', error: String((e && e.message) || e), skip_writes: true } }];\n}\n"
+      },
+      "executeOnce": false,
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "dbe0d7a9-5c31-4a7a-90c4-0e2ee2cf1b57",
+      "name": "Has Rollback?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3584,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "rollback",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "e624c445-9576-4e63-a2f0-7114d88609cb",
+      "name": "Apply Cap Rollback (CAS)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4256,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "={{ $json.old_status }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.status }}",
+            "status_reason": "={{ $json.status_reason }}",
+            "cap_slot_at": "={{ $json.cap_slot_at }}",
+            "queued_at": "={{ $json.queued_at }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": []
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "4a404f05-8680-45d9-88c5-bea1056ec6cf",
+      "name": "Build Logs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5152,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg = $('Guard Settings').first().json;\nconst runId = 'Q1_' + new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 15) + '_' + String($execution.id);\nconst actor = 'LR V2-Q1 Queue Step';\nconst nowIso = new Date().toISOString();\nfunction itemList(name) {\n  try { return $(name).all(); } catch (e) { return []; }\n}\nfunction rowsOf(name) {\n  return itemList(name).map(i => (i && i.json) || {});\n}\nfunction isEmptyItem(x) {\n  if (x == null || typeof x !== 'object') return true;\n  return Object.keys(x).every(k => x[k] == null || x[k] === '');\n}\nfunction isErrorItem(x) {\n  return !!(x && (x.op === 'error' || (x.error && !x.op)));\n}\nfunction queueReadFailed(items) {\n  const list = items || [];\n  if (list.some(i => i && i.error != null && i.error !== '')) return true;\n  const rows = list.map(i => (i && i.json) || {});\n  if (rows.some(isErrorItem)) return true;\n  if (!rows.length) return false;\n  if (rows.length === 1 && isEmptyItem(rows[0])) return false;\n  return !rows.every(r => r && r.publish_key);\n}\n// J33 helper (shared text, identical in Q1 Plan Queue Step and Q1 Build Logs; harness checks they match).\n// Rolling 24h window (T - DAY, T], the SAME window as usedInWindow / canReserve.\n// maxWindow24h(slots, fromMs): peak occupancy over windows that are current or upcoming only, i.e. ending at\n//   T = fromMs, or at a slot time T >= fromMs. Past peaks are ignored (J33), so the log does not stick at\n//   cap_remaining=0 after the first day. The window ending at fromMs counts slots in (fromMs - DAY, fromMs].\n//   Exhaustive: any later window's occupancy is bounded by the one ending at its last slot >= fromMs, or at fromMs.\n//   If fromMs is not a finite number, every slot time is scanned (same as the all-time value).\n// maxWindow24hAllTime(slots): diagnostic only, peak over every slot time T (the J31 value).\n// Log-only: planning still uses canReserve. Non-finite times ignored; no slots -> 0.\nfunction occ24h(ts, T) { const D = 864e5; return ts.filter(t => t > T - D && t <= T).length; }\nfunction maxWindow24h(slots, fromMs) {\n  const ts = (slots || []).filter(Number.isFinite);\n  const ends = Number.isFinite(fromMs) ? [fromMs].concat(ts.filter(t => t >= fromMs)) : ts;\n  let m = 0;\n  for (const T of ends) { const u = occ24h(ts, T); if (u > m) m = u; }\n  return m;\n}\nfunction maxWindow24hAllTime(slots) {\n  const ts = (slots || []).filter(Number.isFinite);\n  let m = 0;\n  for (const T of ts) { const u = occ24h(ts, T); if (u > m) m = u; }\n  return m;\n}\n// end J33 helper\nfunction rowsWithId(name) {\n  return rowsOf(name).filter(r => r && r.id != null);\n}\nfunction releaseInfo() {\n  for (const name of ['Release Lease', 'Release Lease (idle)']) {\n    const rows = rowsOf(name);\n    if (!rows.length) continue;\n    const x = rows[0] || {};\n    return { name, released: x.released, reason: x.reason || x.error || null };\n  }\n  return null;\n}\nconst plan = rowsOf('Plan Queue Step');\nconst summary = (plan[0] && plan[0].summary) || {};\nconst mid = rowsWithId('Re-read Queue');\nconst fin = rowsWithId('Re-read Queue Final');\nconst midById = Object.fromEntries(mid.map(r => [String(r.id), r]));\nconst byId = Object.fromEntries(fin.map(r => [String(r.id), r]));\nconst trans = [];\nfunction add(p, from, to, reason, details) {\n  if (String(from || '') === String(to || '')) return;\n  trans.push({\n    kind: 'transition',\n    transition_key: String(p.publish_key) + '|' + from + '>' + to + '|' + runId,\n    publish_key: String(p.publish_key || ''),\n    from_status: from,\n    to_status: to,\n    actor,\n    reason,\n    run_id: runId,\n    at: nowIso,\n    details_json: JSON.stringify(details || {})\n  });\n}\nconst errors = [];\nfor (const x of rowsOf('Verify Lease')) {\n  if (isErrorItem(x)) errors.push({ where: 'Verify Lease', error: String(x.error || 'lease_error') });\n}\nif (queueReadFailed(itemList('Read Queue'))) {\n  errors.push({ where: 'Read Queue', error: 'read_queue_failed' });\n}\nconst queuedPlan = plan.filter(x => x.op === 'queue');\nif (rowsOf('Re-read Queue').some(isErrorItem) || (queuedPlan.length > 0 && mid.length === 0)) {\n  errors.push({ where: 'Re-read Queue', error: 'reread_empty_or_failed' });\n}\nif (rowsOf('Plan Cap Rollback').some(isErrorItem)) {\n  errors.push({ where: 'Plan Cap Rollback', error: 'plan_cap_rollback_failed' });\n}\nif (rowsOf('Prepare Cuts').some(isErrorItem)) {\n  errors.push({ where: 'Prepare Cuts', error: 'prepare_cuts_failed' });\n}\nconst cutsNeeded = rowsOf('Verify Lease').filter(x => x && x.op === 'cut');\nif (cutsNeeded.length > 0 && rowsWithId('Re-read Queue For Cuts').length === 0) {\n  errors.push({ where: 'Re-read Queue For Cuts', error: 'reread_empty_or_failed' });\n}\nif (mid.length > 0) {\n  for (const p of queuedPlan) {\n    const r = midById[String(p.id)];\n    if (r && r.status === 'QUEUED' && r.queued_at && p.queued_at && new Date(r.queued_at).toISOString() === p.queued_at) {\n      add(p, 'RENDERED', 'QUEUED', 'QUEUED_CAP_OK', { cap_slot_at: r.cap_slot_at });\n    } else {\n      errors.push({ where: 'Queue Row', id: p.id, error: 'queue_not_confirmed' });\n    }\n  }\n}\nconst preparedCuts = rowsOf('Prepare Cuts').filter(x => x.op === 'cut');\nconst cutsWritten = [];\nconst rollbacks = rowsOf('Plan Cap Rollback').filter(x => x.op === 'rollback');\nif ((preparedCuts.length > 0 || rollbacks.length > 0 || queuedPlan.length > 0) && fin.length === 0) {\n  errors.push({ where: 'Re-read Queue Final', error: 'reread_empty_or_failed' });\n}\nif (fin.length > 0) {\n  for (const p of preparedCuts) {\n    const r = byId[String(p.id)];\n    if (r && r.status === p.status && r.status_reason === p.status_reason) {\n      cutsWritten.push(p);\n      if (String(r.status) !== String(p.old_status || 'RENDERED')) {\n        add(p, p.old_status || 'RENDERED', p.status, p.status_reason, { cut_reason: p.cut_reason });\n      }\n    } else {\n      errors.push({ where: 'Apply Cut', id: p.id, error: 'cut_not_confirmed' });\n    }\n  }\n}\nconst rollbacksWritten = [];\nif (fin.length > 0) {\n  for (const p of rollbacks) {\n    const r = byId[String(p.id)];\n    if (r && r.status === 'RENDERED' && r.status_reason === 'CAP_RACE_ROLLBACK') {\n      rollbacksWritten.push(p);\n      add(p, 'QUEUED', 'RENDERED', 'CAP_RACE_ROLLBACK', {});\n    } else {\n      errors.push({ where: 'Apply Cap Rollback', id: p.id, error: 'rollback_not_confirmed' });\n    }\n  }\n}\nconst rel = releaseInfo();\nif (rel && rel.released !== true) {\n  errors.push({ where: rel.name, error: 'release_not_confirmed', released: rel.released ?? null, reason: rel.reason });\n}\nconst queuedN = trans.filter(t => t.to_status === 'QUEUED').length;\nconst slots = fin.filter(r => r.counts_toward_cap === true && r.cap_slot_at).length;\n// J31: cap_remaining = effective_cap - max_window (not - SUM of slots).\n// J33: max_window only scans windows ending at Date.now() or at a later slot; max_window_all_time is diagnostic.\n// Source = final re-read (post-write state). If the final re-read returned no rows, fall back to the\n// plan-time summary.max_window (also the J33 filtered value); if that is missing too, max_window and cap_remaining are null (unknown).\nconst finSlotMs = fin.filter(r => r.counts_toward_cap === true && r.cap_slot_at).map(r => Date.parse(r.cap_slot_at)).filter(Number.isFinite);\nconst planMax = Number.isFinite(Number(summary.max_window)) && summary.max_window !== null && summary.max_window !== '' ? Number(summary.max_window) : null;\nconst planMaxAll = Number.isFinite(Number(summary.max_window_all_time)) && summary.max_window_all_time !== null && summary.max_window_all_time !== '' ? Number(summary.max_window_all_time) : null;\nconst maxWin = fin.length > 0 ? maxWindow24h(finSlotMs, Date.now()) : planMax;\nconst maxWinAll = fin.length > 0 ? maxWindow24hAllTime(finSlotMs) : planMaxAll;\nconst maxWinSource = fin.length > 0 ? 'final_reread' : (planMax === null ? 'none' : 'plan');\nconst capRemaining = maxWin === null ? null : Number(cfg.effective_cap) - maxWin;\nconst hasWork = queuedN > 0 || cutsWritten.length > 0 || rollbacksWritten.length > 0 || errors.length > 0;\nif (!hasWork && trans.length === 0) return [{ json: { kind: 'skip' } }];\nconst out = trans.slice();\nif (hasWork) {\n  out.push({\n    kind: 'run',\n    run_id: runId,\n    workflow: actor,\n    mode: 'SHADOW',\n    started_at: summary.checked_at || nowIso,\n    finished_at: nowIso,\n    planned_count: queuedN,\n    skipped_count: Array.isArray(summary.skipped) ? summary.skipped.length : 0,\n    cap_remaining: capRemaining,\n    summary_json: JSON.stringify({\n      run_id: runId, ...summary, queued_verified: queuedN,\n      cuts_written: cutsWritten.length, rollbacks: rollbacksWritten.length,\n      cap_counted_slots: slots, max_window: maxWin, max_window_source: maxWinSource, max_window_all_time: maxWinAll,\n      cap_remaining: capRemaining, transitions: trans.length,\n      errors,\n      release: rel ? { released: rel.released === true, reason: rel.reason } : null\n    })\n  });\n}\nreturn out.map(x => ({ json: x }));\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "ca87a734-a9ac-47b5-a22d-16a18df4f87f",
+      "name": "Has Transitions?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5376,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "transition",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "ae809442-401c-461b-84cb-9d7608683861",
+      "name": "Insert State Transitions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        5600,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WQ9IX7oTdOOWJjjt",
+          "cachedResultName": "v2_state_transitions"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "transition_key": "={{ $json.transition_key }}",
+            "publish_key": "={{ $json.publish_key }}",
+            "from_status": "={{ $json.from_status }}",
+            "to_status": "={{ $json.to_status }}",
+            "actor": "={{ $json.actor }}",
+            "reason": "={{ $json.reason }}",
+            "run_id": "={{ $json.run_id }}",
+            "at": "={{ $json.at }}",
+            "details_json": "={{ $json.details_json }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "31d2b479-93ff-4299-aab7-2047e82d05c4",
+      "name": "Build Run Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5824,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $('Build Logs').all().map(i => i.json);\nconst run = items.find(x => x.kind === 'run');\nif (!run) throw new Error('LOG: missing v2_runs row from Build Logs');\nconst row = Object.assign({}, run);\ndelete row.kind;\nreturn [{ json: row }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5f72d632-83bc-44ea-a6fa-2b4ffef9ac92",
+      "name": "Insert v2_runs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        6048,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "6iHNKrmxmeTjKWIv",
+          "cachedResultName": "v2_runs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "run_id": "={{ $json.run_id }}",
+            "workflow": "={{ $json.workflow }}",
+            "mode": "={{ $json.mode }}",
+            "started_at": "={{ $json.started_at }}",
+            "finished_at": "={{ $json.finished_at }}",
+            "planned_count": "={{ $json.planned_count }}",
+            "skipped_count": "={{ $json.skipped_count }}",
+            "cap_remaining": "={{ $json.cap_remaining }}",
+            "summary_json": "={{ $json.summary_json }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "f285b09e-ea5a-43ca-b45a-e184138ca905",
+      "name": "Re-read Queue Final",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4480,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "4e54a78f-972f-44c0-a5db-16e02fef29b4",
+      "name": "Emit Queue Writes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $('Verify Lease').all().map(i => i.json).filter(x => x && x.op === 'queue');\nif (!items.length) return [{ json: { op: 'noop', id: '', old_status: '__skip__' } }];\nreturn items.map(x => ({ json: x }));\n"
+      }
+    },
+    {
+      "id": "493827a1-2223-4066-ae04-a351d6f33dc4",
+      "name": "Re-read Queue For Cuts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2912,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "d34612db-c450-4bb5-9834-c7869377ca44",
+      "name": "Prepare Cuts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3136,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function payloadOf(r) {\n  try { return typeof r.payload_json === 'string' ? JSON.parse(r.payload_json || '{}') : (r.payload_json || {}); } catch (e) { return {}; }\n}\nconst cuts = $('Verify Lease').all().map(i => i.json).filter(x => x && x.op === 'cut');\nconst fresh = $('Re-read Queue For Cuts').all().map(i => i.json).filter(r => r && r.id != null);\nconst byId = Object.fromEntries(fresh.map(r => [String(r.id), r]));\nconst out = [];\nfor (const c of cuts) {\n  const r = byId[String(c.id)];\n  if (!r) continue;\n  if (String(r.status || '') !== String(c.old_status || 'RENDERED')) continue;\n  const p = payloadOf(r);\n  if (r.status === c.status && r.status_reason === c.status_reason && p.cut_reason === c.cut_reason) continue;\n  p.cut_reason = c.cut_reason;\n  out.push(Object.assign({}, c, { payload_json: JSON.stringify(p) }));\n}\nif (!out.length) return [{ json: { op: 'noop', id: '', old_status: '__skip__' } }];\nreturn out.map(x => ({ json: x }));\n"
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": false
+    },
+    {
+      "id": "e672bb8c-7eac-4f08-bd1e-e1fa629a459d",
+      "name": "Emit Rollback Writes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4032,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $('Plan Cap Rollback').all().map(i => i.json).filter(x => x && x.op === 'rollback');\nif (!items.length) return [{ json: { op: 'noop', id: '', old_status: '__skip__' } }];\nreturn items.map(x => ({ json: x }));\n"
+      }
+    },
+    {
+      "id": "146ecbfd-ff54-4045-9fc4-185f433d1645",
+      "name": "Build Lease Busy Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        280
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const nowIso = new Date().toISOString();\nconst a = $('Acquire Lease').first().json || {};\nconst req = $('Build Lease Request').first().json || {};\nconst key = String(a.lock_key || req.lock_key || '');\nconst map = {\n  QUEUE_ENQUEUER: { prefix: 'Q1', actor: 'LR V2-Q1 Queue Step' },\n  QUEUE_CLAIMER_instagram: { prefix: 'Q2', actor: 'LR V2-Q2 Claimer / Dry-Run Publisher' },\n  QUEUE_REAPER: { prefix: 'Q3', actor: 'LR V2-Q3 Reaper' }\n};\nconst m = map[key] || { prefix: 'Q', actor: 'LR V2' };\nconst runId = m.prefix + '_' + nowIso.replace(/[-:TZ.]/g, '').slice(0, 15) + '_' + String($execution.id);\nreturn [{ json: {\n  run_id: runId,\n  workflow: m.actor,\n  mode: 'SHADOW',\n  started_at: nowIso,\n  finished_at: nowIso,\n  planned_count: 0,\n  skipped_count: 1,\n  cap_remaining: null,\n  summary_json: JSON.stringify({ run_id: runId, reason: 'LEASE_BUSY', acquired: false, lock_key: key, detail: a.reason || a.message || 'BUSY' })\n} }];\n"
+      }
+    },
+    {
+      "id": "08b0e150-2aa2-4414-910a-c74965f40b78",
+      "name": "Has Run To Log?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5600,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "run",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "c821f1fa-6578-4e1c-99bb-d02f26b666ee",
+      "name": "Build Run Row (no trans)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5824,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $('Build Logs').all().map(i => i.json);\nif (items.some(x => x.kind === 'transition')) return [];\nconst run = items.find(x => x.kind === 'run');\nif (!run) return [];\nconst row = Object.assign({}, run);\ndelete row.kind;\nreturn [{ json: row }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "b5671509-942f-4d5e-89fb-f95c2cc6a53b",
+      "name": "Insert v2_runs (no trans)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        6048,
+        160
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "6iHNKrmxmeTjKWIv",
+          "cachedResultName": "v2_runs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "run_id": "={{ $json.run_id }}",
+            "workflow": "={{ $json.workflow }}",
+            "mode": "={{ $json.mode }}",
+            "started_at": "={{ $json.started_at }}",
+            "finished_at": "={{ $json.finished_at }}",
+            "planned_count": "={{ $json.planned_count }}",
+            "skipped_count": "={{ $json.skipped_count }}",
+            "cap_remaining": "={{ $json.cap_remaining }}",
+            "summary_json": "={{ $json.summary_json }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "e3167257-7342-4c90-93c1-ed91e26449d9",
+      "name": "Run Summary (no trans)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6272,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { run: String($workflow.id) + ':' + String($execution.id), logged: 'v2_runs', path: 'no_transitions' } }];"
+      }
+    },
+    {
+      "id": "fff66acb-5966-49c1-93d2-7c38d01dc660",
+      "name": "No Run To Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5824,
+        280
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { logged: false, reason: 'empty_run_skipped' } }];"
+      }
+    },
+    {
+      "id": "74da8a9b-9ee9-44b0-ad38-91309e1aacf6",
+      "name": "Insert v2_runs (LEASE_BUSY)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        280
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "6iHNKrmxmeTjKWIv",
+          "cachedResultName": "v2_runs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "run_id": "={{ $json.run_id }}",
+            "workflow": "={{ $json.workflow }}",
+            "mode": "={{ $json.mode }}",
+            "started_at": "={{ $json.started_at }}",
+            "finished_at": "={{ $json.finished_at }}",
+            "planned_count": "={{ $json.planned_count }}",
+            "skipped_count": "={{ $json.skipped_count }}",
+            "cap_remaining": "={{ $json.cap_remaining }}",
+            "summary_json": "={{ $json.summary_json }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "3d858920-c798-429f-b37c-304a5ee5883c",
+      "name": "Run Summary (LEASE_BUSY)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        280
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { run: String($workflow.id) + ':' + String($execution.id), reason: 'LEASE_BUSY', log: $input.first().json } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Every 5 min (inactive)": {
+      "main": [
+        [
+          {
+            "node": "Read V2 Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read V2 Settings": {
+      "main": [
+        [
+          {
+            "node": "Guard Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Lease Request": {
+      "main": [
+        [
+          {
+            "node": "Acquire Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acquire Lease": {
+      "main": [
+        [
+          {
+            "node": "Lease Acquired?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lease Acquired?": {
+      "main": [
+        [
+          {
+            "node": "Read Queue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Lease Busy Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue": {
+      "main": [
+        [
+          {
+            "node": "Plan Queue Step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Release Request": {
+      "main": [
+        [
+          {
+            "node": "Release Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guard Settings": {
+      "main": [
+        [
+          {
+            "node": "Log Tables Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Tables Config": {
+      "main": [
+        [
+          {
+            "node": "Build Lease Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue Locks": {
+      "main": [
+        [
+          {
+            "node": "Verify Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read Queue": {
+      "main": [
+        [
+          {
+            "node": "Plan Cap Rollback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release Lease": {
+      "main": [
+        [
+          {
+            "node": "Build Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Logs": {
+      "main": [
+        [
+          {
+            "node": "Has Transitions?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Transitions?": {
+      "main": [
+        [
+          {
+            "node": "Insert State Transitions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Has Run To Log?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert State Transitions": {
+      "main": [
+        [
+          {
+            "node": "Build Run Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Run Row": {
+      "main": [
+        [
+          {
+            "node": "Insert v2_runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert v2_runs": {
+      "main": [
+        [
+          {
+            "node": "Run Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Cap Rollback (CAS)": {
+      "main": [
+        [
+          {
+            "node": "Re-read Queue Final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read Queue Final": {
+      "main": [
+        [
+          {
+            "node": "Build Release Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Queue Step": {
+      "main": [
+        [
+          {
+            "node": "Read Queue Locks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Lease": {
+      "main": [
+        [
+          {
+            "node": "Emit Queue Writes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Queue Writes": {
+      "main": [
+        [
+          {
+            "node": "Queue Row (CAS RENDERED->QUEUED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue Row (CAS RENDERED->QUEUED)": {
+      "main": [
+        [
+          {
+            "node": "Re-read Queue For Cuts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read Queue For Cuts": {
+      "main": [
+        [
+          {
+            "node": "Prepare Cuts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Cuts": {
+      "main": [
+        [
+          {
+            "node": "Apply Cut (CAS)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Cut (CAS)": {
+      "main": [
+        [
+          {
+            "node": "Re-read Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Cap Rollback": {
+      "main": [
+        [
+          {
+            "node": "Emit Rollback Writes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Rollback Writes": {
+      "main": [
+        [
+          {
+            "node": "Apply Cap Rollback (CAS)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Run To Log?": {
+      "main": [
+        [
+          {
+            "node": "Build Run Row (no trans)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Run To Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Run Row (no trans)": {
+      "main": [
+        [
+          {
+            "node": "Insert v2_runs (no trans)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert v2_runs (no trans)": {
+      "main": [
+        [
+          {
+            "node": "Run Summary (no trans)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Lease Busy Run": {
+      "main": [
+        [
+          {
+            "node": "Insert v2_runs (LEASE_BUSY)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert v2_runs (LEASE_BUSY)": {
+      "main": [
+        [
+          {
+            "node": "Run Summary (LEASE_BUSY)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "LR V2 (shadow)",
+  "published_same_as_draft": false
+}

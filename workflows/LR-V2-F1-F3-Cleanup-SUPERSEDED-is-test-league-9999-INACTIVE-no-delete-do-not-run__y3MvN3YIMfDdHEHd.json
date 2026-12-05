@@ -1,0 +1,333 @@
+{
+  "id": "y3MvN3YIMfDdHEHd",
+  "name": "LR V2 — F1-F3 Cleanup SUPERSEDED is_test league 9999 (INACTIVE, no delete, do not run)",
+  "description": "INACTIVE one-shot. SUPERSEDES only is_test=true league 9999 rows, sets counts_toward_cap=false, verifies locks IDLE. No deletes. Do not run until Adel approves.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "f85d2fb7-25c3-47cb-99be-50d5fc77d06b",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T14:24:27.967Z",
+  "updatedAt": "2026-11-30T21:29:49.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "895f43e3-ed44-44bb-9f2d-a4c9f48ad839",
+      "name": "Sticky Note 62ff8ee0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        384
+      ],
+      "parameters": {
+        "content": "## LR V2 F1–F3 Cleanup — INACTIVE, no delete, do not run until Adel approves\n\nTargets ONLY rows with `is_test=true` AND `league_id=9999`. Never touches the six SUPERSEDED V1-key rows (league 143) or any other league.\n\nSets `status=SUPERSEDED`, `status_reason=TEST_CLEANUP_F1-F3_2026-11-10`, `counts_toward_cap=false` (column exists), and `cap_slot_at=null` (useful if N3 showed that null clears). Verifies the three locks are IDLE.\n\nNo deletes. `v2_runs` / transitions / any is_test ledger rows stay and should be documented. Run the same day as the seed.\n"
+      }
+    },
+    {
+      "id": "b1c24b1d-1983-47bd-8956-a824fcb81615",
+      "name": "Manual (DO NOT RUN until Adel approves)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "1ac55176-9928-4da8-ae70-ac29d1b08663",
+      "name": "Read Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b9aed55e-b4cd-4ab3-98f4-1536206d1cfc",
+      "name": "Select Test Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const nowIso = new Date().toISOString();\nconst rows = $input.all().map(i => i.json).filter(r => r && r.id != null && r.is_test === true && String(r.league_id) === '9999');\nif (!rows.length) return [{ json: { op: 'none', matched: 0, note: 'no is_test+league 9999 rows' } }];\nreturn rows.map(r => ({ json: {\n  op: 'cleanup',\n  id: r.id,\n  publish_key: r.publish_key,\n  old_status: r.status,\n  status: 'SUPERSEDED',\n  status_reason: 'TEST_CLEANUP_F1-F3_2026-11-10',\n  counts_toward_cap: false,\n  cap_slot_at: null,\n  updated_at: nowIso\n} }));\n"
+      }
+    },
+    {
+      "id": "3b1a7cba-dc29-42cf-add3-b27ca27586d1",
+      "name": "Has Cleanup Rows?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "cleanup",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "50e49ae9-2b84-4759-a11f-7ddf02f624a1",
+      "name": "Apply Cleanup (CAS)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "is_test",
+              "condition": "isTrue"
+            },
+            {
+              "keyName": "league_id",
+              "condition": "eq",
+              "keyValue": "9999"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.status }}",
+            "status_reason": "={{ $json.status_reason }}",
+            "counts_toward_cap": "={{ $json.counts_toward_cap }}",
+            "cap_slot_at": "={{ $json.cap_slot_at }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": []
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0a3914b1-e81c-457b-aa33-a466d065ca20",
+      "name": "Re-read Queue After Cleanup",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c3e99cc4-1e89-4d1a-addf-13740961cfa8",
+      "name": "Read Locks",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "rADCPy4y0qXbcSY5",
+          "cachedResultName": "V2_queue_locks"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "8790c504-b1db-43a5-a9be-0164c11b8687",
+      "name": "Report Cleanup Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function rowsOf(name) { try { return $(name).all().map(i => i.json); } catch (e) { return []; } }\nconst planned = rowsOf('Select Test Rows').filter(x => x.op === 'cleanup');\nconst after = rowsOf('Re-read Queue After Cleanup');\nconst byId = Object.fromEntries(after.filter(r => r && r.id != null).map(r => [String(r.id), r]));\nconst results = planned.map(p => {\n  const r = byId[String(p.id)] || {};\n  return {\n    id: p.id, publish_key: p.publish_key,\n    status: r.status, status_reason: r.status_reason,\n    counts_toward_cap: r.counts_toward_cap,\n    cap_slot_at: r.cap_slot_at ?? null,\n    superseded: r.status === 'SUPERSEDED',\n    cap_flag_off: r.counts_toward_cap === false,\n    cap_slot_cleared: r.cap_slot_at == null || r.cap_slot_at === ''\n  };\n});\nconst locks = rowsOf('Read Locks');\nconst needed = ['QUEUE_ENQUEUER', 'QUEUE_CLAIMER_instagram', 'QUEUE_REAPER'];\nconst lockReport = needed.map(k => {\n  const rows = locks.filter(l => l && l.lock_key === k);\n  const st = rows[0] ? rows[0].lock_status : 'MISSING';\n  return { lock_key: k, lock_status: st, idle: st === 'IDLE', rows: rows.length };\n});\nreturn [{ json: {\n  op: 'cleanup_result',\n  targeted: 'is_test=true AND league_id=9999 only',\n  planned: planned.length,\n  superseded: results.filter(r => r.superseded).length,\n  cap_flag_off: results.filter(r => r.cap_flag_off).length,\n  cap_slot_cleared: results.filter(r => r.cap_slot_cleared).length,\n  locks_all_idle: lockReport.every(l => l.idle && l.rows === 1),\n  locks: lockReport,\n  sample: results.slice(0, 5)\n} }];\n"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "cb3ec6fb-2b7d-4bf6-a31b-3f69b985bef6",
+      "name": "No Cleanup Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $input.first() ? $input.first().json : { op: 'none' } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual (DO NOT RUN until Adel approves)": {
+      "main": [
+        [
+          {
+            "node": "Read Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue": {
+      "main": [
+        [
+          {
+            "node": "Select Test Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Test Rows": {
+      "main": [
+        [
+          {
+            "node": "Has Cleanup Rows?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Cleanup Rows?": {
+      "main": [
+        [
+          {
+            "node": "Apply Cleanup (CAS)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Cleanup Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Cleanup (CAS)": {
+      "main": [
+        [
+          {
+            "node": "Re-read Queue After Cleanup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read Queue After Cleanup": {
+      "main": [
+        [
+          {
+            "node": "Read Locks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Locks": {
+      "main": [
+        [
+          {
+            "node": "Report Cleanup Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "LR V2 (shadow)",
+  "published_same_as_draft": false
+}

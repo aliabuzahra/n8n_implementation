@@ -1,0 +1,237 @@
+{
+  "id": "WRij0DoQjTJEctMO",
+  "name": "WF-41 — Snapchat Sandbox Claim Insert Test (Manual Only)",
+  "description": "Manual isolated Data Table claim insert with precheck/postcheck. Sequential duplicate blocked; concurrent uniqueness NOT guaranteed. Snapchat publishing locked.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "0e5aad97-a23e-4ddd-88b8-091e2819872e",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T15:17:46.412Z",
+  "updatedAt": "2026-11-10T13:08:34.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "b5f787d5-6c32-45fe-8f98-c6f2809a5963",
+      "name": "Manual Sandbox Claim Check",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "dfe5b739-f8e5-446a-a38e-9d9a032c210d",
+      "name": "Read Sandbox Claims",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "atrUW22mNCnKN38C",
+          "mode": "id"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "f174693e-1ac8-48ae-8d84-573c48fe8910",
+      "name": "Fail Closed Claim Gate (No Insert)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().map(i=>i.json).filter(x=>x.snap_key);const target='snap:story:SANDBOX_CLAIM_002';const profile_id='7d208aab-a778-4bd4-960c-695defb93f37';const matches=rows.filter(x=>x.snap_key===target&&x.profile_id===profile_id);const counts=new Map();for(const r of rows){const k=String(r.profile_id)+'|'+String(r.snap_key);counts.set(k,(counts.get(k)||0)+1);}const duplicates=[...counts].filter(([k,n])=>n>1);const status=duplicates.length?'BLOCKED_DUPLICATE_TABLE':matches.length?'BLOCKED_ALREADY_RESERVED':'DRY_RUN_ELIGIBLE_NOT_INSERTED';return [{json:{status,target,profile_id,claim_token:'SANDBOX_TOKEN_002',lease_expires_at:new Date(Date.now()+300000).toISOString(),matching_claims:matches.length,duplicate_keys:duplicates.length,publication_gate:'LOCKED',uploads:0,published:0}}];"
+      }
+    },
+    {
+      "id": "ccac4c33-bae5-4def-8cc6-cefc91d5ac0e",
+      "name": "If Sandbox Claim Eligible",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        650,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "eligibility",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "DRY_RUN_ELIGIBLE_NOT_INSERTED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "eef979f1-537f-4b34-a841-a25d9df695be",
+      "name": "Insert Isolated Test Claim",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "atrUW22mNCnKN38C"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "profile_id": "={{ $json.profile_id }}",
+            "snap_key": "={{ $json.target }}",
+            "claim_token": "={{ $json.claim_token }}",
+            "state": "RESERVED",
+            "lease_expires_at": "={{ $json.lease_expires_at }}",
+            "test_case": "controlled_manual_test"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cc63adef-f280-44d5-9879-3e7fd423527f",
+      "name": "Re-read Sandbox Claims After Insert",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "atrUW22mNCnKN38C"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "03e4371f-4397-4d28-8457-aa9621191565",
+      "name": "Verify Exact Sandbox Claim Count",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().map(i=>i.json).filter(x=>x.snap_key==='snap:story:SANDBOX_CLAIM_002'&&x.profile_id==='7d208aab-a778-4bd4-960c-695defb93f37');const tokens=new Set(rows.map(x=>x.claim_token));return [{json:{status:rows.length===1&&tokens.has('SANDBOX_TOKEN_002')?'SANDBOX_CLAIM_VERIFIED':'FAIL_CLOSED_AMBIGUOUS_CLAIM',matching_claims:rows.length,claim_writes_in_sandbox_only:true,concurrency_guaranteed:false,publication_gate:'LOCKED',uploads:0,published:0}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Sandbox Claim Check": {
+      "main": [
+        [
+          {
+            "node": "Read Sandbox Claims",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Sandbox Claims": {
+      "main": [
+        [
+          {
+            "node": "Fail Closed Claim Gate (No Insert)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fail Closed Claim Gate (No Insert)": {
+      "main": [
+        [
+          {
+            "node": "If Sandbox Claim Eligible",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Sandbox Claim Eligible": {
+      "main": [
+        [
+          {
+            "node": "Insert Isolated Test Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Isolated Test Claim": {
+      "main": [
+        [
+          {
+            "node": "Re-read Sandbox Claims After Insert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read Sandbox Claims After Insert": {
+      "main": [
+        [
+          {
+            "node": "Verify Exact Sandbox Claim Count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

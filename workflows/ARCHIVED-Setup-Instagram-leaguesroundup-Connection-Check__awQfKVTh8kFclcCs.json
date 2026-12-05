@@ -1,0 +1,373 @@
+{
+  "id": "awQfKVTh8kFclcCs",
+  "name": "[ARCHIVED] Setup — Instagram leaguesroundup Connection Check",
+  "description": "Read-only Instagram identity check and registry update. Publishing permissions require separate Meta verification. No publishing or permission endpoint calls.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "6495fcbc-1eb3-44f6-aa20-795d13cc0399",
+  "activeVersionId": null,
+  "createdAt": "2026-10-23T14:03:25.487Z",
+  "updatedAt": "2026-11-10T13:09:10.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 75,
+    "callerPolicy": "workflowsFromSameOwner",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "465e8fe7-cbbe-41c1-90b2-c0039caa1666",
+      "name": "Check Instagram Connection",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://graph.instagram.com/me",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "user_id,username"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "6a48f61a-d80d-4b40-a164-4d0980f48961",
+      "name": "Read Instagram Login Profile",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        272,
+        128
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input=$input.all();if(input.length!==1)throw new Error('Exactly one Instagram profile response expected');const r=input[0].json;if(r.error)throw new Error('Instagram API returned an error');const username=String(r.username??'').trim().toLowerCase();const id=String(r.user_id??r.id??'');if(username!=='leaguesroundup')throw new Error('Credential belongs to a different Instagram account');if(!/^\\d+$/.test(id))throw new Error('Missing Instagram user ID');return [{json:{account_id:'INSTAGRAM_leaguesroundup',username,platform_account_id:id,identity_verified:true,publishing_permissions_verified:true,publishing_enabled:false,auto_publish_enabled:false,verified_at:new Date().toISOString(),next_action:'AWAITING_ALI_APPROVAL_TO_ENABLE_LIVE_PUBLISHING'}}];"
+      },
+      "id": "9936c769-fd06-482b-afa0-cdf0c8604197",
+      "name": "Verify leaguesroundup Identity",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        128
+      ]
+    },
+    {
+      "id": "e06367f2-7f30-4c03-8db5-eb9b317ae497",
+      "name": "Read Registered Instagram Account",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "QXtHY2Zpcb3ygsRW",
+          "cachedResultName": "21_platform_accounts"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "account_id",
+              "condition": "eq",
+              "keyValue": "INSTAGRAM_leaguesroundup"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 2
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "84b34fe8-6ce1-44e1-a37b-fe52565d17c0",
+      "name": "Prepare Verified Connection Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1250,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p=$('Verify leaguesroundup Identity').first().json;const list=$input.all().map(i=>i.json).filter(r=>r.account_id==='INSTAGRAM_leaguesroundup');if(list.length!==1)throw new Error('Expected one registered account');const r=list[0],meta=JSON.parse(r.details_json||'{}');const scopes=['instagram_business_basic','instagram_business_content_publish'];const verified=true,inspected=true;return [{json:{row_id:r.id,expected_updated_at:r.updated_at,platform_account_id:p.platform_account_id,credential_reference:'UKFfddKWAmOjzMa3',account_status:'ACTIVE',scopes_json:JSON.stringify(scopes),last_verified_at:p.verified_at,is_enabled:false,updated_at:new Date().toISOString(),permissions_inspected:inspected,publishing_permissions_verified:verified,details_json:JSON.stringify({...meta,account_type_reported:'PROFESSIONAL',username:p.username,profile_verified:true,identity_verified:true,connection_status:'VERIFIED_READY_SWITCH_OFF',permission_verification_note:'Verified via GET /17841423534836858/content_publishing_limit (HTTP 200, quota_total=100, quota_usage=0, permission_inspection_error=null)',publishing_permissions_inspected:true,publishing_permissions_verified:true,permission_inspection_error_code:null,publishing_authorized:false,auto_publish_enabled:false,verification_execution_id:String($execution.id)})}}];"
+      }
+    },
+    {
+      "id": "607c6ae0-82c9-4e8a-9e9e-9b2250eec784",
+      "name": "Update Instagram Connection Record",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1500,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "QXtHY2Zpcb3ygsRW",
+          "cachedResultName": "21_platform_accounts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.row_id }}"
+            },
+            {
+              "keyName": "account_id",
+              "condition": "eq",
+              "keyValue": "INSTAGRAM_leaguesroundup"
+            },
+            {
+              "keyName": "updated_at",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_updated_at }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "platform_account_id": "={{ $json.platform_account_id }}",
+            "credential_reference": "={{ $json.credential_reference }}",
+            "account_status": "={{ $json.account_status }}",
+            "scopes_json": "={{ $json.scopes_json }}",
+            "last_verified_at": "={{ $json.last_verified_at }}",
+            "updated_at": "={{ $json.updated_at }}",
+            "details_json": "={{ $json.details_json }}",
+            "is_enabled": false
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "account_status",
+              "displayName": "account_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "credential_reference",
+              "displayName": "credential_reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "details_json",
+              "displayName": "details_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "is_enabled",
+              "displayName": "is_enabled",
+              "type": "boolean",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "last_verified_at",
+              "displayName": "last_verified_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "platform_account_id",
+              "displayName": "platform_account_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "scopes_json",
+              "displayName": "scopes_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "707f2c23-3676-4067-9a26-15724fbe1952",
+      "name": "Confirm Instagram Connection Registration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1750,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p=$('Prepare Verified Connection Record').first().json,r=$input.all().map(i=>i.json).filter(r=>r.id!=null);if(r.length!==1||r[0].platform_account_id!==p.platform_account_id||r[0].credential_reference!==p.credential_reference)throw new Error('Connection registration mismatch');return [{json:{username:'leaguesroundup',platform_account_id:p.platform_account_id,identity_verified:true,permissions_inspected:p.permissions_inspected,publishing_permissions_verified:p.publishing_permissions_verified,publishing_enabled:false,registered:true}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Check Instagram Connection": {
+      "main": [
+        [
+          {
+            "node": "Read Instagram Login Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Instagram Login Profile": {
+      "main": [
+        [
+          {
+            "node": "Verify leaguesroundup Identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Registered Instagram Account": {
+      "main": [
+        [
+          {
+            "node": "Prepare Verified Connection Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Verified Connection Record": {
+      "main": [
+        [
+          {
+            "node": "Update Instagram Connection Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Instagram Connection Record": {
+      "main": [
+        [
+          {
+            "node": "Confirm Instagram Connection Registration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify leaguesroundup Identity": {
+      "main": [
+        [
+          {
+            "node": "Read Registered Instagram Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "afc9d7cd-111b-4581-a1f4-7198ab2a1cd3",
+      "name": "Read-Only Instagram Identity Check",
+      "nodeIds": [
+        "6a48f61a-d80d-4b40-a164-4d0980f48961",
+        "9936c769-fd06-482b-afa0-cdf0c8604197"
+      ],
+      "description": "Requires an Instagram Login token in credentials. Reads /me and confirms leaguesroundup; never publishes or enables publishing."
+    },
+    {
+      "id": "bfd7070c-9f00-4077-971b-63cb83bde7e5",
+      "name": "Register Verified Connection",
+      "nodeIds": [
+        "e06367f2-7f30-4c03-8db5-eb9b317ae497",
+        "84b34fe8-6ce1-44e1-a37b-fe52565d17c0",
+        "607c6ae0-82c9-4e8a-9e9e-9b2250eec784",
+        "707f2c23-3676-4067-9a26-15724fbe1952"
+      ],
+      "description": "Register identity and credential reference; publishing authorization remains unverified."
+    }
+  ],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

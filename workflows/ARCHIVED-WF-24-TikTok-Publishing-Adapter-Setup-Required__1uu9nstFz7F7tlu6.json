@@ -1,0 +1,116 @@
+{
+  "id": "1uu9nstFz7F7tlu6",
+  "name": "[ARCHIVED] WF-24 — TikTok Publishing Adapter — Setup Required",
+  "description": "Explicit TikTok setup readiness report. No credential, account or posting consent is configured; no API requests or public posting.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "da14192d-f6f9-421a-8a27-9cba081f52dd",
+  "activeVersionId": null,
+  "createdAt": "2026-10-23T18:48:16.230Z",
+  "updatedAt": "2026-11-10T13:08:58.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 110,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "8dfcbf8f-07a1-435a-b892-c62b13e9ff16",
+      "name": "Receive Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "11f50861-e854-4ca0-9d7f-d617d8965ee5",
+      "name": "Return Explicit TikTok Setup Blocker",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "jsCode": "const d=$input.first().json;return [{json:{mode:'DRY_RUN',queue_id:String(d.queue_id??''),adapter_configured:false,published:false,social_requests_sent:0,status:'BLOCKED',issues:['TIKTOK_ACCOUNT_NOT_CONNECTED','TIKTOK_VIDEO_PUBLISH_AUTHORIZATION_REQUIRED','TIKTOK_APP_AUDIT_REQUIRED_FOR_PUBLIC_POSTING','VIDEO_RENDERER_NOT_CONFIGURED'],required_configuration:{credential_type:'TikTok OAuth2',scope:'video.publish',creator_info_and_explicit_privacy_choice_required:true,url_ownership_verification_required_for_pull:true}}}];"
+      }
+    },
+    {
+      "id": "f25770a1-ae48-4edc-8ea6-cfe45aa87fb1",
+      "name": "Check TikTok Setup",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "f4b1bdb2-2539-41a6-9776-0a8a914a6841",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 260,
+        "content": "## WF-24 — TikTok Publishing Adapter — Setup Required\n**Purpose:** TikTok setup readiness report only. No credential/account configured; no API requests or posting. Not called by any workflow.\n\n**Trigger:** sub-workflow, manual\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Receive Request": {
+      "main": [
+        [
+          {
+            "node": "Return Explicit TikTok Setup Blocker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check TikTok Setup": {
+      "main": [
+        [
+          {
+            "node": "Return Explicit TikTok Setup Blocker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "287e0c4c-44f1-4723-b528-4ad0591261fe",
+      "name": "Validated TikTok Publishing Adapter — Setup Required",
+      "nodeIds": [
+        "11f50861-e854-4ca0-9d7f-d617d8965ee5"
+      ]
+    }
+  ],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

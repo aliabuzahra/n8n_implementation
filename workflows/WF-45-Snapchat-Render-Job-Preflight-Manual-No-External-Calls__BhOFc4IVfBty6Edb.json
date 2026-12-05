@@ -1,0 +1,96 @@
+{
+  "id": "BhOFc4IVfBty6Edb",
+  "name": "WF-45 — Snapchat Render Job Preflight (Manual / No External Calls)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "30ed9365-cd9d-400f-b6d7-a4570e3e9160",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T15:26:13.359Z",
+  "updatedAt": "2026-11-10T13:08:25.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "71c83836-7526-4a0c-812d-bdf0d9c3dee1",
+      "name": "Manual Snapchat Media Render Preflight",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "92b094d1-013d-45fd-a000-834041a5c2e2",
+      "name": "Read Approved Media for Render Preflight",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "IgytOGhcCMrzGabj",
+          "mode": "id"
+        },
+        "returnAll": false,
+        "limit": 100
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ae8207f6-9350-432b-b90e-adf0e6b49e60",
+      "name": "Generate Strict Render Job Specifications",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().map(i=>i.json).filter(x=>x.media_id);const jobs=[];for(const x of rows){const w=Number(x.width_px),h=Number(x.height_px),url=String(x.storage_url||'');const rights=x.media_rights_confirmed===true&&x.asset_review_status==='APPROVED'&&x.validation_status==='VALIDATED';const valid=rights&&w>0&&h>0&&url.startsWith('https://');const is916=w>0&&h>0&&Math.abs(w/h-9/16)<0.02;const errors=[];if(!rights)errors.push('UNAPPROVED_OR_RIGHTS_UNCONFIRMED');if(!url.startsWith('https://'))errors.push('INVALID_SOURCE_URL');if(!(w>0&&h>0))errors.push('INVALID_SOURCE_DIMENSIONS');const job={job_key:'snap-render:'+String(x.media_id),source_media_id:x.media_id,source_content_id:x.content_id||null,source_url:url,source_width:w,source_height:h,output_width:1080,output_height:1920,output_format:'image/jpeg',layout:'contain_uncropped_over_blurred_background',preserve_text:true,requires_render:!is916,source_metadata_eligible:valid,errors,render_execution:'NOT_STARTED',render_service_configured:false,output_asset_url:null,output_bytes_verified:false,publishing_enabled:false};jobs.push({json:job});}return jobs.length?jobs:[{json:{status:'NO_MEDIA_AVAILABLE',publishing_enabled:false}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Snapchat Media Render Preflight": {
+      "main": [
+        [
+          {
+            "node": "Read Approved Media for Render Preflight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Approved Media for Render Preflight": {
+      "main": [
+        [
+          {
+            "node": "Generate Strict Render Job Specifications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

@@ -1,0 +1,761 @@
+{
+  "id": "y5GKOpfBrmoAyPXS",
+  "name": "[ARCHIVED] Maintenance — Phase 3 Synthetic Approval Smoke Test",
+  "description": "Manual synthetic approval/staging test with exact-key cleanup. No real content approval or publishing. Keep unpublished.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "a2bdf02e-adc0-48d9-a3a4-41346185ec19",
+  "activeVersionId": null,
+  "createdAt": "2026-10-23T13:21:23.339Z",
+  "updatedAt": "2026-11-10T13:09:16.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 110,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "735f5a6e-d34f-4525-9b96-35e6c1917c6a",
+      "name": "Run Synthetic Approval Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "808cc622-c00c-4123-86c6-28f757b9f347",
+      "name": "Build Synthetic Test Draft",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{\"draft_key\":\"TEST_PHASE3_1792761679830\",\"insight_key\":\"TEST_PHASE3_1792761679830_INSIGHT\",\"fixture_id\":999999990,\"competition_id\":39,\"content_type\":\"FULLTIME_ANALYSIS\",\"platform\":\"INSTAGRAM\",\"language\":\"ar\",\"headline\":\"SYNTHETIC TEST — DO NOT PUBLISH\",\"caption\":\"Synthetic approval integration test only.\",\"hashtags\":\"#كرة_القدم #مباريات #نتائج\",\"visual_prompt\":\"تصميم أصلي بخلفية ملعب تجريدية ونص واضح لأسماء الفريقين والحقائق المسجلة فقط. لا تستخدم لقطات بث أو شعارات غير مرخصة.\",\"media_type\":\"IMAGE\",\"generation_model\":\"RULE_TEMPLATE_V1\",\"generation_status\":\"COMPLETED\",\"approval_status\":\"PENDING\",\"created_at\":\"2026-10-23T13:21:19.830Z\",\"updated_at\":\"2026-10-23T13:21:19.830Z\",\"content_version\":1,\"details_json\":\"{\\\"source\\\":\\\"PHASE3_SMOKE_TEST\\\",\\\"synthetic\\\":true,\\\"script_text\\\":\\\"\\\"}\"}}];"
+      }
+    },
+    {
+      "id": "6ec2b400-f4c9-4025-99e9-0a89448ced4a",
+      "name": "Insert Synthetic Test Draft",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "approval_status": "={{ $json.approval_status }}",
+            "caption": "={{ $json.caption }}",
+            "competition_id": "={{ $json.competition_id }}",
+            "content_type": "={{ $json.content_type }}",
+            "content_version": "={{ $json.content_version }}",
+            "created_at": "={{ $json.created_at }}",
+            "details_json": "={{ $json.details_json }}",
+            "draft_key": "={{ $json.draft_key }}",
+            "fixture_id": "={{ $json.fixture_id }}",
+            "generation_model": "={{ $json.generation_model }}",
+            "generation_status": "={{ $json.generation_status }}",
+            "hashtags": "={{ $json.hashtags }}",
+            "headline": "={{ $json.headline }}",
+            "insight_key": "={{ $json.insight_key }}",
+            "language": "={{ $json.language }}",
+            "media_type": "={{ $json.media_type }}",
+            "platform": "={{ $json.platform }}",
+            "updated_at": "={{ $json.updated_at }}",
+            "visual_prompt": "={{ $json.visual_prompt }}"
+          },
+          "schema": [
+            {
+              "id": "approval_status",
+              "displayName": "approval_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "caption",
+              "displayName": "caption",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "competition_id",
+              "displayName": "competition_id",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "content_type",
+              "displayName": "content_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "content_version",
+              "displayName": "content_version",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "details_json",
+              "displayName": "details_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "draft_key",
+              "displayName": "draft_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "fixture_id",
+              "displayName": "fixture_id",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "generation_model",
+              "displayName": "generation_model",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "generation_status",
+              "displayName": "generation_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "hashtags",
+              "displayName": "hashtags",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "headline",
+              "displayName": "headline",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "insight_key",
+              "displayName": "insight_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "media_type",
+              "displayName": "media_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "platform",
+              "displayName": "platform",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            },
+            {
+              "id": "visual_prompt",
+              "displayName": "visual_prompt",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "optimizeBulk": false
+        }
+      }
+    },
+    {
+      "id": "37eb27f2-413c-4cfc-907b-f6ff65c30b90",
+      "name": "Build Synthetic Review Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$('Build Synthetic Test Draft').first().json;return [{json:{draft_key:d.draft_key,decision:'APPROVED',content_version:1,expected_updated_at:d.updated_at,review_request_id:'phase3_smoke',reviewer_id:'synthetic_test',reviewer_name:'Synthetic Integration Test',review_note:'Synthetic row only; no real content approval'}}];"
+      }
+    },
+    {
+      "id": "cab5a562-1b09-4384-b5d8-a112de5901e5",
+      "name": "Review Synthetic Draft",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1024,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "v6iPNPB9VON8O5GL"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "986b4ec3-4a4e-4a87-a345-21c31c14d67e",
+      "name": "Assert Conditional Review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1248,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const r=$input.first().json;if(r.success!==true||r.code!==200||r.replayed!==false)throw new Error('Synthetic approval failed: '+JSON.stringify(r));return [{json:$('Build Synthetic Review Request').first().json}];"
+      }
+    },
+    {
+      "id": "48b68f8a-6ad5-4129-bfdb-38d8caf4c000",
+      "name": "Replay Same Review Request",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1472,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "v6iPNPB9VON8O5GL"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "8854eb3f-85e3-4c0b-a00a-f399d5a12503",
+      "name": "Assert Idempotent Review Replay",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1696,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const r=$input.first().json;if(r.success!==true||r.replayed!==true)throw new Error('Replay failed');return [{json:{}}];"
+      }
+    },
+    {
+      "id": "f1284467-23e6-43c3-aa79-1417b6ec8577",
+      "name": "Stage Synthetic Approved Content",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1328,
+        128
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "LKgAyqc4pJemncRS"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "dfd5593d-4593-4126-b58f-c2ba02ad01d0",
+      "name": "Assert Staging without Publishing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const r=$input.first().json,a=r.assessments?.find(x=>x.draft_key===\"TEST_PHASE3_1792761679830\");if(r.published!==false||!a||a.approval_verified!==true||a.ready!==false||(!a.issues.includes('LIVE_PUBLISHER_NOT_CONFIGURED')&&!a.issues.includes('LIVE_PUBLISHING_DISABLED')))throw new Error('Staging check failed');return [{json:{synthetic_test_passed:true,published:false,issues:a.issues}}];"
+      }
+    },
+    {
+      "id": "760a4935-d3e4-4467-96b3-9255966c8aea",
+      "name": "Delete Synthetic 10_content_items",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1856,
+        224
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "OQu4zDblqa7iU46w"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "TEST_PHASE3_1792761679830"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "59bc75de-ab9b-4fb5-ac3a-aa925392ac6b",
+      "name": "Delete Synthetic 23_approval_history",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2080,
+        224
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "B0NtkaM1rsEMvFOP"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "TEST_PHASE3_1792761679830"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5e10e52d-e559-4197-8d91-ec42245bc538",
+      "name": "Delete Synthetic 20_ai_content_drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2304,
+        224
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "TEST_PHASE3_1792761679830"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "3f126caa-7930-4fd9-8560-c3ca73abb33e",
+      "name": "Return Synthetic Test Completion",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2336,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{test:'phase3_approval_and_staging',synthetic_key:\"TEST_PHASE3_1792761679830\",cleanup_completed:true,published:false}}];"
+      }
+    },
+    {
+      "id": "ebb9cb15-eeef-48fa-8839-c823bbd1cf1f",
+      "name": "Build Stale Synthetic Review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{...$('Build Synthetic Review Request').first().json,expected_updated_at:'2000-01-01T00:00:00.000Z'}}];"
+      }
+    },
+    {
+      "id": "01ebd8da-bd6d-4dfc-b11e-f293aacb543c",
+      "name": "Reject Stale Synthetic Review",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        820,
+        200
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "v6iPNPB9VON8O5GL"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "36eccbd5-9fb8-4565-88c1-d48a96dae8cd",
+      "name": "Assert Stale Review Rejected",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const r=$input.first().json;if(r.success!==false||r.code!==409)throw new Error('Stale review accepted');return [{json:$('Build Synthetic Review Request').first().json}];"
+      }
+    }
+  ],
+  "connections": {
+    "Build Synthetic Test Draft": {
+      "main": [
+        [
+          {
+            "node": "Insert Synthetic Test Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Synthetic Test Draft": {
+      "main": [
+        [
+          {
+            "node": "Build Synthetic Review Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Synthetic Draft": {
+      "main": [
+        [
+          {
+            "node": "Assert Conditional Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert Conditional Review": {
+      "main": [
+        [
+          {
+            "node": "Replay Same Review Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replay Same Review Request": {
+      "main": [
+        [
+          {
+            "node": "Assert Idempotent Review Replay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert Idempotent Review Replay": {
+      "main": [
+        [
+          {
+            "node": "Stage Synthetic Approved Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stage Synthetic Approved Content": {
+      "main": [
+        [
+          {
+            "node": "Assert Staging without Publishing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert Staging without Publishing": {
+      "main": [
+        [
+          {
+            "node": "Delete Synthetic 10_content_items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Synthetic 10_content_items": {
+      "main": [
+        [
+          {
+            "node": "Delete Synthetic 23_approval_history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Synthetic 23_approval_history": {
+      "main": [
+        [
+          {
+            "node": "Delete Synthetic 20_ai_content_drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Synthetic 20_ai_content_drafts": {
+      "main": [
+        [
+          {
+            "node": "Return Synthetic Test Completion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Synthetic Review Request": {
+      "main": [
+        [
+          {
+            "node": "Build Stale Synthetic Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Stale Synthetic Review": {
+      "main": [
+        [
+          {
+            "node": "Reject Stale Synthetic Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reject Stale Synthetic Review": {
+      "main": [
+        [
+          {
+            "node": "Assert Stale Review Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assert Stale Review Rejected": {
+      "main": [
+        [
+          {
+            "node": "Review Synthetic Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Synthetic Approval Test": {
+      "main": [
+        [
+          {
+            "node": "Build Synthetic Test Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "afb256b0-b1be-4d1b-82df-b50906fe7e98",
+      "name": "Synthetic Draft Setup",
+      "nodeIds": [
+        "808cc622-c00c-4123-86c6-28f757b9f347",
+        "6ec2b400-f4c9-4025-99e9-0a89448ced4a"
+      ],
+      "description": "Insert one clearly labeled synthetic draft only."
+    },
+    {
+      "id": "4978159c-8333-4a73-8fd4-d84e3c4d9568",
+      "name": "Review and Replay",
+      "nodeIds": [
+        "37eb27f2-413c-4cfc-907b-f6ff65c30b90",
+        "cab5a562-1b09-4384-b5d8-a112de5901e5",
+        "986b4ec3-4a4e-4a87-a345-21c31c14d67e",
+        "48b68f8a-6ad5-4129-bfdb-38d8caf4c000",
+        "8854eb3f-85e3-4c0b-a00a-f399d5a12503",
+        "ebb9cb15-eeef-48fa-8839-c823bbd1cf1f",
+        "01ebd8da-bd6d-4dfc-b11e-f293aacb543c",
+        "36eccbd5-9fb8-4565-88c1-d48a96dae8cd"
+      ],
+      "description": "Approve only the synthetic draft and verify idempotent replay."
+    },
+    {
+      "id": "336f5d2a-3dec-4b76-8134-98b0bd2c3f94",
+      "name": "Staging Check",
+      "nodeIds": [
+        "f1284467-23e6-43c3-aa79-1417b6ec8577",
+        "dfd5593d-4593-4126-b58f-c2ba02ad01d0"
+      ],
+      "description": "Verify approval binding and confirm live publishing remains blocked."
+    },
+    {
+      "id": "2804f1df-a818-4e97-886f-b8bcdba0eee8",
+      "name": "Synthetic Cleanup",
+      "nodeIds": [
+        "760a4935-d3e4-4467-96b3-9255966c8aea",
+        "59bc75de-ab9b-4fb5-ac3a-aa925392ac6b",
+        "5e10e52d-e559-4197-8d91-ec42245bc538"
+      ],
+      "description": "Delete only rows matching the exact synthetic draft key."
+    }
+  ],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

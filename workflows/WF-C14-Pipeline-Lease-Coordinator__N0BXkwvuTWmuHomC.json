@@ -1,0 +1,304 @@
+{
+  "id": "N0BXkwvuTWmuHomC",
+  "name": "WF-C14 — Pipeline Lease Coordinator",
+  "description": "Persistent single-winner compare-and-swap leases for media planning, registration, final review and queue building. Five-minute leases; callers must finish within 110 seconds. No external calls.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "bcc4c29e-5193-4bfc-8501-8f0aa897463a",
+  "activeVersionId": "bcc4c29e-5193-4bfc-8501-8f0aa897463a",
+  "createdAt": "2026-10-23T18:37:41.806Z",
+  "updatedAt": "2026-11-28T22:19:19.472Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 110,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "3cb15da5-c156-4c5e-9d33-ea578b59b090",
+      "name": "Receive Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        80
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "8d7b71f8-c969-4f37-81f7-038c4b2e4c65",
+      "name": "Validate Lease Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const a=$input.all();if(a.length!==1)throw new Error('Exactly one lease request');const d=a[0].json,key=String(d.resource??''),action=String(d.action??'ACQUIRE').toUpperCase();if(!['MEDIA_PLANNER','QUEUE_BUILDER','MEDIA_REGISTRATION','FINAL_REVIEW'].includes(key)||!['ACQUIRE','RELEASE'].includes(action))throw new Error('Unsupported lease request');return [{json:{resource:key,job_key:'LOCK_'+key,action,claim_token:String(d.claim_token??''),stamp:new Date().toISOString()}}];"
+      }
+    },
+    {
+      "id": "727836e2-3b9d-44b4-af0d-af436e143701",
+      "name": "Read Persistent Lease",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "HLGQz63GOnHMpFIm"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "job_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.job_key }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a680dd53-3dfb-402e-beee-89f19fcda453",
+      "name": "Plan Conditional Lease",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const d=$('Validate Lease Request').first().json,rs=$input.all().map(i=>i.json).filter(r=>r.job_key===d.job_key);if(rs.length!==1)throw new Error('Persistent lease is missing or duplicated');const old=rs[0],expired=!old.lock_expires_at||Date.parse(old.lock_expires_at)<=Date.now();let write=false,reason='BUSY',record={...old};if(d.action==='ACQUIRE'&&(old.job_status==='IDLE'||expired)){write=true;reason='ACQUIRED';record={...old,job_status:'RUNNING',claim_token:String($execution.id)+':'+Date.now(),lock_expires_at:new Date(Date.now()+(d.resource==='MEDIA_PLANNER'?660000:180000)).toISOString(),updated_at:d.stamp,execution_id:String($execution.id)};}if(d.action==='RELEASE'){if(old.job_status==='IDLE'){write=false;reason='RELEASED';}else if(d.claim_token&&old.claim_token===d.claim_token){write=true;reason='RELEASED';record={...old,job_status:'IDLE',claim_token:'',lock_expires_at:null,updated_at:d.stamp};}else reason='CLAIM_MISMATCH';}return [{json:{write,reason,old,record}}];"
+      }
+    },
+    {
+      "id": "2181eadd-7dc3-471a-a0a6-456619a586e7",
+      "name": "Has Lease Transition",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.write === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "739078b2-cda5-4186-abbd-3598a8f4abef",
+      "name": "Compare and Swap Lease",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "HLGQz63GOnHMpFIm"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.old.id }}"
+            },
+            {
+              "keyName": "job_status",
+              "condition": "eq",
+              "keyValue": "={{ $json.old.job_status }}"
+            },
+            {
+              "keyName": "updated_at",
+              "condition": "eq",
+              "keyValue": "={{ $json.old.updated_at }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "job_status": "={{ $json.record.job_status }}",
+            "claim_token": "={{ $json.record.claim_token }}",
+            "lock_expires_at": "={{ $json.record.lock_expires_at }}",
+            "updated_at": "={{ $json.record.updated_at }}",
+            "execution_id": "={{ $json.record.execution_id }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "e2d2e61a-67f8-48a3-bef3-e491406a1ecd",
+      "name": "Return Lease Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const p=$('Plan Conditional Lease').first().json,rs=$input.all().map(i=>i.json).filter(r=>r.id!=null);const ok=p.write?rs.length===1&&rs[0].job_status===p.record.job_status&&String(rs[0].claim_token??'')===String(p.record.claim_token??''):p.reason==='RELEASED';return [{json:{acquired:ok&&p.reason==='ACQUIRED',released:ok&&p.reason==='RELEASED',reason:p.write&&!ok?'CONFLICT':p.reason,resource:$('Validate Lease Request').first().json.resource,claim_token:ok?p.record.claim_token:'',lease_expires_at:ok?p.record.lock_expires_at:null}}];"
+      }
+    },
+    {
+      "id": "dd0bb276-df24-4ab2-8159-e825a2fc2ad9",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 320,
+        "content": "## WF-C14 — Pipeline Lease Coordinator\n**Purpose:** Single-winner compare-and-swap leases for media planning, registration, final review and queue building (5-minute leases).\n\n**Trigger:** sub-workflow\n\n**Called by:** WF-16, WF-19, WF-21, WF-22\n\n**Data tables:** 22_processing_jobs (get/update)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Receive Request": {
+      "main": [
+        [
+          {
+            "node": "Validate Lease Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Lease Request": {
+      "main": [
+        [
+          {
+            "node": "Read Persistent Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Persistent Lease": {
+      "main": [
+        [
+          {
+            "node": "Plan Conditional Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Conditional Lease": {
+      "main": [
+        [
+          {
+            "node": "Has Lease Transition",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Lease Transition": {
+      "main": [
+        [
+          {
+            "node": "Compare and Swap Lease",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Lease Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare and Swap Lease": {
+      "main": [
+        [
+          {
+            "node": "Return Lease Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "7a47a74e-75ef-4dd1-be7c-1f429a0652cb",
+      "name": "Validated Pipeline Lease Coordinator",
+      "nodeIds": [
+        "8d7b71f8-c969-4f37-81f7-038c4b2e4c65",
+        "727836e2-3b9d-44b4-af0d-af436e143701",
+        "a680dd53-3dfb-402e-beee-89f19fcda453",
+        "2181eadd-7dc3-471a-a0a6-456619a586e7",
+        "739078b2-cda5-4186-abbd-3598a8f4abef",
+        "e2d2e61a-67f8-48a3-bef3-e491406a1ecd"
+      ]
+    }
+  ],
+  "folder": "06 Core Services (WF-C)",
+  "published_same_as_draft": true
+}

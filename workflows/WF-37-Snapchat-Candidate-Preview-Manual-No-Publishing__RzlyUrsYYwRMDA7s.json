@@ -1,0 +1,110 @@
+{
+  "id": "RzlyUrsYYwRMDA7s",
+  "name": "WF-37 — Snapchat Candidate Preview (Manual / No Publishing)",
+  "description": "Manual, read-only Snapchat candidates from published Instagram records. No Snapchat API call, posting, schedule, or table writes.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "f9908704-6d73-4e56-bbfb-0471b1a6ae69",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T14:06:40.597Z",
+  "updatedAt": "2026-11-10T13:08:40.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "e434d635-c341-4056-833d-dd775719f32c",
+      "name": "Manual Preview",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "101c47c4-e03f-465f-bcba-a8873617cc49",
+      "name": "Read Published Instagram Posts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "O3O8yARWuWesw7PN"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "platform",
+              "keyValue": "INSTAGRAM"
+            },
+            {
+              "condition": "eq",
+              "keyName": "publication_status",
+              "keyValue": "PUBLISHED"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "returnAll": false,
+        "limit": 100
+      }
+    },
+    {
+      "id": "06046ecb-ba13-4987-85fa-1e2c0f3133f6",
+      "name": "Build Snapchat Candidates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().map(i=>i.json);const now=new Date().toISOString();const posts=rows.filter(r=>String(r.platform||'').toUpperCase()==='INSTAGRAM'&&String(r.publication_status||'').toUpperCase()==='PUBLISHED');const latest=new Map();for(const p of posts){const k=String(p.content_id||'')+'|'+String(p.media_id||'');const t=Date.parse(p.published_at||p.created_at||'')||0;if(!latest.has(k)||(Date.parse(latest.get(k).published_at||latest.get(k).created_at||'')||0)<t)latest.set(k,p);}const out=[...latest.values()].sort((a,b)=>String(b.published_at||'').localeCompare(String(a.published_at||''))).slice(0,50).map(p=>({json:{snap_key:'SNAP_'+String(p.publication_id||p.queue_id),instagram_post_id:String(p.platform_post_id||''),instagram_url:String(p.platform_post_url||''),content_id:String(p.content_id||''),media_id:String(p.media_id||''),source_published_at:p.published_at||'',kind:'REVIEW_REQUIRED',status:'CANDIDATE_ONLY',publish_enabled:false,requires_media_validation:true,requires_snapchat_api_allowlist:true,created_at:now}}));return out.length?out:[{json:{status:'NO_ELIGIBLE_INSTAGRAM_POSTS',publish_enabled:false,checked_at:now}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Preview": {
+      "main": [
+        [
+          {
+            "node": "Read Published Instagram Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Published Instagram Posts": {
+      "main": [
+        [
+          {
+            "node": "Build Snapchat Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

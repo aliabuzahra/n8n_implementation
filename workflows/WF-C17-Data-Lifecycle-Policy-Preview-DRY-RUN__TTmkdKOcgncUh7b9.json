@@ -1,0 +1,66 @@
+{
+  "id": "TTmkdKOcgncUh7b9",
+  "name": "WF-C17 — Data Lifecycle Policy Preview (DRY RUN)",
+  "description": "Safe policy manifest, no reads/writes/deletions. Archive integrations pending.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "6726237d-6547-42d8-8a7c-2c0d1ff5fc78",
+  "activeVersionId": null,
+  "createdAt": "2026-11-06T09:14:40.077Z",
+  "updatedAt": "2026-11-10T13:08:18.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "executionTimeout": 120
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "8de2f6e8-0d8b-40a3-84a3-7384b0023f7f",
+      "name": "Manual Dry Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "34549694-24e8-4045-bbd6-9ea26c97760f",
+      "name": "Generate Safe Lifecycle Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const groups = ['Match Events & Statistics','Changes & Classifications','Insights & AI Drafts','Completed Processing Jobs','Published Queue Items','Media Blob Cache','System Logs','Analytics Raw Snapshots']; return groups.map(group => ({json:{group,retentionDays:7,dryRun:true,archiveBeforeCleanup:true,archiveTarget:'PostgreSQL + Object Storage',archiveVerified:false,eligibleForDeletion:false,action:'PLAN_ONLY',timestamp:new Date().toISOString()}}));"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Dry Run": {
+      "main": [
+        [
+          {
+            "node": "Generate Safe Lifecycle Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

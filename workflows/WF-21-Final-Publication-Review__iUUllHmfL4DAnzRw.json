@@ -1,0 +1,1654 @@
+{
+  "id": "iUUllHmfL4DAnzRw",
+  "name": "WF-21 — Final Publication Review",
+  "description": "Private final media review bound to current text audit, content version, exact SHA256 bytes and target account. Serialized writes; idempotent request replay. Does not authorize or perform live posting.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "7489a466-1c50-4599-a6b0-8d0e279a1ad2",
+  "activeVersionId": "6bb68d8e-e97c-49ca-9d9f-1399b5100224",
+  "createdAt": "2026-10-23T18:43:40.617Z",
+  "updatedAt": "2026-10-29T09:11:42.667Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 110,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "794026d1-bf59-41e0-9d89-35054935f0cd",
+      "name": "Receive Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        176
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "71de9375-256e-4db9-b4be-2698a65de312",
+      "name": "Validate Final Review Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        176
+      ],
+      "parameters": {
+        "jsCode": "const d=$input.first().json;if($input.all().length!==1)throw new Error('One final review per request');for(const k of ['review_request_id','reviewer_id','reviewer_name','media_id','account_id','expected_asset_sha256','expected_draft_updated_at'])if(typeof d[k]!=='string'||!d[k].trim())throw new Error('Required '+k);if(!/^[A-Za-z0-9_-]{8,100}$/.test(d.review_request_id)||!['APPROVED','REJECTED'].includes(d.decision)||!/^[a-f0-9]{64}$/.test(d.expected_asset_sha256))throw new Error('Invalid final review identity or decision');return [{json:{...d,review_note:String(d.review_note??'').slice(0,2000),final_review_key:'FINAL_'+d.review_request_id,resource:'FINAL_REVIEW',action:'ACQUIRE'}}];"
+      }
+    },
+    {
+      "id": "97dec4c0-b6ba-405b-93fa-be145a0fdfb0",
+      "name": "Acquire Final Review Lease",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        176
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "N0BXkwvuTWmuHomC"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "a8bb082d-2416-418d-b986-4f5e009476b6",
+      "name": "Final Review Lease Acquired",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        176
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.acquired === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3d6ffa9e-3236-4d8e-99e6-1ff273f337de",
+      "name": "Read Final Review Drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a082925b-394f-4dbb-a883-73851bbe555d",
+      "name": "Read Text Review Audit",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "B0NtkaM1rsEMvFOP"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "dd79b4ca-13f2-4555-82f8-aafcc7ec8975",
+      "name": "Read Staged Content",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "OQu4zDblqa7iU46w"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f049881d-5324-45aa-96e3-1cf514a64e9e",
+      "name": "Read Final Review Media",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "468b8680-65b3-4250-9464-8a216cde4525",
+      "name": "Read Source Insights",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "2lYRaLSXfIzZzAfE"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "53a15adf-8f6e-4a4a-8581-12af54fe8fcd",
+      "name": "Read Target Accounts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "QXtHY2Zpcb3ygsRW"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "1a9d08b8-cb93-4238-832a-60db04e6daee",
+      "name": "Read Final Review History",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "rntbeUfxtIy2kFpH"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c37ceb8a-30ce-4b4b-b7a3-da99696e6335",
+      "name": "Bind Review to Exact Content and Bytes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const rows=n=>$(n).all().map(i=>i.json).filter(r=>r.id!=null);const obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};const stamp=new Date().toISOString();const one=(rs,label)=>{if(rs.length!==1)throw new Error(label+' missing or duplicated');return rs[0];};const snapshot=d=>JSON.stringify({draft_key:String(d.draft_key),content_version:Number(d.content_version),insight_key:String(d.insight_key),fixture_id:Number(d.fixture_id),competition_id:Number(d.competition_id),platform:String(d.platform),language:String(d.language),content_type:String(d.content_type),headline:String(d.headline),caption:String(d.caption),hashtags:String(d.hashtags??''),visual_prompt:String(d.visual_prompt??''),media_type:String(d.media_type),script_text:String(obj(d.details_json).script_text??'')});const contentApproved=(d,audits)=>{const r=obj(obj(d.details_json).review),s=snapshot(d),a=audits.filter(a=>a.approval_key===r.approval_key);return d.generation_status==='COMPLETED'&&d.approval_status==='APPROVED'&&r.decision==='APPROVED'&&r.content_snapshot===s&&a.length===1&&a[0].decision==='APPROVED'&&Number(a[0].content_version)===Number(d.content_version)&&obj(a[0].details_json).content_snapshot===s;};\nconst r=$('Validate Final Review Request').first().json,m=one(rows('Read Final Review Media').filter(m=>m.media_id===r.media_id),'Media'),d=one(rows('Read Final Review Drafts').filter(d=>d.draft_key===m.draft_key),'Draft'),c=one(rows('Read Staged Content').filter(c=>c.content_id===m.content_id),'Content'),i=one(rows('Read Source Insights').filter(i=>i.insight_key===d.insight_key),'Source insight'),account=one(rows('Read Target Accounts').filter(a=>a.account_id===r.account_id),'Account');if(!contentApproved(d,rows('Read Text Review Audit'))||i.insight_status==='WITHDRAWN'||c.validation_status!=='APPROVED'||obj(c.raw_json).content_snapshot!==snapshot(d)||m.validation_status!=='VALIDATED'||m.generation_status!=='COMPLETED'||!m.media_rights_confirmed||m.asset_sha256!==r.expected_asset_sha256||Number(m.content_version)!==Number(d.content_version)||d.updated_at!==r.expected_draft_updated_at||account.platform!==d.platform)throw new Error('Final review context changed or is not eligible');const old=rows('Read Final Review History').filter(x=>x.final_review_key===r.final_review_key);if(old.length>1)throw new Error('Duplicate final review key');const review={final_review_key:r.final_review_key,draft_key:d.draft_key,content_id:c.content_id,media_id:m.media_id,account_id:account.account_id,content_version:Number(d.content_version),asset_sha256:m.asset_sha256,content_snapshot:snapshot(d),decision:r.decision,reviewer_id:r.reviewer_id,reviewer_name:r.reviewer_name,review_note:r.review_note,reviewed_at:stamp,details_json:JSON.stringify({request_id:r.review_request_id,source:'WF-21',publishing_enabled:false})};if(old.length&&Object.keys(review).filter(k=>!['reviewed_at','details_json'].includes(k)).some(k=>review[k]!==old[0][k]))throw new Error('Final review request conflicts with previous decision');const latest=rows('Read Final Review History').filter(x=>x.media_id===m.media_id&&x.account_id===r.account_id&&Number(x.content_version)===Number(m.content_version)).sort((a,b)=>Number(b.id)-Number(a.id))[0];return [{json:{write:!old.length,review,media_row_id:m.id,expected_media_updated_at:m.updated_at,asset_review_status:old.length?(latest?.final_review_key===r.final_review_key?r.decision:m.asset_review_status):r.decision,updated_at:stamp}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "fba0e5e3-9e39-4cd8-806b-37ad85861e44",
+      "name": "New Final Review",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2688,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.write === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "dc0d4042-8dfd-4377-9807-39a489a4d187",
+      "name": "Emit Final Review Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:$('Bind Review to Exact Content and Bytes').first().json.review}];"
+      }
+    },
+    {
+      "id": "b137e5df-ea7a-4604-b313-b8d0eb084ca3",
+      "name": "Persist Final Review",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3136,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "rntbeUfxtIy2kFpH"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "final_review_key": "={{ $json.final_review_key }}",
+            "draft_key": "={{ $json.draft_key }}",
+            "content_id": "={{ $json.content_id }}",
+            "media_id": "={{ $json.media_id }}",
+            "account_id": "={{ $json.account_id }}",
+            "content_version": "={{ $json.content_version }}",
+            "asset_sha256": "={{ $json.asset_sha256 }}",
+            "content_snapshot": "={{ $json.content_snapshot }}",
+            "decision": "={{ $json.decision }}",
+            "reviewer_id": "={{ $json.reviewer_id }}",
+            "reviewer_name": "={{ $json.reviewer_name }}",
+            "review_note": "={{ $json.review_note }}",
+            "reviewed_at": "={{ $json.reviewed_at }}",
+            "details_json": "={{ $json.details_json }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "20bfe647-386b-463d-832c-94cf06c7c001",
+      "name": "Prepare Conditional Media Review State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const p=$('Bind Review to Exact Content and Bytes').first().json;if(p.write&&$input.all().filter(i=>i.json.id!=null).length!==1)throw new Error('Final review write failed');return [{json:p}];"
+      }
+    },
+    {
+      "id": "88ba5986-3fbd-43d9-9a28-3596c6c9cd98",
+      "name": "Bind Media Review State",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3584,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.media_row_id }}"
+            },
+            {
+              "keyName": "asset_sha256",
+              "condition": "eq",
+              "keyValue": "={{ $json.review.asset_sha256 }}"
+            },
+            {
+              "keyName": "updated_at",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_media_updated_at }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "asset_review_status": "={{ $json.asset_review_status }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "97231611-14e2-4939-9556-ac6eb746a138",
+      "name": "Prepare Final Review Lease Release",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3808,
+        80
+      ],
+      "parameters": {
+        "jsCode": "if($input.all().filter(i=>i.json.id!=null).length!==1)throw new Error('Media changed during final review');return [{json:{action:'RELEASE',resource:'FINAL_REVIEW',claim_token:$('Acquire Final Review Lease').first().json.claim_token}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "69a2d77f-12db-4b01-a104-9728f2be3b0f",
+      "name": "Release Final Review Lease",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        4032,
+        80
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "N0BXkwvuTWmuHomC"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "0c8b6a6d-dc60-4800-b46c-fcf01051b934",
+      "name": "Return Final Review Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4256,
+        80
+      ],
+      "parameters": {
+        "jsCode": "if($input.first().json.released!==true)throw new Error('Review lease conflict');const p=$('Bind Review to Exact Content and Bytes').first().json;return [{json:{reviewed:true,decision:p.review.decision,final_review_key:p.review.final_review_key,media_id:p.review.media_id,account_id:p.review.account_id,replayed:!p.write,published:false}}];"
+      }
+    },
+    {
+      "id": "25fb78ee-bb56-402f-a804-f882a929b50b",
+      "name": "Return Final Review Busy",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        272
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{reviewed:false,reason:'FINAL_REVIEW_BUSY'}}];"
+      }
+    },
+    {
+      "id": "46ad2e7d-9651-40e9-8792-0a9967eadc7d",
+      "name": "Release Rejected Final Review Claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3000,
+        300
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{resource:'FINAL_REVIEW',action:'RELEASE',claim_token:$('Acquire Final Review Lease').first().json.claim_token}}];"
+      }
+    },
+    {
+      "id": "dd6ee705-415d-49e9-a6f0-a58762fb321d",
+      "name": "Release Invalid Review Lease",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3250,
+        300
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "N0BXkwvuTWmuHomC"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "21d32b2c-2e5a-49fc-babb-c34945f77977",
+      "name": "Return Rejected Final Review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3500,
+        300
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{reviewed:false,reason:'FINAL_REVIEW_CONTEXT_CHANGED_OR_INELIGIBLE',lease_released:$input.first().json.released===true,published:false}}];"
+      }
+    },
+    {
+      "id": "a07db75a-92af-4cf3-a38d-dfd02a5cce99",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 380,
+        "content": "## WF-21 — Final Publication Review\n**Purpose:** Final media review bound to text audit, content version, exact SHA256 bytes and target account. Called automatically by WF-26 for each selected card.\n\n**Trigger:** sub-workflow\n\n**Calls:** WF-C14\n\n**Called by:** Maintenance, WF-26\n\n**Data tables:** 20, 23, 10, 19, 21 (get); 11_media_assets (get/update); 26_final_publication_reviews (get/insert)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Receive Request": {
+      "main": [
+        [
+          {
+            "node": "Validate Final Review Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Final Review Request": {
+      "main": [
+        [
+          {
+            "node": "Acquire Final Review Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acquire Final Review Lease": {
+      "main": [
+        [
+          {
+            "node": "Final Review Lease Acquired",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Review Lease Acquired": {
+      "main": [
+        [
+          {
+            "node": "Read Final Review Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Final Review Busy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Final Review Drafts": {
+      "main": [
+        [
+          {
+            "node": "Read Text Review Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Text Review Audit": {
+      "main": [
+        [
+          {
+            "node": "Read Staged Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Staged Content": {
+      "main": [
+        [
+          {
+            "node": "Read Final Review Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Final Review Media": {
+      "main": [
+        [
+          {
+            "node": "Read Source Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Source Insights": {
+      "main": [
+        [
+          {
+            "node": "Read Target Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Target Accounts": {
+      "main": [
+        [
+          {
+            "node": "Read Final Review History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Final Review History": {
+      "main": [
+        [
+          {
+            "node": "Bind Review to Exact Content and Bytes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bind Review to Exact Content and Bytes": {
+      "main": [
+        [
+          {
+            "node": "New Final Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release Rejected Final Review Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Final Review": {
+      "main": [
+        [
+          {
+            "node": "Emit Final Review Record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Conditional Media Review State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Final Review Record": {
+      "main": [
+        [
+          {
+            "node": "Persist Final Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist Final Review": {
+      "main": [
+        [
+          {
+            "node": "Prepare Conditional Media Review State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Conditional Media Review State": {
+      "main": [
+        [
+          {
+            "node": "Bind Media Review State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bind Media Review State": {
+      "main": [
+        [
+          {
+            "node": "Prepare Final Review Lease Release",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Final Review Lease Release": {
+      "main": [
+        [
+          {
+            "node": "Release Final Review Lease",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release Rejected Final Review Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release Final Review Lease": {
+      "main": [
+        [
+          {
+            "node": "Return Final Review Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release Rejected Final Review Claim": {
+      "main": [
+        [
+          {
+            "node": "Release Invalid Review Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release Invalid Review Lease": {
+      "main": [
+        [
+          {
+            "node": "Return Rejected Final Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "5f85171e-b98f-45c0-8935-7a6fc6f4c6df",
+      "name": "Validated Final Publication Review",
+      "nodeIds": [
+        "71de9375-256e-4db9-b4be-2698a65de312",
+        "97dec4c0-b6ba-405b-93fa-be145a0fdfb0",
+        "a8bb082d-2416-418d-b986-4f5e009476b6",
+        "3d6ffa9e-3236-4d8e-99e6-1ff273f337de",
+        "a082925b-394f-4dbb-a883-73851bbe555d",
+        "dd79b4ca-13f2-4555-82f8-aafcc7ec8975",
+        "f049881d-5324-45aa-96e3-1cf514a64e9e",
+        "468b8680-65b3-4250-9464-8a216cde4525",
+        "53a15adf-8f6e-4a4a-8581-12af54fe8fcd",
+        "1a9d08b8-cb93-4238-832a-60db04e6daee",
+        "c37ceb8a-30ce-4b4b-b7a3-da99696e6335",
+        "fba0e5e3-9e39-4cd8-806b-37ad85861e44",
+        "dc0d4042-8dfd-4377-9807-39a489a4d187",
+        "b137e5df-ea7a-4604-b313-b8d0eb084ca3",
+        "20bfe647-386b-463d-832c-94cf06c7c001",
+        "88ba5986-3fbd-43d9-9a28-3596c6c9cd98",
+        "97231611-14e2-4939-9556-ac6eb746a138",
+        "69a2d77f-12db-4b01-a104-9728f2be3b0f",
+        "0c8b6a6d-dc60-4800-b46c-fcf01051b934",
+        "25fb78ee-bb56-402f-a804-f882a929b50b",
+        "46ad2e7d-9651-40e9-8792-0a9967eadc7d",
+        "dd6ee705-415d-49e9-a6f0-a58762fb321d",
+        "21d32b2c-2e5a-49fc-babb-c34945f77977"
+      ]
+    }
+  ],
+  "folder": "05 Publishing (review, queue, Instagram)",
+  "published_same_as_draft": false,
+  "activeVersion": {
+    "versionId": "6bb68d8e-e97c-49ca-9d9f-1399b5100224",
+    "name": "Restore review group after rejection handling",
+    "description": "Updated workflow",
+    "createdAt": "2026-10-23T19:01:12.930Z",
+    "nodes": [
+      {
+        "id": "794026d1-bf59-41e0-9d89-35054935f0cd",
+        "name": "Receive Request",
+        "type": "n8n-nodes-base.executeWorkflowTrigger",
+        "typeVersion": 1.3,
+        "position": [
+          0,
+          176
+        ],
+        "parameters": {
+          "inputSource": "passthrough"
+        }
+      },
+      {
+        "id": "71de9375-256e-4db9-b4be-2698a65de312",
+        "name": "Validate Final Review Request",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          224,
+          176
+        ],
+        "parameters": {
+          "jsCode": "const d=$input.first().json;if($input.all().length!==1)throw new Error('One final review per request');for(const k of ['review_request_id','reviewer_id','reviewer_name','media_id','account_id','expected_asset_sha256','expected_draft_updated_at'])if(typeof d[k]!=='string'||!d[k].trim())throw new Error('Required '+k);if(!/^[A-Za-z0-9_-]{8,100}$/.test(d.review_request_id)||!['APPROVED','REJECTED'].includes(d.decision)||!/^[a-f0-9]{64}$/.test(d.expected_asset_sha256))throw new Error('Invalid final review identity or decision');return [{json:{...d,review_note:String(d.review_note??'').slice(0,2000),final_review_key:'FINAL_'+d.review_request_id,resource:'FINAL_REVIEW',action:'ACQUIRE'}}];"
+        }
+      },
+      {
+        "id": "97dec4c0-b6ba-405b-93fa-be145a0fdfb0",
+        "name": "Acquire Final Review Lease",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          448,
+          176
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "N0BXkwvuTWmuHomC"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        }
+      },
+      {
+        "id": "a8bb082d-2416-418d-b986-4f5e009476b6",
+        "name": "Final Review Lease Acquired",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          672,
+          176
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $json.acquired === true }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "3d6ffa9e-3236-4d8e-99e6-1ff273f337de",
+        "name": "Read Final Review Drafts",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          896,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "yhmyXTcpK2hvrAej"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "a082925b-394f-4dbb-a883-73851bbe555d",
+        "name": "Read Text Review Audit",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1120,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "B0NtkaM1rsEMvFOP"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "dd79b4ca-13f2-4555-82f8-aafcc7ec8975",
+        "name": "Read Staged Content",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1344,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "OQu4zDblqa7iU46w"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "f049881d-5324-45aa-96e3-1cf514a64e9e",
+        "name": "Read Final Review Media",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1568,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "IgytOGhcCMrzGabj"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "468b8680-65b3-4250-9464-8a216cde4525",
+        "name": "Read Source Insights",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1792,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "2lYRaLSXfIzZzAfE"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "53a15adf-8f6e-4a4a-8581-12af54fe8fcd",
+        "name": "Read Target Accounts",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          2016,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "QXtHY2Zpcb3ygsRW"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "1a9d08b8-cb93-4238-832a-60db04e6daee",
+        "name": "Read Final Review History",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          2240,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "rntbeUfxtIy2kFpH"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "c37ceb8a-30ce-4b4b-b7a3-da99696e6335",
+        "name": "Bind Review to Exact Content and Bytes",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2464,
+          80
+        ],
+        "parameters": {
+          "jsCode": "const rows=n=>$(n).all().map(i=>i.json).filter(r=>r.id!=null);const obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};const stamp=new Date().toISOString();const one=(rs,label)=>{if(rs.length!==1)throw new Error(label+' missing or duplicated');return rs[0];};const snapshot=d=>JSON.stringify({draft_key:String(d.draft_key),content_version:Number(d.content_version),insight_key:String(d.insight_key),fixture_id:Number(d.fixture_id),competition_id:Number(d.competition_id),platform:String(d.platform),language:String(d.language),content_type:String(d.content_type),headline:String(d.headline),caption:String(d.caption),hashtags:String(d.hashtags??''),visual_prompt:String(d.visual_prompt??''),media_type:String(d.media_type),script_text:String(obj(d.details_json).script_text??'')});const contentApproved=(d,audits)=>{const r=obj(obj(d.details_json).review),s=snapshot(d),a=audits.filter(a=>a.approval_key===r.approval_key);return d.generation_status==='COMPLETED'&&d.approval_status==='APPROVED'&&r.decision==='APPROVED'&&r.content_snapshot===s&&a.length===1&&a[0].decision==='APPROVED'&&Number(a[0].content_version)===Number(d.content_version)&&obj(a[0].details_json).content_snapshot===s;};\nconst r=$('Validate Final Review Request').first().json,m=one(rows('Read Final Review Media').filter(m=>m.media_id===r.media_id),'Media'),d=one(rows('Read Final Review Drafts').filter(d=>d.draft_key===m.draft_key),'Draft'),c=one(rows('Read Staged Content').filter(c=>c.content_id===m.content_id),'Content'),i=one(rows('Read Source Insights').filter(i=>i.insight_key===d.insight_key),'Source insight'),account=one(rows('Read Target Accounts').filter(a=>a.account_id===r.account_id),'Account');if(!contentApproved(d,rows('Read Text Review Audit'))||i.insight_status==='WITHDRAWN'||c.validation_status!=='APPROVED'||obj(c.raw_json).content_snapshot!==snapshot(d)||m.validation_status!=='VALIDATED'||m.generation_status!=='COMPLETED'||!m.media_rights_confirmed||m.asset_sha256!==r.expected_asset_sha256||Number(m.content_version)!==Number(d.content_version)||d.updated_at!==r.expected_draft_updated_at||account.platform!==d.platform)throw new Error('Final review context changed or is not eligible');const old=rows('Read Final Review History').filter(x=>x.final_review_key===r.final_review_key);if(old.length>1)throw new Error('Duplicate final review key');const review={final_review_key:r.final_review_key,draft_key:d.draft_key,content_id:c.content_id,media_id:m.media_id,account_id:account.account_id,content_version:Number(d.content_version),asset_sha256:m.asset_sha256,content_snapshot:snapshot(d),decision:r.decision,reviewer_id:r.reviewer_id,reviewer_name:r.reviewer_name,review_note:r.review_note,reviewed_at:stamp,details_json:JSON.stringify({request_id:r.review_request_id,source:'WF-21',publishing_enabled:false})};if(old.length&&Object.keys(review).filter(k=>!['reviewed_at','details_json'].includes(k)).some(k=>review[k]!==old[0][k]))throw new Error('Final review request conflicts with previous decision');const latest=rows('Read Final Review History').filter(x=>x.media_id===m.media_id&&x.account_id===r.account_id&&Number(x.content_version)===Number(m.content_version)).sort((a,b)=>Number(b.id)-Number(a.id))[0];return [{json:{write:!old.length,review,media_row_id:m.id,expected_media_updated_at:m.updated_at,asset_review_status:old.length?(latest?.final_review_key===r.final_review_key?r.decision:m.asset_review_status):r.decision,updated_at:stamp}}];"
+        },
+        "onError": "continueErrorOutput"
+      },
+      {
+        "id": "fba0e5e3-9e39-4cd8-806b-37ad85861e44",
+        "name": "New Final Review",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          2688,
+          80
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $json.write === true }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "dc0d4042-8dfd-4377-9807-39a489a4d187",
+        "name": "Emit Final Review Record",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2912,
+          0
+        ],
+        "parameters": {
+          "jsCode": "return [{json:$('Bind Review to Exact Content and Bytes').first().json.review}];"
+        }
+      },
+      {
+        "id": "b137e5df-ea7a-4604-b313-b8d0eb084ca3",
+        "name": "Persist Final Review",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          3136,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "insert",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "rntbeUfxtIy2kFpH"
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "final_review_key": "={{ $json.final_review_key }}",
+              "draft_key": "={{ $json.draft_key }}",
+              "content_id": "={{ $json.content_id }}",
+              "media_id": "={{ $json.media_id }}",
+              "account_id": "={{ $json.account_id }}",
+              "content_version": "={{ $json.content_version }}",
+              "asset_sha256": "={{ $json.asset_sha256 }}",
+              "content_snapshot": "={{ $json.content_snapshot }}",
+              "decision": "={{ $json.decision }}",
+              "reviewer_id": "={{ $json.reviewer_id }}",
+              "reviewer_name": "={{ $json.reviewer_name }}",
+              "review_note": "={{ $json.review_note }}",
+              "reviewed_at": "={{ $json.reviewed_at }}",
+              "details_json": "={{ $json.details_json }}"
+            },
+            "schema": [],
+            "matchingColumns": []
+          },
+          "options": {}
+        },
+        "alwaysOutputData": true
+      },
+      {
+        "id": "20bfe647-386b-463d-832c-94cf06c7c001",
+        "name": "Prepare Conditional Media Review State",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3360,
+          80
+        ],
+        "parameters": {
+          "jsCode": "const p=$('Bind Review to Exact Content and Bytes').first().json;if(p.write&&$input.all().filter(i=>i.json.id!=null).length!==1)throw new Error('Final review write failed');return [{json:p}];"
+        }
+      },
+      {
+        "id": "88ba5986-3fbd-43d9-9a28-3596c6c9cd98",
+        "name": "Bind Media Review State",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          3584,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "update",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "IgytOGhcCMrzGabj"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "id",
+                "condition": "eq",
+                "keyValue": "={{ $json.media_row_id }}"
+              },
+              {
+                "keyName": "asset_sha256",
+                "condition": "eq",
+                "keyValue": "={{ $json.review.asset_sha256 }}"
+              },
+              {
+                "keyName": "updated_at",
+                "condition": "eq",
+                "keyValue": "={{ $json.expected_media_updated_at }}"
+              }
+            ]
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "asset_review_status": "={{ $json.asset_review_status }}",
+              "updated_at": "={{ $json.updated_at }}"
+            },
+            "schema": [],
+            "matchingColumns": []
+          },
+          "options": {}
+        },
+        "alwaysOutputData": true
+      },
+      {
+        "id": "97231611-14e2-4939-9556-ac6eb746a138",
+        "name": "Prepare Final Review Lease Release",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3808,
+          80
+        ],
+        "parameters": {
+          "jsCode": "if($input.all().filter(i=>i.json.id!=null).length!==1)throw new Error('Media changed during final review');return [{json:{action:'RELEASE',resource:'FINAL_REVIEW',claim_token:$('Acquire Final Review Lease').first().json.claim_token}}];"
+        },
+        "onError": "continueErrorOutput"
+      },
+      {
+        "id": "69a2d77f-12db-4b01-a104-9728f2be3b0f",
+        "name": "Release Final Review Lease",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          4032,
+          80
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "N0BXkwvuTWmuHomC"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        }
+      },
+      {
+        "id": "0c8b6a6d-dc60-4800-b46c-fcf01051b934",
+        "name": "Return Final Review Result",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4256,
+          80
+        ],
+        "parameters": {
+          "jsCode": "if($input.first().json.released!==true)throw new Error('Review lease conflict');const p=$('Bind Review to Exact Content and Bytes').first().json;return [{json:{reviewed:true,decision:p.review.decision,final_review_key:p.review.final_review_key,media_id:p.review.media_id,account_id:p.review.account_id,replayed:!p.write,published:false}}];"
+        }
+      },
+      {
+        "id": "25fb78ee-bb56-402f-a804-f882a929b50b",
+        "name": "Return Final Review Busy",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          896,
+          272
+        ],
+        "parameters": {
+          "jsCode": "return [{json:{reviewed:false,reason:'FINAL_REVIEW_BUSY'}}];"
+        }
+      },
+      {
+        "id": "46ad2e7d-9651-40e9-8792-0a9967eadc7d",
+        "name": "Release Rejected Final Review Claim",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3000,
+          300
+        ],
+        "parameters": {
+          "jsCode": "return [{json:{resource:'FINAL_REVIEW',action:'RELEASE',claim_token:$('Acquire Final Review Lease').first().json.claim_token}}];"
+        }
+      },
+      {
+        "id": "dd6ee705-415d-49e9-a6f0-a58762fb321d",
+        "name": "Release Invalid Review Lease",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          3250,
+          300
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "N0BXkwvuTWmuHomC"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        }
+      },
+      {
+        "id": "21d32b2c-2e5a-49fc-babb-c34945f77977",
+        "name": "Return Rejected Final Review",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3500,
+          300
+        ],
+        "parameters": {
+          "jsCode": "return [{json:{reviewed:false,reason:'FINAL_REVIEW_CONTEXT_CHANGED_OR_INELIGIBLE',lease_released:$input.first().json.released===true,published:false}}];"
+        }
+      }
+    ],
+    "connections": {
+      "Receive Request": {
+        "main": [
+          [
+            {
+              "node": "Validate Final Review Request",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate Final Review Request": {
+        "main": [
+          [
+            {
+              "node": "Acquire Final Review Lease",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Acquire Final Review Lease": {
+        "main": [
+          [
+            {
+              "node": "Final Review Lease Acquired",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Final Review Lease Acquired": {
+        "main": [
+          [
+            {
+              "node": "Read Final Review Drafts",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Return Final Review Busy",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Final Review Drafts": {
+        "main": [
+          [
+            {
+              "node": "Read Text Review Audit",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Text Review Audit": {
+        "main": [
+          [
+            {
+              "node": "Read Staged Content",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Staged Content": {
+        "main": [
+          [
+            {
+              "node": "Read Final Review Media",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Final Review Media": {
+        "main": [
+          [
+            {
+              "node": "Read Source Insights",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Source Insights": {
+        "main": [
+          [
+            {
+              "node": "Read Target Accounts",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Target Accounts": {
+        "main": [
+          [
+            {
+              "node": "Read Final Review History",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Final Review History": {
+        "main": [
+          [
+            {
+              "node": "Bind Review to Exact Content and Bytes",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Bind Review to Exact Content and Bytes": {
+        "main": [
+          [
+            {
+              "node": "New Final Review",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Release Rejected Final Review Claim",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "New Final Review": {
+        "main": [
+          [
+            {
+              "node": "Emit Final Review Record",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Conditional Media Review State",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit Final Review Record": {
+        "main": [
+          [
+            {
+              "node": "Persist Final Review",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Persist Final Review": {
+        "main": [
+          [
+            {
+              "node": "Prepare Conditional Media Review State",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Conditional Media Review State": {
+        "main": [
+          [
+            {
+              "node": "Bind Media Review State",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Bind Media Review State": {
+        "main": [
+          [
+            {
+              "node": "Prepare Final Review Lease Release",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Final Review Lease Release": {
+        "main": [
+          [
+            {
+              "node": "Release Final Review Lease",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Release Rejected Final Review Claim",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Release Final Review Lease": {
+        "main": [
+          [
+            {
+              "node": "Return Final Review Result",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Release Rejected Final Review Claim": {
+        "main": [
+          [
+            {
+              "node": "Release Invalid Review Lease",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Release Invalid Review Lease": {
+        "main": [
+          [
+            {
+              "node": "Return Rejected Final Review",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [
+      {
+        "id": "5f85171e-b98f-45c0-8935-7a6fc6f4c6df",
+        "name": "Validated Final Publication Review",
+        "nodeIds": [
+          "71de9375-256e-4db9-b4be-2698a65de312",
+          "97dec4c0-b6ba-405b-93fa-be145a0fdfb0",
+          "a8bb082d-2416-418d-b986-4f5e009476b6",
+          "3d6ffa9e-3236-4d8e-99e6-1ff273f337de",
+          "a082925b-394f-4dbb-a883-73851bbe555d",
+          "dd79b4ca-13f2-4555-82f8-aafcc7ec8975",
+          "f049881d-5324-45aa-96e3-1cf514a64e9e",
+          "468b8680-65b3-4250-9464-8a216cde4525",
+          "53a15adf-8f6e-4a4a-8581-12af54fe8fcd",
+          "1a9d08b8-cb93-4238-832a-60db04e6daee",
+          "c37ceb8a-30ce-4b4b-b7a3-da99696e6335",
+          "fba0e5e3-9e39-4cd8-806b-37ad85861e44",
+          "dc0d4042-8dfd-4377-9807-39a489a4d187",
+          "b137e5df-ea7a-4604-b313-b8d0eb084ca3",
+          "20bfe647-386b-463d-832c-94cf06c7c001",
+          "88ba5986-3fbd-43d9-9a28-3596c6c9cd98",
+          "97231611-14e2-4939-9556-ac6eb746a138",
+          "69a2d77f-12db-4b01-a104-9728f2be3b0f",
+          "0c8b6a6d-dc60-4800-b46c-fcf01051b934",
+          "25fb78ee-bb56-402f-a804-f882a929b50b",
+          "46ad2e7d-9651-40e9-8792-0a9967eadc7d",
+          "dd6ee705-415d-49e9-a6f0-a58762fb321d",
+          "21d32b2c-2e5a-49fc-babb-c34945f77977"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "id": "X6A2Wo4ANU8ZGkXF",
+  "name": "WF-30 — League Table Shake-Up Reel (Draft Only)",
+  "description": "Read-only reel storyboard generator. No video renderer or publishing. Manual trigger only.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "f7579b36-ac43-433b-b165-ddcfec822cc6",
+  "activeVersionId": null,
+  "createdAt": "2026-11-01T19:52:41.685Z",
+  "updatedAt": "2026-11-10T13:08:52.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "a9d62b1e-ded3-4f85-a82d-03e3cd500b93",
+      "name": "Manual Test Only",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7e5ae54c-b9ee-4090-8b66-8777c3305737",
+      "name": "Read Existing Data",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "zOfDyM5LURQBGcfk"
+        },
+        "returnAll": false,
+        "limit": 1000
+      }
+    },
+    {
+      "id": "d66f5c28-a446-4e8e-a6d2-86edf476f5bb",
+      "name": "Build Safe Reel Storyboard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().map(i=>i.json).filter(r=>r.standing_key&&r.team_name&&Number.isFinite(Number(r.rank_position)));if(!rows.length)return [];const byLeague={};for(const r of rows){const k=String(r.competition_id)+'_'+String(r.season_year);(byLeague[k]??=[]).push(r)}const candidates=Object.entries(byLeague).filter(([k,v])=>v.length>=5);if(!candidates.length)return [];const [league,teams]=candidates[0];teams.sort((a,b)=>Number(a.rank_position)-Number(b.rank_position));return [{json:{reel_type:'STANDINGS_PREVIEW',status:'STORYBOARD_ONLY_NOT_RENDERED',publish:false,aspect_ratio:'9:16',target_seconds:20,league,requires_previous_snapshot:true,warning:'No historical standings snapshot compared: do not claim positions changed',scenes:teams.slice(0,5).map(r=>({rank:r.rank_position,team:r.team_name,points:r.points})),cta:'Follow @leaguesroundup for table updates'}}];"
+      }
+    },
+    {
+      "id": "235bdc05-2d27-48da-b5e3-a1eb8b620e6a",
+      "name": "Build Shotstack Edit JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        280
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b=$input.first().json;const scenes=Array.isArray(b.scenes)?b.scenes:[];if(!scenes.length)return [{json:{...b,status:'NO_SCENES',publish:false}}];const shorten=(v,max=27)=>{const s=String(v??'').replace(/\\\\s+/g,' ').trim();return s.length>max?s.slice(0,max-1)+'…':s};const clips=[];const add=(text,start,length,color='#ffffff')=>clips.push({asset:{type:'title',text,style:'minimal',color,size:'small',position:'center'},start,length});add(shorten(b.hook||b.reel_type||'LEAGUES ROUNDUP',24),0,3,'#c9ff3f');scenes.slice(0,5).forEach((s,i)=>{const line=s.title?shorten(s.title,30):shorten((s.rank||'')+' '+(s.team||'')+' '+(s.points??''),30);add(line,3+i*3,3)});add('FOLLOW @LEAGUESROUNDUP',3+Math.min(scenes.length,5)*3,3,'#c9ff3f');return [{json:{...b,shotstack_edit:{timeline:{background:'#071b16',tracks:[{clips}]},output:{format:'mp4',size:{width:1080,height:1920},fps:25}},layout_constraints:{canvas:'1080x1920',safe_left:90,safe_right:90,safe_top:250,safe_bottom:400,max_title_characters:30,small_text:true},status:'READY_FOR_SANDBOX_RENDER',publish:false}}];"
+      }
+    },
+    {
+      "id": "57e778c4-300a-489e-a106-a752bd9d0ed4",
+      "name": "Shotstack Render (Enable After API Setup)",
+      "type": "@shotstack/n8n-nodes-shotstack.shotstack",
+      "typeVersion": 1,
+      "position": [
+        940,
+        280
+      ],
+      "parameters": {
+        "resource": "render",
+        "operation": "postRender",
+        "edit": "={{ JSON.stringify($json.shotstack_edit) }}"
+      },
+      "disabled": true,
+      "credentials": {
+        "shotstackApi": {
+          "id": "V6zDCer63ZY4juiX",
+          "name": "Shotstack API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Test Only": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Data": {
+      "main": [
+        [
+          {
+            "node": "Build Safe Reel Storyboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Safe Reel Storyboard": {
+      "main": [
+        [
+          {
+            "node": "Build Shotstack Edit JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Shotstack Edit JSON": {
+      "main": [
+        [
+          {
+            "node": "Shotstack Render (Enable After API Setup)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

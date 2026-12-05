@@ -1,0 +1,426 @@
+{
+  "id": "93c2vAFEAeWQFaOD",
+  "name": "TMP — Publish FA Cup results carousel (quota-guarded)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "18899419-1533-4e49-a710-8d61f2ccc27c",
+  "activeVersionId": null,
+  "createdAt": "2026-11-08T04:36:08.169Z",
+  "updatedAt": "2026-11-08T07:43:12.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "8470e600-b510-4506-b84f-6e84947c7b7e",
+      "name": "Run Publish",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "84151c19-aba2-48f9-9390-02cc6d36e4c8",
+      "name": "Read IG Publishing Quota",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://graph.instagram.com/v26.0/17841423534836858/content_publishing_limit",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "quota_usage,config"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    },
+    {
+      "id": "c3d31702-0d0d-46ad-8d3c-ebca8cc7eecc",
+      "name": "Decide By Quota",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One carousel slot. Instagram refuses at 50/24h on this account; keep the same 45 cap as WF-26.\nconst CAROUSEL = '18136665298784495';\nconst u = Number($input.first().json?.data?.[0]?.quota_usage);\nreturn [{ json: { carousel_container_id: CAROUSEL, usage: Number.isFinite(u) ? u : null, go: Number.isFinite(u) && u < 45 } }];"
+      }
+    },
+    {
+      "id": "f5be3345-7067-409d-a39f-13e5a358afe1",
+      "name": "Slot Free?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.go === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "5b87e512-c37e-4172-99a9-3f6c1d1ef245",
+      "name": "Publish Carousel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.instagram.com/v26.0/17841423534836858/media_publish",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "creation_id",
+              "value": "={{ $json.carousel_container_id }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    },
+    {
+      "id": "bdc55222-0989-4da0-85b9-509ffbb4594c",
+      "name": "Verify Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://graph.instagram.com/v26.0/' + ($json.id || 'NO_ID') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,permalink,media_type,timestamp"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    },
+    {
+      "id": "d7c13324-2de3-446e-b55f-7bbc2d89dfac",
+      "name": "Plan Queue Updates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const v = $input.first().json || {};\nconst pub = $('Publish Carousel').first().json || {};\nif (!v.id || !v.permalink) throw new Error('Carousel not published: ' + JSON.stringify({ publish: pub, verify: v }));\nconst K = [[1646800,'18136665079784495'],[1646801,'18136665085784495'],[1646805,'18136665088784495'],[1646806,'18136665106784495'],\n  [1646807,'18136665124784495'],[1646808,'18136665151784495'],[1646809,'18136665160784495'],[1646812,'18136665187784495'],\n  [1646815,'18136665208784495'],[1646816,'18136665223784495'],[1646818,'18136665241784495']];\nreturn K.map(([f, c]) => ({ json: { queue_id: 'QUEUE_FINAL_FINAL_MATCH_RESULTS_EN_' + f + '_FT', fixture_id: f, child_container_id: c, post_id: String(v.id), permalink: String(v.permalink), published_at: String(v.timestamp || new Date().toISOString()) } }));"
+      }
+    },
+    {
+      "id": "593dc1de-20b8-44c7-bdb0-6c7e4baead82",
+      "name": "Mark Queue Rows Published",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "uLmtugZdxiV2Dq1O",
+          "cachedResultName": "12_publishing_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "queue_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.queue_id }}"
+            },
+            {
+              "keyName": "queue_status",
+              "condition": "neq",
+              "keyValue": "PUBLISHED"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "queue_status": "PUBLISHED",
+            "claim_token": "",
+            "lock_expires_at": null,
+            "last_error": "",
+            "provider_container_id": "={{ $json.child_container_id }}",
+            "provider_request_id": "={{ $json.post_id }}",
+            "published_at": "={{ $json.published_at }}",
+            "updated_at": "={{ new Date().toISOString() }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6e61308a-b60b-46c1-b47a-e7be94b70f66",
+      "name": "Build Publication Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const r = $('Plan Queue Updates').all().map(i => i.json);\nconst stamp = new Date().toISOString();\nreturn [{ json: {\n  publication_id: 'PUB_CAROUSEL_RESULTS_45_20261107_LATE',\n  queue_id: r[0].queue_id,\n  content_id: 'CONTENT_DRAFT_INSIGHT_CLASS_FULLTIME_' + r[0].fixture_id + '_INSTAGRAM_en_v1',\n  media_id: '',\n  platform: 'INSTAGRAM',\n  account_id: 'INSTAGRAM_leaguesroundup',\n  platform_post_id: r[0].post_id,\n  platform_post_url: r[0].permalink,\n  publication_status: 'PUBLISHED',\n  published_at: r[0].published_at,\n  verified_at: stamp,\n  error_message: '',\n  created_at: stamp,\n  raw_json: JSON.stringify({ slot_type: 'RESULTS_LAST_HOUR', carousel_group: 'CAROUSEL_RESULTS_45_20261107_LATE_EN', split_of: null, competition_id: 45, competition_name: 'FA Cup', format: 'CAROUSEL', slides: r.length, fixture_ids: r.map(x => x.fixture_id), children: r.map(x => x.child_container_id).join(','), carousel_container_id: '18136665298784495', execution_id: $execution.id, manual_carousel: true }),\n  draft_key: 'DRAFT_INSIGHT_CLASS_FULLTIME_' + r[0].fixture_id + '_INSTAGRAM_en',\n  idempotency_key: 'PUBLISH_CAROUSEL_RESULTS_45_20261107_LATE_INSTAGRAM_leaguesroundup',\n  provider_request_id: r[0].post_id\n} }];"
+      }
+    },
+    {
+      "id": "cf08ee7c-cbd8-499b-96e0-2245358f7115",
+      "name": "Record Publication (13)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "O3O8yARWuWesw7PN",
+          "cachedResultName": "13_publications"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "publication_id": "={{ $json.publication_id }}",
+            "queue_id": "={{ $json.queue_id }}",
+            "content_id": "={{ $json.content_id }}",
+            "media_id": "={{ $json.media_id }}",
+            "platform": "={{ $json.platform }}",
+            "account_id": "={{ $json.account_id }}",
+            "platform_post_id": "={{ $json.platform_post_id }}",
+            "platform_post_url": "={{ $json.platform_post_url }}",
+            "publication_status": "={{ $json.publication_status }}",
+            "published_at": "={{ $json.published_at }}",
+            "verified_at": "={{ $json.verified_at }}",
+            "error_message": "={{ $json.error_message }}",
+            "created_at": "={{ $json.created_at }}",
+            "raw_json": "={{ $json.raw_json }}",
+            "draft_key": "={{ $json.draft_key }}",
+            "idempotency_key": "={{ $json.idempotency_key }}",
+            "provider_request_id": "={{ $json.provider_request_id }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Run Publish": {
+      "main": [
+        [
+          {
+            "node": "Read IG Publishing Quota",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read IG Publishing Quota": {
+      "main": [
+        [
+          {
+            "node": "Decide By Quota",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide By Quota": {
+      "main": [
+        [
+          {
+            "node": "Slot Free?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slot Free?": {
+      "main": [
+        [
+          {
+            "node": "Publish Carousel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Carousel": {
+      "main": [
+        [
+          {
+            "node": "Verify Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Post": {
+      "main": [
+        [
+          {
+            "node": "Plan Queue Updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Queue Updates": {
+      "main": [
+        [
+          {
+            "node": "Mark Queue Rows Published",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Queue Rows Published": {
+      "main": [
+        [
+          {
+            "node": "Build Publication Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Publication Record": {
+      "main": [
+        [
+          {
+            "node": "Record Publication (13)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

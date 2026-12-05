@@ -1,0 +1,104 @@
+{
+  "id": "LXOeg4PU85HyRJNE",
+  "name": "TEMP — Fix Vietnam vs Chinese Taipei draft name (one-shot, keep)",
+  "description": "One-shot: set PENDING PRE_MATCH draft Vietnam vs Chinese Taipei caption to International Friendlies. Leave inactive. Do not delete.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "df299be0-7297-4f08-8e0f-def8fe60fa67",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T12:16:16.706Z",
+  "updatedAt": "2026-11-30T21:29:33.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "089ecc4c-49af-4420-adcd-82c14fb7e812",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c471c493-f103-4816-8b59-e96da83f24b5",
+      "name": "Fix PRE_MATCH 1647357 caption",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "DRAFT_INSIGHT_CLASS_PRE_MATCH_1647357_INSTAGRAM_en"
+            },
+            {
+              "keyName": "approval_status",
+              "condition": "eq",
+              "keyValue": "PENDING"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "caption": "Vietnam vs Chinese Taipei | International Friendlies | Kickoff: 2026-11-11 15:00 (UTC+3).\nOfficial starting XI and bench for Vietnam vs Chinese Taipei are updated upon official pre-match release.\nStandings updated per official competition table. Share your match takeaway in the comments."
+          },
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false,
+          "schema": [
+            {
+              "id": "caption",
+              "displayName": "caption",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fix PRE_MATCH 1647357 caption",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

@@ -1,0 +1,535 @@
+{
+  "id": "t58Xz9XEWbWKybqP",
+  "name": "WF-36 — Yesterday Reels MVP (Draft Only)",
+  "description": "Manual-only Nov 4 2026 result reels: score/event validation, ranking, two storyboards and Shotstack edit JSON. No render, queue, or publishing.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "81924cc5-7a53-414d-bb94-74f77650d4f5",
+  "activeVersionId": "8b276bf4-13f0-48f1-ae6b-61fe7a8b1208",
+  "createdAt": "2026-11-05T11:27:54.658Z",
+  "updatedAt": "2026-12-01T22:34:53.133Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "Asia/Riyadh"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "a38345ec-ada7-4145-8abf-3d3143341554",
+      "name": "Manual Draft Only",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7a93021d-c1d8-425c-a5e6-48fa81567f87",
+      "name": "Read Fixtures",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "kickoff_at",
+              "condition": "like",
+              "keyValue": "={{ $now.setZone('Asia/Riyadh').minus({days:1}).toFormat('yyyy-MM-dd') + '%' }}"
+            }
+          ]
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "74f5587c-7293-4505-b457-f92f6a434108",
+      "name": "Read Match Events",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "executeOnce": false,
+      "alwaysOutputData": true,
+      "position": [
+        448,
+        -160
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "AJiefeycRN7rKKNX"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ String($json.fixture_id ?? '__none__') }}"
+            }
+          ]
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "973fe0cd-40e3-47ac-9aca-44867422c74c",
+      "name": "Read Match Statistics",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "executeOnce": false,
+      "alwaysOutputData": true,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "CCFLzChEcAtRuK5e"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ String($json.fixture_id ?? '__none__') }}"
+            }
+          ]
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "9d45d42b-300f-4c1d-9222-9c0b29065bd0",
+      "name": "Validate Rank and Build Reel Drafts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst records=n=>$(n).all().map(x=>x.json).filter(x=>x&&x.fixture_id);\nconst tz='Asia/Riyadh';\nconst today=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());\nconst date=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);\nconst localDay=s=>{try{const p=new Intl.DateTimeFormat('en-US',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(s));const get=t=>p.find(x=>x.type===t)?.value;return get('year')+'-'+get('month')+'-'+get('day')}catch{return ''}};\nconst fixtures=records('Read Fixtures').filter(f=>localDay(f.kickoff_at)===date&&['FT','AET','PEN'].includes(String(f.match_status||'').toUpperCase())&&Number.isFinite(Number(f.home_goals))&&Number.isFinite(Number(f.away_goals))&&f.home_goals!==null&&f.away_goals!==null);\nconst eventRows=records('Read Match Events'),statRows=records('Read Match Statistics');\nconst normalized=e=>[e.fixture_id,e.match_minute,e.added_time_minutes||0,e.event_type,e.event_detail,e.team_id,e.player_id].join('|');\nconst results=[];\nfor(const f of fixtures){\n const events=eventRows.filter(e=>Number(e.fixture_id)===Number(f.fixture_id)&&e.is_current!==false);\n const unique=new Map();for(const e of events){const key=normalized(e);if(!unique.has(key))unique.set(key,e)}\n const goals=[...unique.values()].filter(e=>String(e.event_type).toLowerCase()==='goal'&&!/cancelled|disallowed|missed penalty|penalty missed|penalty saved|no goal/i.test(String(e.event_detail||'')));\n const home=goals.filter(e=>String(e.team_name)===String(f.home_team_name)).length;\n const away=goals.filter(e=>String(e.team_name)===String(f.away_team_name)).length;\n const reconciled=home===Number(f.home_goals)&&away===Number(f.away_goals);\n const stats=statRows.filter(s=>Number(s.fixture_id)===Number(f.fixture_id));\n const shots=team=>stats.find(s=>s.team_name===team&&s.statistic_type==='Total Shots')?.statistic_value||null;\n const xg=team=>stats.find(s=>s.team_name===team&&s.statistic_type==='expected_goals')?.statistic_value||null;\n const big=/Liverpool|Real Madrid|Manchester City|Arsenal|Napoli|Juventus|Barcelona|Bayern|Inter|AC Milan|Porto|Dortmund/i.test(f.home_team_name+' '+f.away_team_name);\n const margin=Math.abs(Number(f.home_goals)-Number(f.away_goals));\n const total=Number(f.home_goals)+Number(f.away_goals);\n const late=goals.some(e=>Number(e.match_minute)>=80);\n const shock=Number(f.competition_id)===2?12:0;\n const importance=Math.min(100, (big?32:8)+shock+Math.min(total,10)*3+Math.min(margin,8)*4+(late?8:0));\n const upset=(/Liverpool|Real Madrid|Manchester City|Arsenal|Napoli/i.test(f.away_team_name)&&Number(f.home_goals)>Number(f.away_goals))||(/Liverpool|Real Madrid|Manchester City|Arsenal|Napoli/i.test(f.home_team_name)&&Number(f.home_goals)<Number(f.away_goals));\n const shockScore=(upset?85:0)+Math.min(margin,9)*5+Math.min(total,10)*2+(Number(f.competition_id)===2?10:0)+(late?3:0);\n const shockCategory=upset?'UPSET':margin>=5?'SCORELINE_SHOCK':total>=5?'GOAL_FEST':'NOTABLE_RESULT';\n results.push({fixture_id:Number(f.fixture_id),competition_id:Number(f.competition_id),home:f.home_team_name,away:f.away_team_name,home_goals:Number(f.home_goals),away_goals:Number(f.away_goals),events_count:events.length,unique_events:unique.size,goal_events:goals.length,reconciled,warning:reconciled?null:'GOAL_EVENTS_SCORE_MISMATCH_REQUIRES_SOURCE_REVIEW',goals:reconciled?goals.sort((a,b)=>Number(a.match_minute)-Number(b.match_minute)).map(e=>({minute:e.match_minute,team:e.team_name,player:e.player_name})):[],stats:{home_shots:shots(f.home_team_name),away_shots:shots(f.away_team_name),home_xg:xg(f.home_team_name),away_xg:xg(f.away_team_name)},importance,shockScore,shockCategory,upset_candidate:upset});\n}\nconst safe=results.filter(x=>x.reconciled);\nconst top=safe.slice().sort((a,b)=>b.importance-a.importance||a.fixture_id-b.fixture_id).slice(0,5);\nconst shocked=safe.slice().sort((a,b)=>b.shockScore-a.shockScore||b.importance-a.importance||a.fixture_id-b.fixture_id)[0];\nconst card=x=>({fixture_id:x.fixture_id,headline:x.home+' '+x.home_goals+'–'+x.away_goals+' '+x.away,subline:x.upset_candidate?'Surprise result':'Final score',facts:x.stats});\nconst packages=[];\nif(shocked)packages.push({reel_type:'BIGGEST_SHOCK',date,scenes:[{text:shocked.shockCategory==='UPSET'?'GIANTS STUNNED!':'UNBELIEVABLE SCORELINE!',seconds:3},{text:card(shocked).headline,seconds:6},{text:shocked.goals.length?'Key goal: '+shocked.goals.at(-1).player+' '+shocked.goals.at(-1).minute+'′':'FULL TIME',seconds:5},{text:'Which result shocked you most? @leaguesroundup',seconds:4}],fixture_ids:[shocked.fixture_id],selection_score:shocked.shockScore});\nif(top.length)packages.push({reel_type:'TOP_RESULTS',date,scenes:[{text:'YESTERDAY IN FOOTBALL',seconds:2},...top.map(x=>({text:card(x).headline,seconds:4})),{text:'Follow @leaguesroundup',seconds:3}],fixture_ids:top.map(x=>x.fixture_id)});\n\nconst escapeHtml=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');\nconst breakName=(v,max=24)=>{const words=String(v||'').split(/\\s+/),lines=[''];for(const word of words){const i=lines.length-1;if((lines[i]+' '+word).trim().length>max&&lines[i])lines.push(word);else lines[i]=(lines[i]+' '+word).trim()}return lines.slice(0,3).map(escapeHtml).join('<br>')};\nconst htmlScene=(p,scene,i)=>{\n const fixture=p.reel_type==='BIGGEST_SHOCK'&&i===1?results.find(x=>x.fixture_id===p.fixture_ids[0]):p.reel_type==='TOP_RESULTS'&&i>=1&&i<=5?results.find(x=>x.fixture_id===p.fixture_ids[i-1]):null;\n const inner=fixture?'<div class=\"teams\"><div>'+breakName(fixture.home)+'</div><div class=\"score\">'+fixture.home_goals+' <span>:</span> '+fixture.away_goals+'</div><div>'+breakName(fixture.away)+'</div></div><div class=\"sub\">FULL TIME  ·  '+(p.reel_type==='TOP_RESULTS'?String(i).padStart(2,'0')+' / 05':'CHAMPIONS LEAGUE')+'</div>':'<div class=\"hook\">'+escapeHtml(scene.text)+'</div>';\n return '<div class=\"card\"><div class=\"brand\">LEAGUES<span>ROUNDUP</span></div><div class=\"body\">'+inner+'</div><div class=\"footer\">@leaguesroundup · '+escapeHtml(p.date)+'</div></div>';\n};\nconst css='.card{box-sizing:border-box;width:888px;height:1100px;padding:72px 46px 66px;background:#102723;border:3px solid #315b4f;border-radius:40px;color:#fff;font-family:Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;overflow:hidden}.brand{font-size:32px;font-weight:900;letter-spacing:3px;color:#b6e56c}.brand span{color:#fff}.body{width:100%;flex:1;display:flex;align-items:center;justify-content:center}.teams{width:100%;font-size:51px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}.score{font-size:128px;line-height:1.45;color:#b6e56c;font-weight:900;white-space:nowrap}.score span{color:#fff}.sub{font-size:24px;letter-spacing:2px;margin-top:26px;color:#b6e56c}.hook{font-size:58px;font-weight:900;line-height:1.22;overflow-wrap:anywhere;max-width:790px}.footer{font-size:23px;letter-spacing:1px;color:#b6e56c}';\nconst toEdit=p=>{\n let start=0;const clips=p.scenes.map((scene,i)=>{const clip={asset:{type:'html',html:htmlScene(p,scene,i),css,width:888,height:1100,position:'center'},start,length:scene.seconds,transition:{in:'fade',out:'fade'}};start+=scene.seconds;return clip});\n return {timeline:{background:'#071B16',tracks:[{clips}]},output:{format:'mp4',size:{width:1080,height:1920},fps:25},layout_constraints:{enforced_by_html_dimensions:true,content_width_px:888,content_height_px:1100,centered_horizontal_margin_px:96,centered_vertical_margin_px:410,instagram_safe_top_px:250,instagram_safe_bottom_px:400,preview_required:true},visual_spec:{style:'animated dark editorial HTML scoreboard',accent:'#B6E56C',transitions:'fade',team_logos:'not embedded',audio:'none',shotstack_html_compatibility:'UNVERIFIED_REQUIRES_SANDBOX'}};\n};\nconst existingAssets=$('Read Existing Media Assets').all().map(i=>i.json).filter(a=>a&&Object.keys(a).length);\nconst existingKeys=new Set(existingAssets.flatMap(a=>[a.job_key,a.draft_key].filter(Boolean).map(String)));\nconst duplicateStatus=p=>{const key='LR_REEL_'+p.reel_type+'_'+date+'_v3';return {key,existing_media_match:existingKeys.has(key),checked_media_rows:existingAssets.length,scope:'11_media_assets: exact job_key/draft_key match only; not a persistent storyboard lock; content_id/raw_json not searched'}};\nreturn [{json:{workflow:'WF-36',date,publish:false,draft_only:true,render:false,upload:false,enqueue:false,fixture_count:fixtures.length,validated_count:safe.length,quarantined:results.filter(x=>!x.reconciled),ranking:results.map(x=>({fixture_id:x.fixture_id,importance:x.importance,shockScore:x.shockScore,reconciled:x.reconciled})).sort((a,b)=>b.shockScore-a.shockScore),reels:packages.map(p=>({...p,idempotency_key:duplicateStatus(p).key,duplicate_check:duplicateStatus(p),status:'STORYBOARD_DRAFT_ONLY',publish:false,shotstack_edit:toEdit(p)}))}}];\n"
+      }
+    },
+    {
+      "id": "d9583593-e87b-4215-b5d8-5e2d924286ee",
+      "name": "Read Existing Media Assets",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "executeOnce": true,
+      "position": [
+        800,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "returnAll": false,
+        "filters": {
+          "type": "or",
+          "filters": [
+            {
+              "columnName": "job_key",
+              "condition": "eq",
+              "value": "={{ 'LR_REEL_BIGGEST_SHOCK_' + $now.setZone('Asia/Riyadh').minus({days:1}).toFormat('yyyy-MM-dd') + '_v3' }}"
+            },
+            {
+              "columnName": "draft_key",
+              "condition": "eq",
+              "value": "={{ 'LR_REEL_BIGGEST_SHOCK_' + $now.setZone('Asia/Riyadh').minus({days:1}).toFormat('yyyy-MM-dd') + '_v3' }}"
+            },
+            {
+              "columnName": "job_key",
+              "condition": "eq",
+              "value": "={{ 'LR_REEL_TOP_RESULTS_' + $now.setZone('Asia/Riyadh').minus({days:1}).toFormat('yyyy-MM-dd') + '_v3' }}"
+            },
+            {
+              "columnName": "draft_key",
+              "condition": "eq",
+              "value": "={{ 'LR_REEL_TOP_RESULTS_' + $now.setZone('Asia/Riyadh').minus({days:1}).toFormat('yyyy-MM-dd') + '_v3' }}"
+            }
+          ]
+        },
+        "limit": 20
+      }
+    },
+    {
+      "id": "2c3d99e0-1a56-4457-aa74-b595cbb428de",
+      "name": "Daily 10 AM Riyadh (Not Activated)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -200,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * *"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Draft Only": {
+      "main": [
+        [
+          {
+            "node": "Read Fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Fixtures": {
+      "main": [
+        [
+          {
+            "node": "Read Match Events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Match Statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Match Statistics": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Media Assets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Media Assets": {
+      "main": [
+        [
+          {
+            "node": "Validate Rank and Build Reel Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 10 AM Riyadh (Not Activated)": {
+      "main": [
+        [
+          {
+            "node": "Read Fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false,
+  "activeVersion": {
+    "versionId": "8b276bf4-13f0-48f1-ae6b-61fe7a8b1208",
+    "name": "Updated Read Fixtures, Read Match Events, Read Match Statistics, Read Existing …",
+    "description": "Updated nodes: Read Fixtures, Read Match Events, Read Match Statistics, Read Existing Media Assets\nConnections: 1 added, 1 removed",
+    "createdAt": "2026-11-18T12:20:24.347Z",
+    "nodes": [
+      {
+        "id": "a38345ec-ada7-4145-8abf-3d3143341554",
+        "name": "Manual Draft Only",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "7a93021d-c1d8-425c-a5e6-48fa81567f87",
+        "name": "Read Fixtures",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1,
+        "position": [
+          224,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "Aj3qo0erZYZh5cEF"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "kickoff_at",
+                "condition": "like",
+                "keyValue": "={{ $now.setZone('Asia/Riyadh').minus({days:1}).toFormat('yyyy-MM-dd') + '%' }}"
+              }
+            ]
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "74f5587c-7293-4505-b457-f92f6a434108",
+        "name": "Read Match Events",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1,
+        "position": [
+          448,
+          -160
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "AJiefeycRN7rKKNX"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "fixture_id",
+                "condition": "eq",
+                "keyValue": "={{ String($json.fixture_id ?? '__none__') }}"
+              }
+            ]
+          },
+          "returnAll": true
+        },
+        "executeOnce": false,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "973fe0cd-40e3-47ac-9aca-44867422c74c",
+        "name": "Read Match Statistics",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1,
+        "position": [
+          672,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "DBeYlGzIjt2zVB1d"
+          },
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "fixture_id",
+                "condition": "eq",
+                "keyValue": "={{ String($json.fixture_id ?? '__none__') }}"
+              }
+            ]
+          },
+          "returnAll": true
+        },
+        "executeOnce": false,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "9d45d42b-300f-4c1d-9222-9c0b29065bd0",
+        "name": "Validate Rank and Build Reel Drafts",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          896,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "\nconst records=n=>$(n).all().map(x=>x.json).filter(x=>x&&x.fixture_id);\nconst tz='Asia/Riyadh';\nconst today=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());\nconst date=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);\nconst localDay=s=>{try{const p=new Intl.DateTimeFormat('en-US',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(s));const get=t=>p.find(x=>x.type===t)?.value;return get('year')+'-'+get('month')+'-'+get('day')}catch{return ''}};\nconst fixtures=records('Read Fixtures').filter(f=>localDay(f.kickoff_at)===date&&['FT','AET','PEN'].includes(String(f.match_status||'').toUpperCase())&&Number.isFinite(Number(f.home_goals))&&Number.isFinite(Number(f.away_goals))&&f.home_goals!==null&&f.away_goals!==null);\nconst eventRows=records('Read Match Events'),statRows=records('Read Match Statistics');\nconst normalized=e=>[e.fixture_id,e.match_minute,e.added_time_minutes||0,e.event_type,e.event_detail,e.team_id,e.player_id].join('|');\nconst results=[];\nfor(const f of fixtures){\n const events=eventRows.filter(e=>Number(e.fixture_id)===Number(f.fixture_id)&&e.is_current!==false);\n const unique=new Map();for(const e of events){const key=normalized(e);if(!unique.has(key))unique.set(key,e)}\n const goals=[...unique.values()].filter(e=>String(e.event_type).toLowerCase()==='goal'&&!/cancelled|disallowed|missed penalty|penalty missed|penalty saved|no goal/i.test(String(e.event_detail||'')));\n const home=goals.filter(e=>String(e.team_name)===String(f.home_team_name)).length;\n const away=goals.filter(e=>String(e.team_name)===String(f.away_team_name)).length;\n const reconciled=home===Number(f.home_goals)&&away===Number(f.away_goals);\n const stats=statRows.filter(s=>Number(s.fixture_id)===Number(f.fixture_id));\n const shots=team=>stats.find(s=>s.team_name===team&&s.statistic_type==='Total Shots')?.statistic_value||null;\n const xg=team=>stats.find(s=>s.team_name===team&&s.statistic_type==='expected_goals')?.statistic_value||null;\n const big=/Liverpool|Real Madrid|Manchester City|Arsenal|Napoli|Juventus|Barcelona|Bayern|Inter|AC Milan|Porto|Dortmund/i.test(f.home_team_name+' '+f.away_team_name);\n const margin=Math.abs(Number(f.home_goals)-Number(f.away_goals));\n const total=Number(f.home_goals)+Number(f.away_goals);\n const late=goals.some(e=>Number(e.match_minute)>=80);\n const shock=Number(f.competition_id)===2?12:0;\n const importance=Math.min(100, (big?32:8)+shock+Math.min(total,10)*3+Math.min(margin,8)*4+(late?8:0));\n const upset=(/Liverpool|Real Madrid|Manchester City|Arsenal|Napoli/i.test(f.away_team_name)&&Number(f.home_goals)>Number(f.away_goals))||(/Liverpool|Real Madrid|Manchester City|Arsenal|Napoli/i.test(f.home_team_name)&&Number(f.home_goals)<Number(f.away_goals));\n const shockScore=(upset?85:0)+Math.min(margin,9)*5+Math.min(total,10)*2+(Number(f.competition_id)===2?10:0)+(late?3:0);\n const shockCategory=upset?'UPSET':margin>=5?'SCORELINE_SHOCK':total>=5?'GOAL_FEST':'NOTABLE_RESULT';\n results.push({fixture_id:Number(f.fixture_id),competition_id:Number(f.competition_id),home:f.home_team_name,away:f.away_team_name,home_goals:Number(f.home_goals),away_goals:Number(f.away_goals),events_count:events.length,unique_events:unique.size,goal_events:goals.length,reconciled,warning:reconciled?null:'GOAL_EVENTS_SCORE_MISMATCH_REQUIRES_SOURCE_REVIEW',goals:reconciled?goals.sort((a,b)=>Number(a.match_minute)-Number(b.match_minute)).map(e=>({minute:e.match_minute,team:e.team_name,player:e.player_name})):[],stats:{home_shots:shots(f.home_team_name),away_shots:shots(f.away_team_name),home_xg:xg(f.home_team_name),away_xg:xg(f.away_team_name)},importance,shockScore,shockCategory,upset_candidate:upset});\n}\nconst safe=results.filter(x=>x.reconciled);\nconst top=safe.slice().sort((a,b)=>b.importance-a.importance||a.fixture_id-b.fixture_id).slice(0,5);\nconst shocked=safe.slice().sort((a,b)=>b.shockScore-a.shockScore||b.importance-a.importance||a.fixture_id-b.fixture_id)[0];\nconst card=x=>({fixture_id:x.fixture_id,headline:x.home+' '+x.home_goals+'–'+x.away_goals+' '+x.away,subline:x.upset_candidate?'Surprise result':'Final score',facts:x.stats});\nconst packages=[];\nif(shocked)packages.push({reel_type:'BIGGEST_SHOCK',date,scenes:[{text:shocked.shockCategory==='UPSET'?'GIANTS STUNNED!':'UNBELIEVABLE SCORELINE!',seconds:3},{text:card(shocked).headline,seconds:6},{text:shocked.goals.length?'Key goal: '+shocked.goals.at(-1).player+' '+shocked.goals.at(-1).minute+'′':'FULL TIME',seconds:5},{text:'Which result shocked you most? @leaguesroundup',seconds:4}],fixture_ids:[shocked.fixture_id],selection_score:shocked.shockScore});\nif(top.length)packages.push({reel_type:'TOP_RESULTS',date,scenes:[{text:'YESTERDAY IN FOOTBALL',seconds:2},...top.map(x=>({text:card(x).headline,seconds:4})),{text:'Follow @leaguesroundup',seconds:3}],fixture_ids:top.map(x=>x.fixture_id)});\n\nconst escapeHtml=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');\nconst breakName=(v,max=24)=>{const words=String(v||'').split(/\\s+/),lines=[''];for(const word of words){const i=lines.length-1;if((lines[i]+' '+word).trim().length>max&&lines[i])lines.push(word);else lines[i]=(lines[i]+' '+word).trim()}return lines.slice(0,3).map(escapeHtml).join('<br>')};\nconst htmlScene=(p,scene,i)=>{\n const fixture=p.reel_type==='BIGGEST_SHOCK'&&i===1?results.find(x=>x.fixture_id===p.fixture_ids[0]):p.reel_type==='TOP_RESULTS'&&i>=1&&i<=5?results.find(x=>x.fixture_id===p.fixture_ids[i-1]):null;\n const inner=fixture?'<div class=\"teams\"><div>'+breakName(fixture.home)+'</div><div class=\"score\">'+fixture.home_goals+' <span>:</span> '+fixture.away_goals+'</div><div>'+breakName(fixture.away)+'</div></div><div class=\"sub\">FULL TIME  ·  '+(p.reel_type==='TOP_RESULTS'?String(i).padStart(2,'0')+' / 05':'CHAMPIONS LEAGUE')+'</div>':'<div class=\"hook\">'+escapeHtml(scene.text)+'</div>';\n return '<div class=\"card\"><div class=\"brand\">LEAGUES<span>ROUNDUP</span></div><div class=\"body\">'+inner+'</div><div class=\"footer\">@leaguesroundup · '+escapeHtml(p.date)+'</div></div>';\n};\nconst css='.card{box-sizing:border-box;width:888px;height:1100px;padding:72px 46px 66px;background:#102723;border:3px solid #315b4f;border-radius:40px;color:#fff;font-family:Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;overflow:hidden}.brand{font-size:32px;font-weight:900;letter-spacing:3px;color:#b6e56c}.brand span{color:#fff}.body{width:100%;flex:1;display:flex;align-items:center;justify-content:center}.teams{width:100%;font-size:51px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}.score{font-size:128px;line-height:1.45;color:#b6e56c;font-weight:900;white-space:nowrap}.score span{color:#fff}.sub{font-size:24px;letter-spacing:2px;margin-top:26px;color:#b6e56c}.hook{font-size:58px;font-weight:900;line-height:1.22;overflow-wrap:anywhere;max-width:790px}.footer{font-size:23px;letter-spacing:1px;color:#b6e56c}';\nconst toEdit=p=>{\n let start=0;const clips=p.scenes.map((scene,i)=>{const clip={asset:{type:'html',html:htmlScene(p,scene,i),css,width:888,height:1100,position:'center'},start,length:scene.seconds,transition:{in:'fade',out:'fade'}};start+=scene.seconds;return clip});\n return {timeline:{background:'#071B16',tracks:[{clips}]},output:{format:'mp4',size:{width:1080,height:1920},fps:25},layout_constraints:{enforced_by_html_dimensions:true,content_width_px:888,content_height_px:1100,centered_horizontal_margin_px:96,centered_vertical_margin_px:410,instagram_safe_top_px:250,instagram_safe_bottom_px:400,preview_required:true},visual_spec:{style:'animated dark editorial HTML scoreboard',accent:'#B6E56C',transitions:'fade',team_logos:'not embedded',audio:'none',shotstack_html_compatibility:'UNVERIFIED_REQUIRES_SANDBOX'}};\n};\nconst existingAssets=$('Read Existing Media Assets').all().map(i=>i.json).filter(a=>a&&Object.keys(a).length);\nconst existingKeys=new Set(existingAssets.flatMap(a=>[a.job_key,a.draft_key].filter(Boolean).map(String)));\nconst duplicateStatus=p=>{const key='LR_REEL_'+p.reel_type+'_'+date+'_v3';return {key,existing_media_match:existingKeys.has(key),checked_media_rows:existingAssets.length,scope:'11_media_assets: exact job_key/draft_key match only; not a persistent storyboard lock; content_id/raw_json not searched'}};\nreturn [{json:{workflow:'WF-36',date,publish:false,draft_only:true,render:false,upload:false,enqueue:false,fixture_count:fixtures.length,validated_count:safe.length,quarantined:results.filter(x=>!x.reconciled),ranking:results.map(x=>({fixture_id:x.fixture_id,importance:x.importance,shockScore:x.shockScore,reconciled:x.reconciled})).sort((a,b)=>b.shockScore-a.shockScore),reels:packages.map(p=>({...p,idempotency_key:duplicateStatus(p).key,duplicate_check:duplicateStatus(p),status:'STORYBOARD_DRAFT_ONLY',publish:false,shotstack_edit:toEdit(p)}))}}];\n"
+        }
+      },
+      {
+        "id": "d9583593-e87b-4215-b5d8-5e2d924286ee",
+        "name": "Read Existing Media Assets",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1,
+        "position": [
+          800,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "IgytOGhcCMrzGabj"
+          },
+          "returnAll": false,
+          "filters": {
+            "type": "or",
+            "filters": [
+              {
+                "columnName": "job_key",
+                "condition": "eq",
+                "value": "={{ 'LR_REEL_BIGGEST_SHOCK_' + $now.setZone('Asia/Riyadh').minus({days:1}).toFormat('yyyy-MM-dd') + '_v3' }}"
+              },
+              {
+                "columnName": "draft_key",
+                "condition": "eq",
+                "value": "={{ 'LR_REEL_BIGGEST_SHOCK_' + $now.setZone('Asia/Riyadh').minus({days:1}).toFormat('yyyy-MM-dd') + '_v3' }}"
+              },
+              {
+                "columnName": "job_key",
+                "condition": "eq",
+                "value": "={{ 'LR_REEL_TOP_RESULTS_' + $now.setZone('Asia/Riyadh').minus({days:1}).toFormat('yyyy-MM-dd') + '_v3' }}"
+              },
+              {
+                "columnName": "draft_key",
+                "condition": "eq",
+                "value": "={{ 'LR_REEL_TOP_RESULTS_' + $now.setZone('Asia/Riyadh').minus({days:1}).toFormat('yyyy-MM-dd') + '_v3' }}"
+              }
+            ]
+          },
+          "limit": 20
+        },
+        "executeOnce": true
+      },
+      {
+        "id": "2c3d99e0-1a56-4457-aa74-b595cbb428de",
+        "name": "Daily 10 AM Riyadh (Not Activated)",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          -200,
+          200
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "cronExpression",
+                "expression": "0 10 * * *"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "connections": {
+      "Manual Draft Only": {
+        "main": [
+          [
+            {
+              "node": "Read Fixtures",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Fixtures": {
+        "main": [
+          [
+            {
+              "node": "Read Match Events",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Read Match Statistics",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Match Statistics": {
+        "main": [
+          [
+            {
+              "node": "Read Existing Media Assets",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Existing Media Assets": {
+        "main": [
+          [
+            {
+              "node": "Validate Rank and Build Reel Drafts",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Daily 10 AM Riyadh (Not Activated)": {
+        "main": [
+          [
+            {
+              "node": "Read Fixtures",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": []
+  }
+}

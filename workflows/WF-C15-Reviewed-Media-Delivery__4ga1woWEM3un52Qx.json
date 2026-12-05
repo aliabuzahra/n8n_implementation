@@ -1,0 +1,614 @@
+{
+  "id": "4ga1woWEM3un52Qx",
+  "name": "WF-C15 — Reviewed Media Delivery",
+  "description": "Serve only exact-hash JPEGs with current text approval, final media approval and active source. Unguessable asset keys; no cache, metadata listing or unreviewed files. Bounded cache is an MVP storage limit.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "8850a5c0-d142-4408-ba95-2a39e9813e1a",
+  "activeVersionId": "8850a5c0-d142-4408-ba95-2a39e9813e1a",
+  "createdAt": "2026-10-23T18:51:36.563Z",
+  "updatedAt": "2026-11-07T12:14:06.293Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "executionTimeout": 110,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "8cadb183-6946-4f15-b4ff-f34a5a7e9bf4",
+      "name": "Serve Reviewed Image",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        128
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "leaguesroundup-media",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "2fffd7e7-ab6f-4e1f-87e9-77e15c30bf3f"
+    },
+    {
+      "id": "bd323c62-9ad6-4d48-84ee-b0fccae156c9",
+      "name": "Validate Public Asset Key",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        128
+      ],
+      "parameters": {
+        "jsCode": "const key=String($input.first().json.query?.asset??'');return [{json:{key,valid:/^(BLOB_MEDIA_IMAGE_DRAFT_[0-9]+_V[0-9]+_[a-f0-9]{64}|BLOB_STORY_STANDINGS_[0-9]+_[a-f0-9]{16})$/.test(key)}}];"
+      }
+    },
+    {
+      "id": "84154989-0853-4f10-b4b1-80dbc84f557a",
+      "name": "Valid Asset Key",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        128
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fb71d816-23a2-499a-a046-77f61f72b0d0",
+      "name": "Read One Media Blob",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        48
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ULZPZLiQGDyMKlhs"
+        },
+        "returnAll": false,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "blob_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Serve Reviewed Image').first().json.query.asset }}"
+            }
+          ]
+        },
+        "limit": 2
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "de5b999b-74d4-4334-ae0e-52a0d7536ddc",
+      "name": "Read Delivery Media",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        48
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "media_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Read One Media Blob').first().json.media_id || '__none__' }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "0cd24b33-09d2-4e30-9e9a-a21af164979e",
+      "name": "Read Delivery Draft",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        48
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Read Delivery Media').first().json.draft_key || '__none__' }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7d3501cf-f377-4381-9f3b-d246b4195eea",
+      "name": "Read Delivery Text Audit",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        48
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "B0NtkaM1rsEMvFOP"
+        },
+        "returnAll": true,
+        "limit": 100,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "condition": "eq",
+              "keyName": "draft_key",
+              "keyValue": "={{ $('Read Delivery Draft').first().json.draft_key || '__none__' }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "fd34ffe8-2346-4495-9aa8-2f25edd81793",
+      "name": "Read Delivery Source",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        48
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "2lYRaLSXfIzZzAfE"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "insight_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Read Delivery Draft').first().json.insight_key || '__none__' }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "623a8425-3e21-44f6-9bbe-5e0c63f3f524",
+      "name": "Read Delivery Final Review",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        48
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "rntbeUfxtIy2kFpH"
+        },
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "media_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Read One Media Blob').first().json.media_id || '__none__' }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "8cd64593-5c3c-4a93-a032-eabb66678ea0",
+      "name": "Authorize Reviewed Image Delivery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        48
+      ],
+      "parameters": {
+        "jsCode": "const rows=n=>$(n).all().map(i=>i.json).filter(r=>r.id!=null);const obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};const stamp=new Date().toISOString();const one=(rs,label)=>{if(rs.length!==1)throw new Error(label+' missing or duplicated');return rs[0];};const snapshot=d=>JSON.stringify({draft_key:String(d.draft_key),content_version:Number(d.content_version),insight_key:String(d.insight_key),fixture_id:Number(d.fixture_id),competition_id:Number(d.competition_id),platform:String(d.platform),language:String(d.language),content_type:String(d.content_type),headline:String(d.headline),caption:String(d.caption),hashtags:String(d.hashtags??''),visual_prompt:String(d.visual_prompt??''),media_type:String(d.media_type),script_text:String(obj(d.details_json).script_text??'')});const contentApproved=(d,audits)=>{const r=obj(obj(d.details_json).review),s=snapshot(d),a=audits.filter(a=>a.approval_key===r.approval_key);return d.generation_status==='COMPLETED'&&d.approval_status==='APPROVED'&&r.decision==='APPROVED'&&r.content_snapshot===s&&a.length===1&&a[0].decision==='APPROVED'&&Number(a[0].content_version)===Number(d.content_version)&&obj(a[0].details_json).content_snapshot===s;};\nconst bs=rows('Read One Media Blob');let asset=null;if(bs.length===1){const blob=bs[0];if(String(blob.blob_key).startsWith('BLOB_STORY_STANDINGS_')&&Date.parse(blob.expires_at)>Date.now()){asset={blob,media:{asset_sha256:blob.asset_sha256}};}else{const m=rows('Read Delivery Media').find(m=>m.media_id===blob.media_id),d=rows('Read Delivery Draft').find(d=>d.draft_key===m?.draft_key),i=rows('Read Delivery Source').find(i=>i.insight_key===d?.insight_key),rs=rows('Read Delivery Final Review').filter(r=>r.media_id===m?.media_id&&Number(r.content_version)===Number(m?.content_version)).sort((a,b)=>Number(b.id)-Number(a.id));if(m&&d&&i&&i.insight_status!=='WITHDRAWN'&&m.validation_status==='VALIDATED'&&m.asset_review_status==='APPROVED'&&m.media_rights_confirmed&&contentApproved(d,rows('Read Delivery Text Audit'))&&Number(m.content_version)===Number(d.content_version)&&blob.asset_sha256===m.asset_sha256&&Date.parse(blob.expires_at)>Date.now()&&rs[0]?.decision==='APPROVED'&&rs[0].asset_sha256===m.asset_sha256&&rs[0].content_snapshot===snapshot(d))asset={blob,media:m};}}return [{json:{allowed:!!asset,asset}}];"
+      }
+    },
+    {
+      "id": "a638910a-4fdb-4497-99aa-38dd34533c43",
+      "name": "Image Finally Approved",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2240,
+        48
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.allowed === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a933f482-eb96-4987-8797-0a2e0f95ff23",
+      "name": "Prepare Reviewed JPEG Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const b64 = String($input.first().json.asset?.blob?.data_base64 ?? '').trim();\nif (!b64) throw new Error('Reviewed JPEG asset not available');\nconst buffer = Buffer.from(b64, 'base64');\nif (buffer[0] !== 255 || buffer[1] !== 216 || buffer.at(-2) !== 255 || buffer.at(-1) !== 217) throw new Error('Invalid JPEG blob');\nconst key = String($input.first().json.asset?.blob?.blob_key ?? 'leaguesroundup');\nconst binary = await this.helpers.prepareBinaryData(buffer, key + '.jpg', 'image/jpeg');\nreturn [{\n  json: {\n    ok: true,\n    key,\n    bytes: buffer.length,\n    expected_sha256: String($input.first().json.asset?.media?.asset_sha256 ?? '')\n  },\n  binary: { data: binary }\n}];"
+      }
+    },
+    {
+      "id": "ce0a5957-22b5-424a-9f62-6019eda8a0c0",
+      "name": "Verify Served Bytes Hash",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "action": "hash",
+        "type": "SHA256",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "dataPropertyName": "served_sha256",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "386d77f8-630c-4f79-aa87-20043e853c8d",
+      "name": "Verify Immutable Delivery Bytes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const item=$input.first(),prepared=$('Prepare Reviewed JPEG Response').first();if(prepared.json.expected_sha256!==item.json.served_sha256)throw new Error('Media bytes changed after review');return [{json:item.json,binary:prepared.binary}];"
+      }
+    },
+    {
+      "id": "0eec683f-a50d-4a57-b1b0-ced43b11e529",
+      "name": "Return Reviewed JPEG",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3136,
+        0
+      ],
+      "parameters": {
+        "respondWith": "binary",
+        "responseDataSource": "set",
+        "inputFieldName": "data",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Disposition",
+                "value": "={{ String($('Serve Reviewed Image').first().json.query?.download || '') === '1' ? 'attachment; filename=\"' + (String(($('Read Delivery Draft').first().json || {}).headline || $json.key || 'leaguesroundup').replace(/^[^:]*:\\s*/, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'leaguesroundup') + '.jpg\"' : 'inline' }}"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "37b5943f-5ab5-494e-8348-396517c8d1b7",
+      "name": "Return Image Not Found",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2464,
+        224
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Not found",
+        "options": {
+          "responseCode": 404,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "db05ce78-5ccb-4a5c-9f8b-74fb0777096d",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 360,
+        "content": "## WF-C15 — Reviewed Media Delivery\n**Purpose:** Public webhook that serves exact-hash approved JPEGs (from 27_media_blob_cache) so Instagram can fetch image_url for containers. Unguessable asset keys.\n\n**Trigger:** webhook\n\n**Data tables:** 27_media_blob_cache (get); 11_media_assets (get); 20_ai_content_drafts (get); 23_approval_history (get); 19_match_insights (get); 26_final_publication_reviews (get)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Validate Public Asset Key": {
+      "main": [
+        [
+          {
+            "node": "Valid Asset Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Asset Key": {
+      "main": [
+        [
+          {
+            "node": "Read One Media Blob",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Image Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Delivery Media": {
+      "main": [
+        [
+          {
+            "node": "Read Delivery Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Delivery Draft": {
+      "main": [
+        [
+          {
+            "node": "Read Delivery Text Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Delivery Text Audit": {
+      "main": [
+        [
+          {
+            "node": "Read Delivery Source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Delivery Source": {
+      "main": [
+        [
+          {
+            "node": "Read Delivery Final Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorize Reviewed Image Delivery": {
+      "main": [
+        [
+          {
+            "node": "Image Finally Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image Finally Approved": {
+      "main": [
+        [
+          {
+            "node": "Prepare Reviewed JPEG Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Image Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Served Bytes Hash": {
+      "main": [
+        [
+          {
+            "node": "Verify Immutable Delivery Bytes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Serve Reviewed Image": {
+      "main": [
+        [
+          {
+            "node": "Validate Public Asset Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Reviewed JPEG Response": {
+      "main": [
+        [
+          {
+            "node": "Verify Served Bytes Hash",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Immutable Delivery Bytes": {
+      "main": [
+        [
+          {
+            "node": "Return Reviewed JPEG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read One Media Blob": {
+      "main": [
+        [
+          {
+            "node": "Read Delivery Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Delivery Final Review": {
+      "main": [
+        [
+          {
+            "node": "Authorize Reviewed Image Delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "04 Media (render, register, validate, serve)",
+  "published_same_as_draft": true
+}

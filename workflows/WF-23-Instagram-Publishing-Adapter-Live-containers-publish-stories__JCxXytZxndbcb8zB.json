@@ -1,0 +1,2000 @@
+{
+  "id": "JCxXytZxndbcb8zB",
+  "name": "WF-23 — Instagram Publishing Adapter (Live: containers, publish, stories)",
+  "description": "LIVE Instagram adapter called by WF-26: phase 1 creates containers, phase 2 publishes posts, carousels and stories and writes results to 12_publishing_queue. Claim-protected; retries never re-send media_publish.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "bfaa3934-c025-4c15-bd98-75cfe5338475",
+  "activeVersionId": "bfaa3934-c025-4c15-bd98-75cfe5338475",
+  "createdAt": "2026-10-23T18:46:51.344Z",
+  "updatedAt": "2026-11-30T20:47:23.407Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 240,
+    "callerPolicy": "workflowsFromSameOwner",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "96051d2d-cd2e-4838-897e-d5174ba23c5a",
+      "name": "Receive Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$input.first().json,action=String(d.action??'ANALYTICS').toUpperCase(),queueId=String(d.queue_id??'AUTO_NEXT');\nif(!['PREFLIGHT','DRY_RUN','LIVE','ANALYTICS','PUBLISH_STORY'].includes(action))throw new Error('Unsupported Instagram action');\nif((action==='DRY_RUN'||action==='LIVE')&&!queueId)throw new Error('queue_id required');\nconst delayMs=Math.min(120000,Math.max(0,Number(d.delay_before_ms??0)||0));\nif(action==='LIVE'&&delayMs>0)await new Promise(res=>setTimeout(res,delayMs));\nif(action==='ANALYTICS')return [{json:{action:'ANALYTICS',queue_id:'NONE',preflight:true,target_post_id:String(d.post_id??'17913590538545621'),max_trial_posts:3,http1_method:'GET',http1_url:'https://graph.instagram.com/v26.0/17841423534836858/media',http1_qname:'fields',http1_qval:'id,like_count,comments_count,media_type,permalink,timestamp,username'}}];\nif(action==='PUBLISH_STORY'){\n  const imageUrl=String(d.image_url??'').trim();\n  if(!imageUrl)throw new Error('image_url required for PUBLISH_STORY');\n  return [{json:{action:'PUBLISH_STORY',queue_id:'NONE',preflight:true,tracker_row_id:Number(d.tracker_row_id??0),tracker_status:String(d.tracker_status??'PUBLISHED'),image_url:imageUrl,competition_id:Number(d.competition_id??0),standings_hash:String(d.standings_hash??''),media_id:String(d.media_id??''),http1_method:'POST',http1_url:'https://graph.instagram.com/v26.0/17841423534836858/media?media_type=STORIES',http1_qname:'image_url',http1_qval:imageUrl}}];\n}\nreturn [{json:{\n  action,\n  queue_id:queueId,\n  is_carousel_item:d.is_carousel_item===true,\n  carousel_publish_all:d.carousel_publish_all===true,\n  children:String(d.children??'').trim(),\n  carousel_caption:String(d.carousel_caption??'').trim(),\n  caption_override:String(d.caption_override??'').trim(),\n  delay_before_ms:delayMs,\n  slot_type:String(d.slot_type??''),\n  carousel_group:String(d.carousel_group??''),\n  slide_index:Number(d.slide_index??0),\n  preflight:action==='PREFLIGHT',\n  max_trial_posts:3,\n  http1_method:'GET',\n  http1_url:'https://graph.instagram.com/me',\n  http1_qname:'fields',\n  http1_qval:'id,user_id,username,account_type'\n}}];"
+      },
+      "id": "39d8ede0-e1ce-49f7-a3ff-d77b0950809b",
+      "name": "Validate Instagram Adapter Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.preflight === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e73a790f-89d5-4f48-82e1-fe99ad73253a",
+      "name": "Read Only Connection Check",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "method": "={{ $json.http1_method ?? 'GET' }}",
+        "url": "={{ $json.http1_url ?? 'https://graph.instagram.com/me' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "={{ $json.http1_qname ?? 'fields' }}",
+              "value": "={{ $json.http1_qval ?? 'id,user_id,username,account_type' }}"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "02d01d4d-a1a5-426e-aa91-def081fd17cd",
+      "name": "Read Instagram Account Identity",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        0
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const req=$('Validate Instagram Adapter Request').first().json;\nconst r=$input.first().json;\nif(req.action==='ANALYTICS'){\n  return [{json:{mode:'ANALYTICS',media_response:r,http2_method:'GET',http2_url:'https://graph.instagram.com/v26.0/17841423534836858/stories',http2_qname:'fields',http2_qval:'id,media_type,media_url,permalink,timestamp,username'}}];\n}\nif(req.action==='PUBLISH_STORY'){\n  const cid=String(r.id??'');\n  if(r.error||!cid)throw new Error('Instagram STORY container creation failed: '+JSON.stringify(r));\n  await new Promise(res=>setTimeout(res,4500));\n  return [{json:{mode:'PUBLISH_STORY',container_id:cid,competition_id:req.competition_id,standings_hash:req.standings_hash,media_id:req.media_id,http2_method:'POST',http2_url:'https://graph.instagram.com/v26.0/17841423534836858/media_publish',http2_qname:'creation_id',http2_qval:cid}}];\n}\nif(req.preflight===true){\n  if(r.error||r.username!=='leaguesroundup'||String(r.user_id??r.id)!=='17841423534836858')throw new Error('Instagram credential identity mismatch');\n  return [{json:{mode:'PREFLIGHT',username:r.username,platform_account_id:String(r.user_id??r.id),http2_method:'GET',http2_url:'https://graph.instagram.com/v26.0/17841423534836858/content_publishing_limit',http2_qname:'fields',http2_qval:'quota_usage,config'}}];\n}\nconst ctx=$('Record Dry Run Without Social Requests').first().json;\nif(ctx.is_live_execution!==true){\n  return [{json:{...ctx,http2_method:'GET',http2_url:'https://graph.instagram.com/v26.0/17841423534836858/content_publishing_limit',http2_qname:'fields',http2_qval:'quota_usage,config'}}];\n}\n// 2026-11-30: a container-creation rejection (no container id) can never produce a post, because media_publish\n// needs a creation_id. Return it as a safe, retryable rejection instead of throwing (throwing left the row stuck in\n// PUBLISHING and WF-25 later quarantined it as UNKNOWN, so the post was silently lost).\nconst LIMIT_GET={http2_method:'GET',http2_url:'https://graph.instagram.com/v26.0/17841423534836858/content_publishing_limit',http2_qname:'fields',http2_qval:'quota_usage,config'};\nif(ctx.live_phase==='CREATE_CONTAINER'){\n  const cid=String(r.id??'');\n  if(r.error||!/^\\d+$/.test(cid))return [{json:{...ctx,create_rejected:true,create_error:r.error||{message:'MISSING_CONTAINER_ID',response:r},...LIMIT_GET}}];\n  await new Promise(res=>setTimeout(res,1800));\n  return [{json:{...ctx,container_id:cid,http2_method:'GET',http2_url:'https://graph.instagram.com/v26.0/'+cid,http2_qname:'fields',http2_qval:'status_code,status'}}];\n}\nif(ctx.live_phase==='CAROUSEL_CREATE_AND_PUBLISH'){\n  const cid=String(r.id??'');\n  if(r.error||!/^\\d+$/.test(cid))return [{json:{...ctx,create_rejected:true,create_error:r.error||{message:'MISSING_CAROUSEL_CONTAINER_ID',response:r},...LIMIT_GET}}];\n  await new Promise(res=>setTimeout(res,4500));\n  return [{json:{...ctx,container_id:cid,http2_method:'POST',http2_url:'https://graph.instagram.com/v26.0/17841423534836858/media_publish',http2_qname:'creation_id',http2_qval:cid}}];\n}\nif(ctx.live_phase==='PUBLISH_CONTAINER'){\n  const mid=String(r.id??'');\n  // 2026-11-08: Instagram's publishing limit (code 9 / 2207042) means nothing was posted. Hand back a refusal so\n  // the queue row returns to QUEUED (container kept) instead of staying stuck in PUBLISHING.\n  if(r.error&&Number(r.error.code)===9&&Number(r.error.error_subcode)===2207042){\n    return [{json:{...ctx,limit_refused:true,refuse_error:r.error,http2_method:'GET',http2_url:'https://graph.instagram.com/v26.0/17841423534836858/content_publishing_limit',http2_qname:'fields',http2_qval:'quota_usage,config'}}];\n  }\n  // 2026-11-30: 9007 / 2207027 = container not ready. Instagram rejects media_publish before posting; keep the\n  // container and return the row to QUEUED (same safe path as the publishing-limit refusal).\n  if(r.error&&(Number(r.error.code)===9007||Number(r.error.error_subcode)===2207027)){\n    return [{json:{...ctx,limit_refused:true,not_ready_refused:true,refuse_error:r.error,...LIMIT_GET}}];\n  }\n  if(r.error||!mid) return [{json:{...ctx,publish_unknown:true,publish_error:r.error||{message:'MISSING_MEDIA_ID'},http2_method:'GET',http2_url:'https://graph.instagram.com/v26.0/'+ctx.container_id,http2_qname:'fields',http2_qval:'id,status_code,status'}}];\n  await new Promise(res=>setTimeout(res,2500));\n  return [{json:{...ctx,external_post_id:mid,http2_method:'GET',http2_url:'https://graph.instagram.com/v26.0/'+mid,http2_qname:'fields',http2_qval:'id,permalink,media_type,timestamp,username'}}];\n}\nthrow new Error('Unexpected live_phase in Validate leaguesroundup Identity');"
+      },
+      "id": "b0ed480b-bfaf-48d8-844d-e703412e099f",
+      "name": "Validate leaguesroundup Identity",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "={{ $json.http2_method ?? 'GET' }}",
+        "url": "={{ $json.http2_url ?? 'https://graph.instagram.com/17841423534836858/content_publishing_limit' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "={{ $json.http2_qname ?? 'fields' }}",
+              "value": "={{ $json.http2_qval ?? 'quota_usage,config' }}"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "44255cfa-3fe1-431b-a133-31cecd2784f1",
+      "name": "Read Instagram Publishing Limit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        0
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const req=$('Validate Instagram Adapter Request').first().json;\nconst q=$('Preserve Publish Response').first().json;\nconst v=$('Validate leaguesroundup Identity').first().json;\nif(req.action==='ANALYTICS'){\n  return [{json:{row_id:0,claimed_status:'NONE',claim_token:'NONE',queue_status:'NONE',last_error:'',provider_container_id:'',provider_request_id:'',published_at:null,details_json:'{}',updated_at:new Date().toISOString(),is_live_execution:false,mode:'ANALYTICS',target_post_id:req.target_post_id,media_response:v.media_response,insights_response:q}}];\n}\nif(req.action==='PUBLISH_STORY'){\n  const mid=String(q.id??'');\n  if(q.error||!mid)throw new Error('Instagram STORY media_publish failed: '+JSON.stringify(q));\n  const now=new Date().toISOString();\n  return [{json:{row_id:Number(req.tracker_row_id||0),claimed_status:String(req.tracker_status||'PUBLISHED'),claim_token:'',queue_status:'PUBLISHED',last_error:'',provider_container_id:v.container_id,provider_request_id:mid,published_at:now,details_json:JSON.stringify({mode:'PUBLISH_STORY',competition_id:req.competition_id,standings_hash:req.standings_hash,media_id:req.media_id,container_id:v.container_id,platform_post_id:mid,published_at:now}),updated_at:now,is_live_execution:false,mode:'PUBLISH_STORY',competition_id:req.competition_id,standings_hash:req.standings_hash,media_id:req.media_id,container_id:v.container_id,platform_post_id:mid,published_at:now}}];\n}\nif(req.preflight===true){\n  const ok=!q.error&&Array.isArray(q.data);\n  return [{json:{row_id:0,claimed_status:'NONE',claim_token:'NONE',queue_status:'NONE',last_error:'',provider_container_id:'',provider_request_id:'',published_at:null,details_json:'{}',updated_at:new Date().toISOString(),is_live_execution:false,username:v.username,platform_account_id:v.platform_account_id,identity_verified:true,publishing_limit_readable:ok,publishing_limit:q.error?null:q.data,permission_inspection_error:q.error?{code:q.error.code,message:q.error.message}:null,publishing_permissions_verified:ok,verified_scopes:ok?['instagram_business_basic','instagram_business_content_publish']:['instagram_business_basic'],scope_evidence:ok?'VERIFIED_VIA_CONTENT_PUBLISHING_LIMIT_ENDPOINT':'CONTENT_PUBLISHING_LIMIT_ERROR',max_trial_posts:3,live_publishing_enabled:false,auto_publish_enabled:false,is_enabled:false,social_posts_created:0}}];\n}\nif(v.is_live_execution!==true){\n  return [{json:v}];\n}\nconst p=$('Validate Exact Instagram Publish Context').first().json;\nconst old=JSON.parse(p.q.details_json||'{}');\nconst now=new Date().toISOString();\n// Container-creation rejection (CREATE_CONTAINER or carousel parent): nothing can have been posted. Release the\n// claim back to QUEUED for a later run (keep any existing child container), or BLOCKED after max attempts.\nif(v.create_rejected===true){\n  const prev=old.last_create_rejection||{};\n  const count=Number(prev.count||0)+1;\n  const maxA=Math.max(1,Number(p.q.max_attempts||3));\n  const e=v.create_error||{};\n  const blocked=count>=maxA;\n  return [{json:{is_live_execution:true,live_phase:v.live_phase,row_id:p.q.id,claim_token:p.claim_token,claimed_status:p.target_claim_status,queue_status:blocked?'BLOCKED':'QUEUED',provider_container_id:String(p.q.provider_container_id??''),provider_request_id:'',published_at:null,last_error:(blocked?'IG_CONTAINER_CREATE_REJECTED_MAX_ATTEMPTS ':'IG_CONTAINER_CREATE_REJECTED ')+String(e.code??'')+'/'+String(e.error_subcode??'')+' '+now,publication_record:null,social_requests_sent:1,published:false,create_rejected:true,issues:['IG_CONTAINER_CREATE_REJECTED'],details_json:JSON.stringify({...old,last_create_rejection:{at:now,count,phase:v.live_phase,error:{code:e.code??null,error_subcode:e.error_subcode??null,message:String(e.message??'').slice(0,300),fbtrace_id:e.fbtrace_id??null},media_publish_sent:false}}),updated_at:now}}];\n}\nif(v.live_phase==='CREATE_CONTAINER'){\n  const statusCode=String(q.status_code??q.status??'');\n  // A created container is kept even when not yet FINISHED (IN_PROGRESS): media_publish on a not-ready container is\n  // rejected by Instagram (9007) and handled as a safe refusal. Only ERROR/EXPIRED containers are discarded.\n  if(['ERROR','EXPIRED'].includes(statusCode)){\n    const prev=old.last_create_rejection||{};const count=Number(prev.count||0)+1;const blocked=count>=Math.max(1,Number(p.q.max_attempts||3));\n    return [{json:{is_live_execution:true,live_phase:'CREATE_CONTAINER',row_id:p.q.id,claim_token:p.claim_token,claimed_status:p.target_claim_status,queue_status:blocked?'BLOCKED':'QUEUED',provider_container_id:'',provider_request_id:'',published_at:null,last_error:'IG_CONTAINER_'+statusCode+' '+now,publication_record:null,social_requests_sent:2,published:false,create_rejected:true,issues:['IG_CONTAINER_'+statusCode],details_json:JSON.stringify({...old,last_create_rejection:{at:now,count,phase:'CREATE_CONTAINER',container_id:v.container_id,status_code:statusCode,status:String(q.status??'').slice(0,300),media_publish_sent:false}}),updated_at:now}}];\n  }\n  const sentCaption=v.http1_qname==='caption'?String(v.http1_qval??''):'';\n  return [{json:{is_live_execution:true,live_phase:'CREATE_CONTAINER',row_id:p.q.id,claim_token:p.claim_token,claimed_status:p.target_claim_status,queue_status:'QUEUED',provider_container_id:v.container_id,provider_request_id:'',published_at:null,last_error:'',publication_record:null,social_requests_sent:2,published:false,container_status:statusCode||'UNVERIFIED',details_json:JSON.stringify({...old,live_container:{created_at:now,container_id:v.container_id,is_carousel_item:req.is_carousel_item===true,status_code:statusCode||'UNVERIFIED',caption:sentCaption}}),updated_at:now}}];\n}\nconst isLimit=e=>!!e&&Number(e.code)===9&&Number(e.error_subcode)===2207042;\nconst refused=(phase,cid,err)=>[{json:{is_live_execution:true,live_phase:phase,row_id:p.q.id,claim_token:p.claim_token,claimed_status:p.target_claim_status,queue_status:'QUEUED',provider_container_id:cid,provider_request_id:'',published_at:null,last_error:'IG_PUBLISH_LIMIT_REFUSED '+now,publication_record:null,social_requests_sent:1,published:false,limit_refused:true,details_json:JSON.stringify({...old,last_limit_refusal:{at:now,phase,error:err,not_ready:v.not_ready_refused===true}}),updated_at:now}}];\nconst isCarouselPhase=v.live_phase==='CAROUSEL_CREATE_AND_PUBLISH';\n// Correlation evidence kept for reconciliation: exact caption sent, the container that was published, children.\nconst attemptEvidence={at:now,claim_token:p.claim_token,container_id:String(v.container_id||''),parent_container:isCarouselPhase,children:isCarouselPhase?String(req.children||''):'',caption:isCarouselPhase?String(v.http1_qval??''):String(old.live_container?.caption??'')};\nconst unknown=(cid,err,proof)=>[{json:{is_live_execution:true,live_phase:v.live_phase,row_id:p.q.id,claim_token:p.claim_token,claimed_status:p.target_claim_status,queue_status:'UNKNOWN',provider_container_id:String(isCarouselPhase?(p.q.provider_container_id||''):(cid||'')),provider_request_id:String(v.external_post_id||proof?.media_id||''),published_at:null,last_error:'PROVIDER_RESULT_RECONCILIATION_REQUIRED',publication_record:null,social_requests_sent:2,published:false,details_json:JSON.stringify({...old,publish_attempt:attemptEvidence,publish_uncertain:{at:now,container_id:cid,error:err,proof,media_id:v.external_post_id||proof?.media_id||null}}),updated_at:now}}];\nif(v.publish_unknown===true)return unknown(v.container_id,v.publish_error,q);\nif(v.live_phase==='PUBLISH_CONTAINER'&&v.limit_refused===true)return refused('PUBLISH_CONTAINER',v.container_id,v.refuse_error);\n// Publishing-limit refusal happens before anything is posted. provider_container_id still holds the lead slide's own\n// child container (the parent is only in details_json), so the carousel can safely be retried by a later run.\nconst isNotReady=e=>!!e&&(Number(e.code)===9007||Number(e.error_subcode)===2207027);\nif(v.live_phase==='CAROUSEL_CREATE_AND_PUBLISH'&&isNotReady(q.error))return refused('CAROUSEL_CREATE_AND_PUBLISH',String(p.q.provider_container_id??''),q.error);\nif(v.live_phase==='CAROUSEL_CREATE_AND_PUBLISH'&&isLimit(q.error))return refused('CAROUSEL_CREATE_AND_PUBLISH',String(p.q.provider_container_id??''),q.error);\nif(v.live_phase==='CAROUSEL_CREATE_AND_PUBLISH'){\n  const mid=String(q.id??'');\n  if(q.error||!mid)return unknown(v.container_id,q.error||{message:'MISSING_MEDIA_ID'},q);\n  const verification=$('Verify Carousel Published Media').first().json;\n  if(verification.error||String(verification.id||'')!==mid||verification.username!=='leaguesroundup'||verification.media_type!=='CAROUSEL_ALBUM')return unknown(v.container_id,{message:'CAROUSEL_MEDIA_VERIFICATION_FAILED'},{publish_response:q,verification,media_id:mid});\n  const pubRecord={publication_id:'PUB_'+p.q.queue_id,queue_id:p.q.queue_id,content_id:p.c.content_id,media_id:p.m.media_id,platform:'INSTAGRAM',account_id:p.a.account_id,platform_post_id:mid,platform_post_url:'',publication_status:'PUBLISHED',published_at:now,verified_at:now,error_message:'',created_at:now,raw_json:JSON.stringify({container_id:v.container_id,children:req.children,slot_type:req.slot_type,carousel_group:req.carousel_group,platform_post_id:mid,media_type:'CAROUSEL_ALBUM',timestamp:now,username:'leaguesroundup',content_version:Number(p.d.content_version),final_review_key:p.final_review_key,media_sha256:p.m.asset_sha256}),draft_key:p.d.draft_key,idempotency_key:p.q.idempotency_key,provider_request_id:mid};\n  return [{json:{is_live_execution:true,live_phase:'CAROUSEL_CREATE_AND_PUBLISH',row_id:p.q.id,claim_token:p.claim_token,claimed_status:p.target_claim_status,queue_status:'PUBLISHED',provider_container_id:v.container_id,provider_request_id:mid,published_at:now,last_error:'',publication_record:pubRecord,social_requests_sent:2,published:true,details_json:JSON.stringify({...old,publish_attempt:attemptEvidence,live_publish:{published_at:String(verification.timestamp||now),container_id:v.container_id,children:req.children,platform_post_id:mid,permalink:String(verification.permalink||''),media_type:'CAROUSEL_ALBUM',publication_record:pubRecord}}),updated_at:now}}];\n}\nif(v.live_phase==='PUBLISH_CONTAINER'){\n  if(q.error||String(q.id||'')!==String(v.external_post_id)||q.username!=='leaguesroundup')return unknown(v.container_id,{message:'MEDIA_VERIFICATION_FAILED'},q);\n  const permalink=String(q.permalink??'');\n  const mediaType=String(q.media_type??'IMAGE');\n  const pubTime=String(q.timestamp??now);\n  const pubRecord={publication_id:'PUB_'+p.q.queue_id,queue_id:p.q.queue_id,content_id:p.c.content_id,media_id:p.m.media_id,platform:'INSTAGRAM',account_id:p.a.account_id,platform_post_id:v.external_post_id,platform_post_url:permalink,publication_status:'PUBLISHED',published_at:pubTime,verified_at:now,error_message:'',created_at:now,raw_json:JSON.stringify({container_id:v.container_id,publish_response_id:v.external_post_id,verify_response:q,content_version:Number(p.d.content_version),final_review_key:p.final_review_key,media_sha256:p.m.asset_sha256}),draft_key:p.d.draft_key,idempotency_key:p.q.idempotency_key,provider_request_id:v.external_post_id};\n  return [{json:{is_live_execution:true,live_phase:'PUBLISH_CONTAINER',row_id:p.q.id,claim_token:p.claim_token,claimed_status:p.target_claim_status,queue_status:'PUBLISHED',provider_container_id:v.container_id,provider_request_id:v.external_post_id,published_at:pubTime,last_error:'',publication_record:pubRecord,social_requests_sent:2,published:true,details_json:JSON.stringify({...old,live_publish:{published_at:pubTime,verified_at:now,container_id:v.container_id,platform_post_id:v.external_post_id,permalink,media_type:mediaType,publication_record:pubRecord}}),updated_at:now}}];\n}\nthrow new Error('Unexpected live_phase in Return Read Only Preflight');"
+      },
+      "id": "7692f683-219f-4dbe-8164-278587182c5d",
+      "name": "Return Read Only Preflight",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "returnAll": true,
+        "resource": "row",
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "queue_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Validate Instagram Adapter Request').first().json.queue_id }}"
+            }
+          ]
+        }
+      },
+      "id": "f7f10ca8-4b77-484b-a8db-45b6cd99e8c2",
+      "name": "Read Instagram Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        192
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Read Instagram Queue').first().json.draft_key ?? '__MISSING__' }}"
+            }
+          ]
+        },
+        "returnAll": true,
+        "resource": "row"
+      },
+      "id": "91c9ea08-1672-4d8a-8f2d-5418723cacdc",
+      "name": "Read Adapter Drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        192
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "B0NtkaM1rsEMvFOP"
+        },
+        "returnAll": true,
+        "resource": "row",
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Read Instagram Queue').first().json.draft_key ?? '__MISSING__' }}"
+            }
+          ]
+        }
+      },
+      "id": "a24e75c0-8a84-4ddf-a6f3-3224068b1a8b",
+      "name": "Read Adapter Text Audit",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        192
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "OQu4zDblqa7iU46w"
+        },
+        "returnAll": true,
+        "resource": "row",
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "content_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Read Instagram Queue').first().json.content_id ?? '__MISSING__' }}"
+            }
+          ]
+        }
+      },
+      "id": "bd6d5fdf-3be6-41ae-90b6-307044c178c9",
+      "name": "Read Adapter Content",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        192
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "returnAll": true,
+        "resource": "row",
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "media_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Read Instagram Queue').first().json.media_id ?? '__MISSING__' }}"
+            }
+          ]
+        }
+      },
+      "id": "d6108e27-6312-4f5d-9e8c-b2d33a8039df",
+      "name": "Read Adapter Media",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        192
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "2lYRaLSXfIzZzAfE"
+        },
+        "returnAll": true,
+        "resource": "row",
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "insight_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Read Adapter Drafts').first().json.insight_key ?? '__MISSING__' }}"
+            }
+          ]
+        }
+      },
+      "id": "913e3b0b-cc4f-4e6d-98b7-fa3ced1e8c9a",
+      "name": "Read Adapter Insights",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        192
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "QXtHY2Zpcb3ygsRW"
+        },
+        "resource": "row",
+        "returnAll": true,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "account_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Read Instagram Queue').first().json.account_id ?? '__MISSING__' }}"
+            }
+          ]
+        }
+      },
+      "id": "9b52816b-6afe-4371-8617-cf340b522e55",
+      "name": "Read Adapter Accounts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        192
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "rntbeUfxtIy2kFpH"
+        },
+        "returnAll": true,
+        "resource": "row",
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "media_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Read Instagram Queue').first().json.media_id ?? '__MISSING__' }}"
+            }
+          ]
+        }
+      },
+      "id": "2acf6fb1-28ce-4f8d-8541-b9eec7dcbc0f",
+      "name": "Read Adapter Final Reviews",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        192
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows=n=>$(n).all().map(i=>i.json).filter(r=>r.id!=null);const obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};const stamp=new Date().toISOString();const one=(rs,label)=>{if(rs.length!==1)throw new Error(label+' missing or duplicated');return rs[0];};const snapshot=d=>JSON.stringify({draft_key:String(d.draft_key),content_version:Number(d.content_version),insight_key:String(d.insight_key),fixture_id:Number(d.fixture_id),competition_id:Number(d.competition_id),platform:String(d.platform),language:String(d.language),content_type:String(d.content_type),headline:String(d.headline),caption:String(d.caption),hashtags:String(d.hashtags??''),visual_prompt:String(d.visual_prompt??''),media_type:String(d.media_type),script_text:String(obj(d.details_json).script_text??'')});const contentApproved=(d,audits)=>{const r=obj(obj(d.details_json).review),s=snapshot(d),a=audits.filter(a=>a.approval_key===r.approval_key);return d.generation_status==='COMPLETED'&&d.approval_status==='APPROVED'&&r.decision==='APPROVED'&&r.content_snapshot===s&&a.length===1&&a[0].decision==='APPROVED'&&Number(a[0].content_version)===Number(d.content_version)&&obj(a[0].details_json).content_snapshot===s;};\nconst AUTO_PUBLISH_ENABLED=true;\nconst input=$('Validate Instagram Adapter Request').first().json,blocked=(reason,extra={})=>[{json:{can_claim:false,mode:input.action,reason,live_branch_ready:true,auto_publish_enabled:AUTO_PUBLISH_ENABLED,published:false,social_requests_sent:0,...extra}}];\nconst allQueue=rows('Read Instagram Queue');\nconst publishedIgCount=allQueue.filter(r=>r.platform==='INSTAGRAM'&&r.queue_status==='PUBLISHED').length;\nconst q=one(allQueue.filter(q=>q.queue_id===input.queue_id),'Queue row');if(q.platform!=='INSTAGRAM')return blocked('INSTAGRAM_QUEUE_REQUIRED');if(!['BLOCKED','QUEUED','RETRY'].includes(q.queue_status))return blocked('QUEUE_NOT_CLAIMABLE',{current_status:q.queue_status});const d=one(rows('Read Adapter Drafts').filter(d=>d.draft_key===q.draft_key),'Draft'),c=one(rows('Read Adapter Content').filter(c=>c.content_id===q.content_id),'Content'),m=one(rows('Read Adapter Media').filter(m=>m.media_id===q.media_id),'Media'),a=one(rows('Read Adapter Accounts').filter(a=>a.account_id===q.account_id),'Account'),i=one(rows('Read Adapter Insights').filter(i=>i.insight_key===d.insight_key),'Insight');const final=rows('Read Adapter Final Reviews').filter(r=>r.media_id===q.media_id&&r.account_id===q.account_id&&Number(r.content_version)===Number(q.content_version)).sort((a,b)=>Number(b.id)-Number(a.id))[0];if(!contentApproved(d,rows('Read Adapter Text Audit'))||i.insight_status==='WITHDRAWN'||c.validation_status!=='APPROVED'||obj(c.raw_json).content_snapshot!==snapshot(d)||!final||final.decision!=='APPROVED'||final.final_review_key!==q.final_review_key||final.content_snapshot!==snapshot(d)||final.asset_sha256!==m.asset_sha256||q.media_sha256!==m.asset_sha256||m.validation_status!=='VALIDATED'||m.asset_review_status!=='APPROVED'||!m.media_rights_confirmed||Number(m.content_version)!==Number(d.content_version))return blocked('APPROVAL_OR_MEDIA_CHANGED');if(a.account_id!=='INSTAGRAM_leaguesroundup'||a.platform_account_id!=='17841423534836858'||a.credential_reference!=='UKFfddKWAmOjzMa3')return blocked('UNSUPPORTED_INSTAGRAM_ACCOUNT');if(m.media_type!=='IMAGE'||m.mime_type!=='image/jpeg')return blocked('JPEG_ADAPTER_REQUIRED');\nconst acctMeta=obj(a.details_json),permissionsVerified=acctMeta.publishing_permissions_verified===true,accountEnabled=a.is_enabled===true&&a.account_status==='ACTIVE',liveSwitchEnabled=AUTO_PUBLISH_ENABLED&&accountEnabled&&acctMeta.auto_publish_enabled===true&&permissionsVerified;\nconst issues=[];if(!AUTO_PUBLISH_ENABLED||acctMeta.auto_publish_enabled!==true)issues.push('LIVE_PUBLISHING_DISABLED');if(!accountEnabled)issues.push('ACCOUNT_NOT_ENABLED');if(!permissionsVerified)issues.push('PUBLISHING_PERMISSION_NOT_VERIFIED');\nconst base='https://graph.instagram.com/v26.0/'+a.platform_account_id,fullCaption=d.caption+(d.hashtags?'\\n'+d.hashtags:''),manifest={create_container:{method:'POST',url:base+'/media',body:{image_url:m.storage_url,caption:fullCaption}},check_container:{method:'GET',url:'https://graph.instagram.com/v26.0/<CONTAINER_ID>',query:{fields:'status_code,status'}},publish_container:{method:'POST',url:base+'/media_publish',body:{creation_id:'<CONTAINER_ID>'}},verify_result:{method:'GET',url:'https://graph.instagram.com/v26.0/<MEDIA_ID>',query:{fields:'id,permalink,media_type,timestamp'}},publications_table:'13_publications (O3O8yARWuWesw7PN)',credential_reference:a.credential_reference};\nif(input.action==='LIVE'&&!liveSwitchEnabled)return blocked(issues[0]||'LIVE_PUBLISHING_DISABLED',{issues,is_enabled:a.is_enabled===true,request_manifest:manifest});\nconst targetClaimStatus=input.action==='LIVE'?'PUBLISHING':'CHECKING';\nconst claimToken='IG_'+input.action+'_'+$execution.id+'_'+Date.now();\nconst attemptDetails=JSON.stringify({...obj(q.details_json),publish_attempt:{at:stamp,claim_token:claimToken,container_id:q.provider_container_id||null,mode:input.action}});\nreturn [{json:{attempt_details_json:attemptDetails,can_claim:true,mode:input.action,target_claim_status:targetClaimStatus,live_branch_ready:true,auto_publish_enabled:AUTO_PUBLISH_ENABLED,live_switch_enabled:liveSwitchEnabled,published_count:publishedIgCount,claim_token:claimToken,stamp,expires_at:new Date(Date.now()+300000).toISOString(),q,d,c,m,a,final_review_key:final.final_review_key,issues,manifest}}];"
+      },
+      "id": "4927f75a-0bef-472f-bea7-9f42e2d965bd",
+      "name": "Validate Exact Instagram Publish Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.can_claim === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e4116cdd-606f-4974-ad03-6fb0e48bf1ac",
+      "name": "Can Reserve Dry Run",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2912,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyValue": "={{ $json.q.id }}"
+            },
+            {
+              "keyName": "queue_status",
+              "keyValue": "={{ $json.q.queue_status }}"
+            },
+            {
+              "keyName": "updated_at",
+              "keyValue": "={{ $json.q.updated_at }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "queue_status": "={{ $json.target_claim_status }}",
+            "claim_token": "={{ $json.claim_token }}",
+            "claimed_at": "={{ $json.stamp }}",
+            "lock_expires_at": "={{ $json.expires_at }}",
+            "updated_at": "={{ $json.stamp }}",
+            "last_attempt_at": "={{ $json.stamp }}",
+            "details_json": "={{ $json.attempt_details_json }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "id": "09352f09-c426-4242-bec0-a33b78d2e0da",
+      "name": "Claim Queue Check Atomically",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3136,
+        96
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const req=$('Validate Instagram Adapter Request').first().json;\nconst p=$('Validate Exact Instagram Publish Context').first().json,rs=$input.all().map(i=>i.json).filter(r=>r.id!=null);\nif(rs.length!==1||rs[0].claim_token!==p.claim_token)throw new Error('Queue check claim lost');\nconst old=JSON.parse(p.q.details_json||'{}'),now=new Date().toISOString();\nif(p.mode==='LIVE'&&p.live_switch_enabled===true){\n  if(req.carousel_publish_all===true&&req.children){\n    return [{json:{is_live_execution:true,live_phase:'CAROUSEL_CREATE_AND_PUBLISH',http1_method:'POST',http1_url:p.manifest.create_container.url+'?media_type=CAROUSEL&children='+encodeURIComponent(req.children),http1_qname:'caption',http1_qval:req.carousel_caption||p.manifest.create_container.body.caption}}];\n  }\n  const existingContainer=String(p.q.provider_container_id??'').trim();\n  if(!existingContainer){\n    if(req.is_carousel_item===true){\n      return [{json:{is_live_execution:true,live_phase:'CREATE_CONTAINER',is_carousel_item:true,http1_method:'POST',http1_url:p.manifest.create_container.url+'?is_carousel_item=true',http1_qname:'image_url',http1_qval:p.manifest.create_container.body.image_url}}];\n    }\n    return [{json:{is_live_execution:true,live_phase:'CREATE_CONTAINER',is_carousel_item:false,http1_method:'POST',http1_url:p.manifest.create_container.url+'?image_url='+encodeURIComponent(p.manifest.create_container.body.image_url),http1_qname:'caption',http1_qval:req.caption_override||p.manifest.create_container.body.caption}}];\n  }\n  return [{json:{is_live_execution:true,live_phase:'PUBLISH_CONTAINER',container_id:existingContainer,http1_method:'POST',http1_url:p.manifest.publish_container.url,http1_qname:'creation_id',http1_qval:existingContainer}}];\n}\nreturn [{json:{is_live_execution:false,http1_method:'GET',http1_url:'https://graph.instagram.com/me',http1_qname:'fields',http1_qval:'id,user_id,username,account_type',row_id:p.q.id,claim_token:p.claim_token,claimed_status:p.target_claim_status,queue_status:'BLOCKED',provider_container_id:p.q.provider_container_id??'',provider_request_id:p.q.provider_request_id??'',published_at:null,last_error:p.issues.join(';'),publication_record:null,social_requests_sent:0,published:false,details_json:JSON.stringify({...old,dry_run:{checked_at:now,issues:p.issues,request_manifest:p.manifest,social_requests_sent:0}}),updated_at:now}}];"
+      },
+      "id": "caef1be0-709b-459c-8bfd-71916e0c7ad5",
+      "name": "Record Dry Run Without Social Requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3584,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyValue": "={{ $json.row_id }}"
+            },
+            {
+              "keyName": "queue_status",
+              "keyValue": "={{ $json.claimed_status }}"
+            },
+            {
+              "keyName": "claim_token",
+              "keyValue": "={{ $json.claim_token }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "queue_status": "={{ $json.queue_status }}",
+            "claim_token": "",
+            "lock_expires_at": null,
+            "last_error": "={{ $json.last_error }}",
+            "details_json": "={{ $json.details_json }}",
+            "updated_at": "={{ $json.updated_at }}",
+            "provider_container_id": "={{ $json.provider_container_id ?? '' }}",
+            "provider_request_id": "={{ $json.provider_request_id ?? '' }}",
+            "published_at": "={{ $json.published_at }}",
+            "last_attempt_at": "={{ $json.updated_at }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "id": "d9ffb612-85a4-47dc-8ea9-75a78564b345",
+      "name": "Release Verified Dry Run Claim",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4928,
+        96
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const req=$('Validate Instagram Adapter Request').first().json;\nif(req.preflight===true)return [$('Return Read Only Preflight').first()];\nconst p=$('Validate Exact Instagram Publish Context').first().json;\nconst r=$('Return Read Only Preflight').first().json;\nif($input.all().map(i=>i.json).filter(x=>x.id!=null).length!==1)throw new Error('Queue claim release conflict');\nreturn [{json:{queue_id:p.q.queue_id,mode:p.mode,live_phase:r.live_phase??null,live_branch_ready:true,auto_publish_enabled:p.auto_publish_enabled===true,is_enabled:p.a.is_enabled===true,max_trial_posts:p.max_trial_posts,published_count:p.published_count+(r.published?1:0),remaining_trial_slots:Math.max(0,p.max_trial_posts-(p.published_count+(r.published?1:0))),context_verified:true,issues:p.issues,request_manifest:p.manifest,provider_container_id:r.provider_container_id??'',publication_record:r.publication_record,social_requests_sent:r.social_requests_sent,published:r.published}}];"
+      },
+      "id": "aaecc140-a846-4eb3-bbc1-0df5e4f9c46d",
+      "name": "Return Verified Instagram Dry Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5152,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json:$input.first().json}];"
+      },
+      "id": "c9e93ccd-06db-4d66-8fda-3f7206627817",
+      "name": "Return Instagram Adapter Blocked",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3136,
+        288
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "8f7d91cc-0006-420d-ab95-e25d830db0d2",
+      "name": "Check Instagram Publishing Connection",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## WF-23 — Instagram Publishing Adapter (LIVE)\n**Purpose:** Called by WF-26 in two phases. Phase 1 creates IG media containers (single image / carousel children / story). Phase 2 publishes containers and writes platform_post_id + permalink back to 12_publishing_queue (incl. standings-story trackers rows 1–8).\nNote: the old name/description said \"Dry Run\" — that is an Arabic-era leftover; live publishing is enabled via WF-26.\n\n**Trigger:** sub-workflow, manual\n**Called by:** WF-26\n**Data tables:** 12_publishing_queue (get/update); 20, 23, 10, 11, 19, 21, 26 (get)\n**Error workflow:** WF-C02\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (2026-10-29)",
+        "height": 400,
+        "width": 480
+      },
+      "id": "7855051c-f0c6-4d70-9368-087482f4c8bd",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -704,
+        -496
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Safe retry gate (added 2026-10-29). Passes the Instagram response through unchanged unless it is a\n// TRANSIENT failure; then waits (backoff) and asks for a platform check before any re-send. Max 2 retries.\nconst MAX_RETRIES = 2;\nconst BACKOFF_MS = [3000, 9000];\nconst r = $input.first().json || {};\nconst attempt = $runIndex; // 0 = original call, 1..2 = retries\nlet req = null;\ntry { if ($('Record Dry Run Without Social Requests').isExecuted) { const x = $('Record Dry Run Without Social Requests').first().json; if (x && x.http1_url) req = x; } } catch (err) {}\nif (!req) { try { req = $('Validate Instagram Adapter Request').first().json; } catch (err) { req = null; } }\nif (req) req = { method: req.http1_method, url: req.http1_url, qname: req.http1_qname, qval: req.http1_qval };\nconst e = r.error;\nconst transient = (() => {\n  if (!e) return false;\n  if (typeof e === 'string') return /timeout|timed out|ECONN|socket|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|network|50[0234]/i.test(e);\n  const code = Number(e.code), sub = Number(e.error_subcode), http = Number(e.httpCode || e.status || e.statusCode || 0);\n  if (e.is_transient === true) return true;\n  if ([1, 2, 4, 17, 32, 341, -1, -2].includes(code)) return true;\n  if (code === 9007 || sub === 2207027) return true; // container not ready yet\n  // 2207052 = Instagram could not fetch image_url (our media webhook was slow under load). Safe to retry ONLY for\n  // container creation (never for media_publish), so no duplicate post is possible. Added 2026-10-29 23:35 KSA.\n  if (sub === 2207052 && !/\\/media_publish/.test(String(req && req.url || ''))) return true;\n  if (http >= 500) return true;\n  const msg = String(e.message || '') + ' ' + String(e.description || '');\n  return /timeout|timed out|ECONN|socket hang up|ETIMEDOUT|EAI_AGAIN|network error|temporarily unavailable|unexpected error|please retry|try again/i.test(msg);\n})();\nif (!transient || attempt >= MAX_RETRIES || !req || !req.url) return [{ json: r }];\nawait new Promise(res => setTimeout(res, BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)]));\nconst isPublish = /\\/media_publish/.test(String(req.url));\nconst creationId = isPublish ? String(req.qname === 'creation_id' ? req.qval : '') : '';\nconst isStory = /media_type=STORIES/.test(String(req.url));\nreturn [{ json: {\n  __retry: true,\n  attempt: attempt + 1,\n  last_error: e,\n  req_method: req.method || 'GET', req_url: req.url, req_qname: req.qname || 'fields', req_qval: req.qval ?? '',\n  is_publish: isPublish, is_story: isStory, creation_id: creationId,\n  check_url: isPublish && creationId ? 'https://graph.instagram.com/v26.0/' + creationId : 'https://graph.instagram.com/v26.0/17841423534836858/content_publishing_limit',\n  check_qval: isPublish && creationId ? 'id,status_code,status' : 'quota_usage'\n} }];\n"
+      },
+      "id": "12a3f009-150c-479f-8fe9-1121608410be",
+      "name": "IG Call 1 Retry Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        -704
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.__retry === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "258cbf77-82a1-48fb-97f0-0bcc743f2155",
+      "name": "IG Call 1 Needs Retry?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        -704
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.check_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "={{ $json.check_qval }}"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "cabd1675-7576-4598-9905-87000405eec2",
+      "name": "IG Call 1 Pre-Retry Platform Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        -704
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Decide after the pre-retry platform check. A publish call is re-sent ONLY if Instagram confirms the\n// container is NOT yet published; if it is already PUBLISHED we reuse the existing post (no duplicate);\n// if the check itself fails we do NOT re-publish and return the original error.\nconst g = $('IG Call 1 Retry Gate').first(0, $runIndex).json;\nconst c = $input.first().json || {};\nconst base = { req_method: g.req_method, req_url: g.req_url, req_qname: g.req_qname, req_qval: g.req_qval, attempt: g.attempt, is_story: g.is_story };\nif (!g.is_publish) return [{ json: { ...base, route: 'RETRY' } }];\nif (!g.creation_id || c.error || !c.status_code) {\n  return [{ json: { route: 'ABORT', error: g.last_error, retry_aborted_reason: 'PLATFORM_CHECK_FAILED_NO_REPUBLISH', platform_check: c } }];\n}\nconst st = String(c.status_code).toUpperCase();\nreturn [{json:{route:'ABORT',error:g.last_error,retry_aborted_reason:'PROVIDER_RESULT_RECONCILIATION_REQUIRED',platform_check:c,provider_container_id:g.creation_id,container_status:st}}];"
+      },
+      "id": "3109a54e-a3e2-433a-9dda-dc98cd9c1aab",
+      "name": "IG Call 1 Retry Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        -704
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.route === 'RETRY' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "46952c12-1b6b-4d65-807e-d78f52c80e59",
+      "name": "IG Call 1 Re-send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1568,
+        -704
+      ]
+    },
+    {
+      "parameters": {
+        "method": "={{ $json.req_method }}",
+        "url": "={{ $json.req_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "={{ $json.req_qname }}",
+              "value": "={{ $json.req_qval }}"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 25000
+        }
+      },
+      "id": "76ec91bf-0894-46bb-b65d-9d974154d969",
+      "name": "IG Call 1 Retry Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1792,
+        -848
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.route === 'ALREADY' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "25fbd338-ddc2-4bc6-9612-b7a821637610",
+      "name": "IG Call 1 Already Published?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1792,
+        -544
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.latest_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "={{ $json.latest_qval }}"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "38fcb9ec-5293-4b8c-ade2-c772a176e5ef",
+      "name": "IG Call 1 Fetch Published Media",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2016,
+        -544
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Never infer publication identity from the newest account media.\nreturn [{json:{error:{message:'PROVIDER_RESULT_RECONCILIATION_REQUIRED'},retry_aborted_reason:'ALREADY_PUBLISHED_ID_UNKNOWN'}}];"
+      },
+      "id": "050d5259-336e-410d-9ff1-a27c64152821",
+      "name": "IG Call 1 Use Published Media",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        -544
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Safe retry gate (added 2026-10-29). Passes the Instagram response through unchanged unless it is a\n// TRANSIENT failure; then waits (backoff) and asks for a platform check before any re-send. Max 2 retries.\nconst MAX_RETRIES = 2;\nconst BACKOFF_MS = [3000, 9000];\nconst r = $input.first().json || {};\nconst attempt = $runIndex; // 0 = original call, 1..2 = retries\nlet req = null;\ntry { const x = $('Validate leaguesroundup Identity').first().json; req = { method: x.http2_method, url: x.http2_url, qname: x.http2_qname, qval: x.http2_qval, mode: x.mode }; } catch (err) { req = null; }\nconst e = r.error;\nconst transient = (() => {\n  if (!e) return false;\n  if (typeof e === 'string') return /timeout|timed out|ECONN|socket|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|network|50[0234]/i.test(e);\n  const code = Number(e.code), sub = Number(e.error_subcode), http = Number(e.httpCode || e.status || e.statusCode || 0);\n  if (e.is_transient === true) return true;\n  if ([1, 2, 4, 17, 32, 341, -1, -2].includes(code)) return true;\n  if (code === 9007 || sub === 2207027) return true; // container not ready yet\n  // 2207052 = Instagram could not fetch image_url (our media webhook was slow under load). Safe to retry ONLY for\n  // container creation (never for media_publish), so no duplicate post is possible. Added 2026-10-29 23:35 KSA.\n  if (sub === 2207052 && !/\\/media_publish/.test(String(req && req.url || ''))) return true;\n  if (http >= 500) return true;\n  const msg = String(e.message || '') + ' ' + String(e.description || '');\n  return /timeout|timed out|ECONN|socket hang up|ETIMEDOUT|EAI_AGAIN|network error|temporarily unavailable|unexpected error|please retry|try again/i.test(msg);\n})();\nif (!transient || attempt >= MAX_RETRIES || !req || !req.url) return [{ json: r }];\nawait new Promise(res => setTimeout(res, BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)]));\nconst isPublish = /\\/media_publish/.test(String(req.url));\nconst creationId = isPublish ? String(req.qname === 'creation_id' ? req.qval : '') : '';\nconst isStory = req.mode === 'PUBLISH_STORY';\nreturn [{ json: {\n  __retry: true,\n  attempt: attempt + 1,\n  last_error: e,\n  req_method: req.method || 'GET', req_url: req.url, req_qname: req.qname || 'fields', req_qval: req.qval ?? '',\n  is_publish: isPublish, is_story: isStory, creation_id: creationId,\n  check_url: isPublish && creationId ? 'https://graph.instagram.com/v26.0/' + creationId : 'https://graph.instagram.com/v26.0/17841423534836858/content_publishing_limit',\n  check_qval: isPublish && creationId ? 'id,status_code,status' : 'quota_usage'\n} }];\n"
+      },
+      "id": "b85e2d5a-24e7-4ebd-a090-4e810103e78e",
+      "name": "IG Call 2 Retry Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        -1296
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.__retry === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "574072ce-2038-4fec-9a2e-b85cb584b37e",
+      "name": "IG Call 2 Needs Retry?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1344,
+        -1296
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.check_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "={{ $json.check_qval }}"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "75db9fa5-03e8-46b5-98db-c0af585f404c",
+      "name": "IG Call 2 Pre-Retry Platform Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1568,
+        -1296
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Decide after the pre-retry platform check. A publish call is re-sent ONLY if Instagram confirms the\n// container is NOT yet published; if it is already PUBLISHED we reuse the existing post (no duplicate);\n// if the check itself fails we do NOT re-publish and return the original error.\nconst g = $('IG Call 2 Retry Gate').first(0, $runIndex).json;\nconst c = $input.first().json || {};\nconst base = { req_method: g.req_method, req_url: g.req_url, req_qname: g.req_qname, req_qval: g.req_qval, attempt: g.attempt, is_story: g.is_story };\nif (!g.is_publish) return [{ json: { ...base, route: 'RETRY' } }];\nif (!g.creation_id || c.error || !c.status_code) {\n  return [{ json: { route: 'ABORT', error: g.last_error, retry_aborted_reason: 'PLATFORM_CHECK_FAILED_NO_REPUBLISH', platform_check: c } }];\n}\nconst st = String(c.status_code).toUpperCase();\nreturn [{json:{route:'ABORT',error:g.last_error,retry_aborted_reason:'PROVIDER_RESULT_RECONCILIATION_REQUIRED',platform_check:c,provider_container_id:g.creation_id,container_status:st}}];"
+      },
+      "id": "bcca32f3-9f97-45c5-9ffe-bd2ad740901f",
+      "name": "IG Call 2 Retry Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        -1296
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.route === 'RETRY' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "aead3773-5f1e-4e58-8539-bbe1ab1a0064",
+      "name": "IG Call 2 Re-send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2016,
+        -1296
+      ]
+    },
+    {
+      "parameters": {
+        "method": "={{ $json.req_method }}",
+        "url": "={{ $json.req_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "={{ $json.req_qname }}",
+              "value": "={{ $json.req_qval }}"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 25000
+        }
+      },
+      "id": "15399f9d-1252-44af-8041-fc98eef91540",
+      "name": "IG Call 2 Retry Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2240,
+        -1456
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.route === 'ALREADY' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2bf10514-dd3e-439e-a6b5-f47a6c5fdbe9",
+      "name": "IG Call 2 Already Published?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2240,
+        -1152
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.latest_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "={{ $json.latest_qval }}"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "9de6c62f-e5a0-472f-a2f9-74b90f82f266",
+      "name": "IG Call 2 Fetch Published Media",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2464,
+        -1152
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Never infer publication identity from the newest account media.\nreturn [{json:{error:{message:'PROVIDER_RESULT_RECONCILIATION_REQUIRED'},retry_aborted_reason:'ALREADY_PUBLISHED_ID_UNKNOWN'}}];"
+      },
+      "id": "bd04e692-46df-4abe-9844-2fc0e947ffe8",
+      "name": "IG Call 2 Use Published Media",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        -1152
+      ]
+    },
+    {
+      "id": "630f9ec7-8dd7-4e9f-babd-a11b118c2aa5",
+      "name": "Is Carousel Publish",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1800,
+        600
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.live_phase === 'CAROUSEL_CREATE_AND_PUBLISH' && $json.is_live_execution === true && $json.create_rejected !== true }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6d987a4e-dabd-463f-8c86-8e6bbceff589",
+      "name": "Persist Carousel Parent Before Publish",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2020,
+        500
+      ],
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [],
+          "value": {
+            "details_json": "={{ $json.parent_details_json }}",
+            "updated_at": "={{ $now.toISO() }}"
+          }
+        },
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyValue": "={{ $('Validate Exact Instagram Publish Context').first().json.q.id }}"
+            },
+            {
+              "keyName": "queue_status",
+              "keyValue": "PUBLISHING"
+            },
+            {
+              "keyName": "claim_token",
+              "keyValue": "={{ $('Validate Exact Instagram Publish Context').first().json.claim_token }}"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "operation": "update",
+        "options": {}
+      }
+    },
+    {
+      "id": "3208426e-12e4-4eec-a712-2e969befa1d3",
+      "name": "Verify Carousel Parent Persistence",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        500
+      ],
+      "parameters": {
+        "jsCode": "const v=$('Validate leaguesroundup Identity').first().json; const p=$('Validate Exact Instagram Publish Context').first().json; const rows=$input.all().map(x=>x.json).filter(r=>r&&r.id!=null);\nlet pa={}; try{pa=JSON.parse(rows[0]?.details_json||'{}').publish_attempt||{};}catch(e){pa={};}\n// The parent id is persisted in details_json.publish_attempt; provider_container_id keeps the lead slide's own child container.\nif(rows.length!==1||rows[0].claim_token!==p.claim_token||rows[0].queue_status!=='PUBLISHING'||String(pa.parent_container_id||'')!==String(v.container_id)||String(rows[0].provider_container_id||'')!==String(p.q.provider_container_id||''))throw new Error('CAROUSEL_PARENT_PERSISTENCE_FAILED_NO_PUBLISH');\nreturn [{json:v}];"
+      }
+    },
+    {
+      "id": "4e8cd9cc-1c23-41f2-85c8-bfbdeb92d4a4",
+      "name": "Preserve Publish Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        800
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    },
+    {
+      "id": "f200a5d7-5f79-41da-9cf0-ca6389d836ff",
+      "name": "Needs Carousel Media Verification",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3000,
+        800
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Validate leaguesroundup Identity').first().json.live_phase === 'CAROUSEL_CREATE_AND_PUBLISH' && !$json.error && /^\\d+$/.test(String($json.id || '')) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "21a91f83-341d-42e9-b412-423d60eedbe0",
+      "name": "Verify Carousel Published Media",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3200,
+        700
+      ],
+      "parameters": {
+        "url": "={{ 'https://graph.instagram.com/v26.0/' + $json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,username,media_type,permalink,timestamp"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "1fbcee9b-72bf-4308-b3f0-1e52001e3c81",
+      "name": "Build Carousel Attempt Details",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3000,
+        900
+      ],
+      "parameters": {
+        "jsCode": "const v=$('Validate Exact Instagram Publish Context').first().json;const a=$('Validate Instagram Adapter Request').first().json;return $input.all().map(i=>({json:{...i.json,parent_details_json:JSON.stringify({...JSON.parse(v.q.details_json||'{}'),publish_attempt:{at:new Date().toISOString(),claim_token:v.claim_token,container_id:String(v.q.provider_container_id||''),parent_container_id:String(i.json.container_id),parent_container:true,children:String(a.children||''),caption:String(i.json.http1_qval??''),phase:'CAROUSEL_CREATE_AND_PUBLISH'}})}}));"
+      }
+    }
+  ],
+  "connections": {
+    "Receive Request": {
+      "main": [
+        [
+          {
+            "node": "Validate Instagram Adapter Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Instagram Adapter Request": {
+      "main": [
+        [
+          {
+            "node": "Read Only Connection Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Only Connection Check": {
+      "main": [
+        [
+          {
+            "node": "Read Instagram Account Identity",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Instagram Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Instagram Queue": {
+      "main": [
+        [
+          {
+            "node": "Read Adapter Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Adapter Drafts": {
+      "main": [
+        [
+          {
+            "node": "Read Adapter Text Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Adapter Text Audit": {
+      "main": [
+        [
+          {
+            "node": "Read Adapter Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Adapter Content": {
+      "main": [
+        [
+          {
+            "node": "Read Adapter Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Adapter Media": {
+      "main": [
+        [
+          {
+            "node": "Read Adapter Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Adapter Insights": {
+      "main": [
+        [
+          {
+            "node": "Read Adapter Accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Adapter Accounts": {
+      "main": [
+        [
+          {
+            "node": "Read Adapter Final Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Adapter Final Reviews": {
+      "main": [
+        [
+          {
+            "node": "Validate Exact Instagram Publish Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Exact Instagram Publish Context": {
+      "main": [
+        [
+          {
+            "node": "Can Reserve Dry Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can Reserve Dry Run": {
+      "main": [
+        [
+          {
+            "node": "Claim Queue Check Atomically",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Instagram Adapter Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Queue Check Atomically": {
+      "main": [
+        [
+          {
+            "node": "Record Dry Run Without Social Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release Verified Dry Run Claim": {
+      "main": [
+        [
+          {
+            "node": "Return Verified Instagram Dry Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Instagram Publishing Connection": {
+      "main": [
+        [
+          {
+            "node": "Validate Instagram Adapter Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Dry Run Without Social Requests": {
+      "main": [
+        [
+          {
+            "node": "Read Instagram Account Identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return Read Only Preflight": {
+      "main": [
+        [
+          {
+            "node": "Release Verified Dry Run Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Instagram Account Identity": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Retry Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Retry Gate": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Needs Retry?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Needs Retry?": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Pre-Retry Platform Check",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validate leaguesroundup Identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Pre-Retry Platform Check": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Retry Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Retry Decision": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Re-send?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Re-send?": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Retry Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG Call 1 Already Published?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Retry Request": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Retry Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Already Published?": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Fetch Published Media",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validate leaguesroundup Identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Fetch Published Media": {
+      "main": [
+        [
+          {
+            "node": "IG Call 1 Use Published Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 1 Use Published Media": {
+      "main": [
+        [
+          {
+            "node": "Validate leaguesroundup Identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Instagram Publishing Limit": {
+      "main": [
+        [
+          {
+            "node": "IG Call 2 Retry Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 2 Retry Gate": {
+      "main": [
+        [
+          {
+            "node": "IG Call 2 Needs Retry?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 2 Needs Retry?": {
+      "main": [
+        [
+          {
+            "node": "IG Call 2 Pre-Retry Platform Check",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preserve Publish Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 2 Pre-Retry Platform Check": {
+      "main": [
+        [
+          {
+            "node": "IG Call 2 Retry Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 2 Retry Decision": {
+      "main": [
+        [
+          {
+            "node": "IG Call 2 Re-send?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 2 Re-send?": {
+      "main": [
+        [
+          {
+            "node": "IG Call 2 Retry Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG Call 2 Already Published?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 2 Retry Request": {
+      "main": [
+        [
+          {
+            "node": "IG Call 2 Retry Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 2 Already Published?": {
+      "main": [
+        [
+          {
+            "node": "IG Call 2 Fetch Published Media",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preserve Publish Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 2 Fetch Published Media": {
+      "main": [
+        [
+          {
+            "node": "IG Call 2 Use Published Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate leaguesroundup Identity": {
+      "main": [
+        [
+          {
+            "node": "Is Carousel Publish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Carousel Publish": {
+      "main": [
+        [
+          {
+            "node": "Build Carousel Attempt Details",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Instagram Publishing Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist Carousel Parent Before Publish": {
+      "main": [
+        [
+          {
+            "node": "Verify Carousel Parent Persistence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Carousel Parent Persistence": {
+      "main": [
+        [
+          {
+            "node": "Read Instagram Publishing Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG Call 2 Use Published Media": {
+      "main": [
+        [
+          {
+            "node": "Preserve Publish Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preserve Publish Response": {
+      "main": [
+        [
+          {
+            "node": "Needs Carousel Media Verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Carousel Media Verification": {
+      "main": [
+        [
+          {
+            "node": "Verify Carousel Published Media",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Read Only Preflight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Carousel Published Media": {
+      "main": [
+        [
+          {
+            "node": "Return Read Only Preflight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Carousel Attempt Details": {
+      "main": [
+        [
+          {
+            "node": "Persist Carousel Parent Before Publish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "05 Publishing (review, queue, Instagram)",
+  "published_same_as_draft": true
+}

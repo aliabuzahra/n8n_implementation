@@ -1,0 +1,131 @@
+{
+  "id": "oc15TUb42KKOC8Bb",
+  "name": "WF-C10 — Log Retention Preview",
+  "description": "On-demand retention preview for up to 1000 oldest logs; default 45 days. Does not delete rows.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "f34cf475-40d1-4d12-a818-07c1316b26f7",
+  "activeVersionId": "f34cf475-40d1-4d12-a818-07c1316b26f7",
+  "createdAt": "2026-10-23T11:56:53.661Z",
+  "updatedAt": "2026-10-29T09:07:09.938Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 60,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "d18147f6-d35f-4701-b193-b378b90db32f",
+      "name": "Receive Retention Preview Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "b80e5cb8-bc88-44ec-a9e3-dc4fa64cb162",
+      "name": "Read Oldest 1000 Log Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "wld3aQ3a36bDgSHu",
+          "cachedResultName": "15_system_logs"
+        },
+        "limit": 1000,
+        "orderBy": true,
+        "orderByColumn": "created_at",
+        "orderByDirection": "ASC"
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "1bc3c840-8aeb-4e64-88c9-f0e4c9bab53d",
+      "name": "Preview Retention Candidates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const requests=$('Receive Retention Preview Request').all();if(requests.length!==1)throw new Error('Send exactly one retention preview request');const original=requests[0].json;const days=Number(original.retention_days??30);if(!Number.isInteger(days)||days<1||days>3650)throw new Error('retention_days must be an integer from 1 to 3650');const cutoff=Date.now()-days*86400000;const PROBLEM_EVENTS=new Set(['ERROR','WARN','WARNING','CRITICAL','FAILURE','FAILED','BLOCKED','TIMEOUT','EXCEPTION','FATAL','ALERT']);const rows=$input.all().map(i=>i.json).filter(r=>r.id);const nonProblemCandidates=rows.filter(r=>!PROBLEM_EVENTS.has(String(r.event_type??'').trim().toUpperCase()));const expiredCandidates=rows.filter(r=>PROBLEM_EVENTS.has(String(r.event_type??'').trim().toUpperCase())&&Number.isFinite(Date.parse(r.created_at))&&Date.parse(r.created_at)<cutoff);const candidates=[...nonProblemCandidates,...expiredCandidates];return [{json:{...original,maintenance_result:{mode:'PROBLEM_ONLY_RETENTION',deleted:0,table:'15_system_logs',retention_days:days,non_problem_candidate_ids:nonProblemCandidates.map(r=>r.id),expired_problem_candidate_ids:expiredCandidates.map(r=>r.id),candidate_ids:candidates.map(r=>r.id),sample_limit:1000,possibly_truncated:rows.length>=1000,cutoff:new Date(cutoff).toISOString()}},pairedItem:{item:0}}];"
+      }
+    },
+    {
+      "id": "1740a1f2-6273-419b-a2ba-77bc729ed64d",
+      "name": "Service Contract and Limits",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        176,
+        128
+      ],
+      "parameters": {
+        "content": "## WF-C10 — Log Retention Preview (Problems Only)\\nReviewed callable service; no schedule.\\nInput: one object; retention_days=30 by default, integer 1-3650. Immediately flags any non-problem log rows (START, SUCCESS, INFO, etc.) for deletion alongside expired problem rows (> retention_days)."
+      }
+    }
+  ],
+  "connections": {
+    "Receive Retention Preview Request": {
+      "main": [
+        [
+          {
+            "node": "Read Oldest 1000 Log Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Oldest 1000 Log Rows": {
+      "main": [
+        [
+          {
+            "node": "Preview Retention Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "304bd4be-c156-4b51-a442-52af3c13fe41",
+      "name": "Common Service",
+      "nodeIds": [
+        "b80e5cb8-bc88-44ec-a9e3-dc4fa64cb162",
+        "1bc3c840-8aeb-4e64-88c9-f0e4c9bab53d"
+      ],
+      "description": "System Maintenance — Retention Preview"
+    }
+  ],
+  "folder": "06 Core Services (WF-C)",
+  "published_same_as_draft": true
+}

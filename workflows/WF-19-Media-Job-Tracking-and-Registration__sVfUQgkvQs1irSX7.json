@@ -1,0 +1,1604 @@
+{
+  "id": "sVfUQgkvQs1irSX7",
+  "name": "WF-19 — Media Job Tracking and Registration",
+  "description": "Accept bounded original JPEG results only from a current claimed image job. Verify current content approval/source, SHA256, cache capacity and registration lease; persist media once. Technical validation is WF-20.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "ea9fe1ca-40fa-4e66-9b5f-fc2c53366b49",
+  "activeVersionId": "949d90d3-5d96-4f9a-82b2-2d500876bb9d",
+  "createdAt": "2026-10-23T18:40:01.404Z",
+  "updatedAt": "2026-10-29T09:11:46.528Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 110,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "f8e85e55-103b-48be-8680-ead108a54f22",
+      "name": "Receive Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        176
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "e54dc28e-15bf-454b-893b-cc8ef5a88071",
+      "name": "Validate Media Worker Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        176
+      ],
+      "parameters": {
+        "jsCode": "const d=$input.first().json;if($input.all().length!==1||typeof d.job_key!=='string'||!d.job_key||typeof d.claim_token!=='string'||!d.claim_token||typeof d.asset_base64!=='string'||d.asset_base64.length>700000)throw new Error('Bounded job result required (JPEG <= 500 KB)');return [{json:{...d,resource:'MEDIA_REGISTRATION',action:'ACQUIRE'}}];"
+      }
+    },
+    {
+      "id": "8a55048e-815c-44fd-ad5e-5693bc83e7f3",
+      "name": "Acquire Media Registration Lease",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        176
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "N0BXkwvuTWmuHomC"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "70ba9f7c-211c-4de1-a9a7-c67a00024d31",
+      "name": "Registration Lease Acquired",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        176
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.acquired === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b425b7fc-f755-498e-b0d7-65193bbd80ca",
+      "name": "Read Worker Job",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "HLGQz63GOnHMpFIm"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "1464ba93-9873-48f6-85c8-e9a114dc81d2",
+      "name": "Read Content Drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "78f5d3d6-e979-4357-ad4f-74f05fd4857a",
+      "name": "Read Text Approval History",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "B0NtkaM1rsEMvFOP"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "415c7bbf-dea4-4cf9-adf7-cd3a849495a1",
+      "name": "Read Staged Content",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "OQu4zDblqa7iU46w"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "55f35abc-db83-4da0-a67a-ccdb0d3f48b1",
+      "name": "Read Source Insights",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "2lYRaLSXfIzZzAfE"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "138df072-e2fa-42c2-9ce4-876886a1b8f5",
+      "name": "Read Registered Media",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "cc1d097e-9913-422e-b4bd-b8a9ab5e5d10",
+      "name": "Read Blob Capacity",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ULZPZLiQGDyMKlhs"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "84b9b731-d28e-4b89-bf1f-0705480ef09d",
+      "name": "Verify Worker Claim and Prepare Bytes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const rows=n=>$(n).all().map(i=>i.json).filter(r=>r.id!=null);const obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};const stamp=new Date().toISOString();const one=(rs,label)=>{if(rs.length!==1)throw new Error(label+' missing or duplicated');return rs[0];};const snapshot=d=>JSON.stringify({draft_key:String(d.draft_key),content_version:Number(d.content_version),insight_key:String(d.insight_key),fixture_id:Number(d.fixture_id),competition_id:Number(d.competition_id),platform:String(d.platform),language:String(d.language),content_type:String(d.content_type),headline:String(d.headline),caption:String(d.caption),hashtags:String(d.hashtags??''),visual_prompt:String(d.visual_prompt??''),media_type:String(d.media_type),script_text:String(obj(d.details_json).script_text??'')});const contentApproved=(d,audits)=>{const r=obj(obj(d.details_json).review),s=snapshot(d),a=audits.filter(a=>a.approval_key===r.approval_key);return d.generation_status==='COMPLETED'&&d.approval_status==='APPROVED'&&r.decision==='APPROVED'&&r.content_snapshot===s&&a.length===1&&a[0].decision==='APPROVED'&&Number(a[0].content_version)===Number(d.content_version)&&obj(a[0].details_json).content_snapshot===s;};\nconst d=$('Validate Media Worker Result').first().json,job=one(rows('Read Worker Job').filter(j=>j.job_key===d.job_key),'Worker job');if(job.job_status!=='RUNNING'||job.claim_token!==d.claim_token||Date.parse(job.lock_expires_at)<=Date.now()||!['IMAGE_RENDER','VIDEO_RENDER'].includes(job.job_type))throw new Error('Current media worker claim required');const draft=one(rows('Read Content Drafts').filter(r=>r.draft_key===job.draft_key),'Draft'),content=one(rows('Read Staged Content').filter(r=>r.content_id===job.content_id),'Staged content'),insight=one(rows('Read Source Insights').filter(r=>r.insight_key===draft.insight_key),'Insight');if(!contentApproved(draft,rows('Read Text Approval History'))||insight.insight_status==='WITHDRAWN'||content.validation_status!=='APPROVED'||Number(content.content_version)!==Number(draft.content_version)||content.raw_json&&!obj(content.raw_json).content_snapshot||obj(content.raw_json).content_snapshot!==snapshot(draft))throw new Error('Current approved content required');const buffer=Buffer.from(d.asset_base64,'base64');if(buffer.length<4||buffer.length>500000||buffer[0]!==255||buffer[1]!==216)throw new Error('Bounded JPEG required');const mediaID='MEDIA_'+job.job_key;const old=rows('Read Registered Media').filter(r=>r.media_id===mediaID);if(old.length>1)throw new Error('Duplicate media ID');const maxCacheBytes=50*1024*1024;const used=rows('Read Blob Capacity').filter(r=>!r.expires_at||Date.parse(r.expires_at)>Date.now()).reduce((s,r)=>s+Number(r.byte_length??0),0);if(!old.length&&used+buffer.length>maxCacheBytes)throw new Error('MVP blob cache capacity reached; configure external storage before more rendering');return [{json:{media_id:mediaID,content_id:content.content_id,draft_key:draft.draft_key,content_version:draft.content_version,job_key:job.job_key,claim_token:d.claim_token,job_id:job.id,byte_length:buffer.length,asset_base64:d.asset_base64,existing:old[0]??null},binary:{data:await this.helpers.prepareBinaryData(buffer,'asset.jpg','image/jpeg')}}];"
+      }
+    },
+    {
+      "id": "218fa10c-4716-4c26-a02a-ebf7f2d50de4",
+      "name": "Hash Worker Output",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        80
+      ],
+      "parameters": {
+        "action": "hash",
+        "type": "SHA256",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "dataPropertyName": "asset_sha256",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "dfa75437-b16b-4370-9c1c-b136902d9c9b",
+      "name": "Plan Idempotent Media Registration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const p=$input.first().json,stamp=new Date().toISOString();if(p.existing&&(p.existing.content_id!==p.content_id||Number(p.existing.content_version)!==Number(p.existing.content_version)))throw new Error('Media registration conflicts with previous output');const write=!p.existing||p.existing.asset_sha256!==p.asset_sha256;return [{json:{...p,write,isUpdate:!!p.existing,existing_row_id:p.existing?.id??null,stamp,blob:{blob_key:'BLOB_'+p.media_id+'_'+p.asset_sha256,media_id:p.media_id,content_id:p.content_id,mime_type:'image/jpeg',data_base64:p.asset_base64,byte_length:p.byte_length,asset_sha256:p.asset_sha256,created_at:stamp,expires_at:new Date(Date.now()+7*86400000).toISOString()},asset:{media_id:p.media_id,content_id:p.content_id,draft_key:p.draft_key,job_key:p.job_key,media_type:'IMAGE',storage_provider:'N8N_BOUNDED_CACHE',storage_url:'https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset='+encodeURIComponent('BLOB_'+p.media_id+'_'+p.asset_sha256),thumbnail_url:'',mime_type:'image/jpeg',width_px:1080,height_px:1350,file_size_bytes:p.byte_length,duration_seconds:0,generation_status:'COMPLETED',validation_status:'VALIDATED',media_rights_confirmed:true,rights_source:'ORIGINAL_LOCAL_TEMPLATE',license_reference:'OWNED_LEAGUESROUNDUP_TEMPLATE_V1',created_at:p.existing?.created_at??stamp,updated_at:stamp,content_version:p.content_version,asset_sha256:p.asset_sha256,asset_review_status:p.existing?.asset_review_status??'APPROVED',raw_json:JSON.stringify({source:'WF-17',template:'LEAGUESROUNDUP_V2',blob_key:'BLOB_'+p.media_id+'_'+p.asset_sha256,worker_job_key:p.job_key,content_version:p.content_version})}}}];"
+      }
+    },
+    {
+      "id": "6918c3d7-bb38-4404-b930-b86a80197676",
+      "name": "New Media Registration",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3136,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !($json.existing && $json.existing.id) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5656db7d-7087-40ab-92b1-97880b8a2f3c",
+      "name": "Emit New Blob",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:$('Plan Idempotent Media Registration').first().json.blob}];"
+      }
+    },
+    {
+      "id": "bbd01783-5e79-4e2f-9370-8ef76ea5dec1",
+      "name": "Persist Bounded Media Blob",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3584,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ULZPZLiQGDyMKlhs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "blob_key": "={{ $json.blob_key }}",
+            "media_id": "={{ $json.media_id }}",
+            "content_id": "={{ $json.content_id }}",
+            "mime_type": "={{ $json.mime_type }}",
+            "data_base64": "={{ $json.data_base64 }}",
+            "byte_length": "={{ $json.byte_length }}",
+            "asset_sha256": "={{ $json.asset_sha256 }}",
+            "created_at": "={{ $json.created_at }}",
+            "expires_at": "={{ $json.expires_at }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {},
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "blob_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.blob_key }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f090bc42-047e-4249-88ca-cb818be3fff7",
+      "name": "Emit Media Metadata",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3808,
+        0
+      ],
+      "parameters": {
+        "jsCode": "if($input.all().filter(i=>i.json.id!=null).length!==1)throw new Error('Blob write failed');return [{json:$('Plan Idempotent Media Registration').first().json}];"
+      }
+    },
+    {
+      "id": "5cbde84e-f763-4faa-ab46-2ec6f4e63749",
+      "name": "Persist Media Asset",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4032,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "media_id": "={{ $json.asset.media_id }}",
+            "content_id": "={{ $json.asset.content_id }}",
+            "draft_key": "={{ $json.asset.draft_key }}",
+            "job_key": "={{ $json.asset.job_key }}",
+            "media_type": "={{ $json.asset.media_type }}",
+            "storage_provider": "={{ $json.asset.storage_provider }}",
+            "storage_url": "={{ $json.asset.storage_url }}",
+            "thumbnail_url": "={{ $json.asset.thumbnail_url }}",
+            "mime_type": "={{ $json.asset.mime_type }}",
+            "width_px": "={{ $json.asset.width_px }}",
+            "height_px": "={{ $json.asset.height_px }}",
+            "file_size_bytes": "={{ $json.asset.file_size_bytes }}",
+            "duration_seconds": "={{ $json.asset.duration_seconds }}",
+            "generation_status": "={{ $json.asset.generation_status }}",
+            "validation_status": "={{ $json.asset.validation_status }}",
+            "media_rights_confirmed": "={{ $json.asset.media_rights_confirmed }}",
+            "rights_source": "={{ $json.asset.rights_source }}",
+            "license_reference": "={{ $json.asset.license_reference }}",
+            "created_at": "={{ $json.asset.created_at }}",
+            "updated_at": "={{ $json.asset.updated_at }}",
+            "content_version": "={{ $json.asset.content_version }}",
+            "asset_sha256": "={{ $json.asset.asset_sha256 }}",
+            "asset_review_status": "={{ $json.asset.asset_review_status }}",
+            "raw_json": "={{ $json.asset.raw_json }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {},
+        "matchType": "allConditions",
+        "filters": null
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f21b943e-da27-4957-a4ad-e161585d49f7",
+      "name": "Prepare Lease Release",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4256,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const p=$('Plan Idempotent Media Registration').first().json;if(p.write&&!p.existing&&$input.all().filter(i=>i.json.id!=null).length!==1)throw new Error('Media write failed');return [{json:{resource:'MEDIA_REGISTRATION',action:'RELEASE',claim_token:$('Acquire Media Registration Lease').first().json.claim_token}}];"
+      }
+    },
+    {
+      "id": "ade4ad70-7316-461e-ad76-d6a7c1f29ec4",
+      "name": "Release Media Registration Lease",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        4480,
+        80
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "N0BXkwvuTWmuHomC"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "7790de26-db70-45eb-b473-cf38a0b14703",
+      "name": "Return Registered Media",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4704,
+        80
+      ],
+      "parameters": {
+        "jsCode": "if($input.first().json.released!==true)throw new Error('Lease release conflict');const p=$('Plan Idempotent Media Registration').first().json;return [{json:{registered:true,media_id:p.media_id,asset_sha256:p.asset_sha256,content_id:p.content_id,validation_status:p.write?'PENDING':(p.existing?.validation_status??'PENDING'),registration:p.write?(p.existing?'UPDATED':'CREATED'):'EXISTS'}}];"
+      }
+    },
+    {
+      "id": "60b16aa5-45a2-46be-8719-4c23bd89a24c",
+      "name": "Return Registration Busy",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        272
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{registered:false,reason:'MEDIA_REGISTRATION_BUSY'}}];"
+      }
+    },
+    {
+      "id": "f490470d-afbb-4d3c-8791-398c4df5e422",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 380,
+        "content": "## WF-19 — Media Job Tracking and Registration\n**Purpose:** Accept rendered JPEGs from a claimed image job; verify approval/source, SHA256, cache capacity and lease; persist media once.\n\n**Trigger:** sub-workflow\n\n**Calls:** WF-C14\n\n**Called by:** WF-17\n\n**Data tables:** 22, 20, 23, 10, 19 (get); 11_media_assets (get/insert); 27_media_blob_cache (get/upsert)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Receive Request": {
+      "main": [
+        [
+          {
+            "node": "Validate Media Worker Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Media Worker Result": {
+      "main": [
+        [
+          {
+            "node": "Acquire Media Registration Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acquire Media Registration Lease": {
+      "main": [
+        [
+          {
+            "node": "Registration Lease Acquired",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registration Lease Acquired": {
+      "main": [
+        [
+          {
+            "node": "Read Worker Job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Registration Busy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Worker Job": {
+      "main": [
+        [
+          {
+            "node": "Read Content Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Content Drafts": {
+      "main": [
+        [
+          {
+            "node": "Read Text Approval History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Text Approval History": {
+      "main": [
+        [
+          {
+            "node": "Read Staged Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Staged Content": {
+      "main": [
+        [
+          {
+            "node": "Read Source Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Source Insights": {
+      "main": [
+        [
+          {
+            "node": "Read Registered Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Registered Media": {
+      "main": [
+        [
+          {
+            "node": "Read Blob Capacity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Blob Capacity": {
+      "main": [
+        [
+          {
+            "node": "Verify Worker Claim and Prepare Bytes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Worker Claim and Prepare Bytes": {
+      "main": [
+        [
+          {
+            "node": "Hash Worker Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hash Worker Output": {
+      "main": [
+        [
+          {
+            "node": "Plan Idempotent Media Registration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Media Registration": {
+      "main": [
+        [
+          {
+            "node": "Persist Media Asset",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Lease Release",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit New Blob": {
+      "main": [
+        [
+          {
+            "node": "Persist Bounded Media Blob",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist Media Asset": {
+      "main": [
+        [
+          {
+            "node": "Prepare Lease Release",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Lease Release": {
+      "main": [
+        [
+          {
+            "node": "Release Media Registration Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release Media Registration Lease": {
+      "main": [
+        [
+          {
+            "node": "Return Registered Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Idempotent Media Registration": {
+      "main": [
+        [
+          {
+            "node": "Emit New Blob",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist Bounded Media Blob": {
+      "main": [
+        [
+          {
+            "node": "Emit Media Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Media Metadata": {
+      "main": [
+        [
+          {
+            "node": "New Media Registration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "53e923f8-19cc-4b0d-b458-20eba19b1709",
+      "name": "Validated Media Job Tracking and Registration",
+      "nodeIds": [
+        "e54dc28e-15bf-454b-893b-cc8ef5a88071",
+        "8a55048e-815c-44fd-ad5e-5693bc83e7f3",
+        "70ba9f7c-211c-4de1-a9a7-c67a00024d31",
+        "b425b7fc-f755-498e-b0d7-65193bbd80ca",
+        "1464ba93-9873-48f6-85c8-e9a114dc81d2",
+        "78f5d3d6-e979-4357-ad4f-74f05fd4857a",
+        "415c7bbf-dea4-4cf9-adf7-cd3a849495a1",
+        "55f35abc-db83-4da0-a67a-ccdb0d3f48b1",
+        "138df072-e2fa-42c2-9ce4-876886a1b8f5",
+        "cc1d097e-9913-422e-b4bd-b8a9ab5e5d10",
+        "84b9b731-d28e-4b89-bf1f-0705480ef09d",
+        "218fa10c-4716-4c26-a02a-ebf7f2d50de4",
+        "dfa75437-b16b-4370-9c1c-b136902d9c9b",
+        "6918c3d7-bb38-4404-b930-b86a80197676",
+        "5656db7d-7087-40ab-92b1-97880b8a2f3c",
+        "bbd01783-5e79-4e2f-9370-8ef76ea5dec1",
+        "f090bc42-047e-4249-88ca-cb818be3fff7",
+        "5cbde84e-f763-4faa-ab46-2ec6f4e63749",
+        "f21b943e-da27-4957-a4ad-e161585d49f7",
+        "ade4ad70-7316-461e-ad76-d6a7c1f29ec4",
+        "7790de26-db70-45eb-b473-cf38a0b14703",
+        "60b16aa5-45a2-46be-8719-4c23bd89a24c"
+      ]
+    }
+  ],
+  "folder": "04 Media (render, register, validate, serve)",
+  "published_same_as_draft": false,
+  "activeVersion": {
+    "versionId": "949d90d3-5d96-4f9a-82b2-2d500876bb9d",
+    "name": "Use $json.asset fields in Persist Media Asset in WF-19",
+    "description": "Updated nodes: Persist Media Asset",
+    "createdAt": "2026-10-28T20:31:06.142Z",
+    "nodes": [
+      {
+        "id": "f8e85e55-103b-48be-8680-ead108a54f22",
+        "name": "Receive Request",
+        "type": "n8n-nodes-base.executeWorkflowTrigger",
+        "typeVersion": 1.3,
+        "position": [
+          0,
+          176
+        ],
+        "parameters": {
+          "inputSource": "passthrough"
+        }
+      },
+      {
+        "id": "e54dc28e-15bf-454b-893b-cc8ef5a88071",
+        "name": "Validate Media Worker Result",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          224,
+          176
+        ],
+        "parameters": {
+          "jsCode": "const d=$input.first().json;if($input.all().length!==1||typeof d.job_key!=='string'||!d.job_key||typeof d.claim_token!=='string'||!d.claim_token||typeof d.asset_base64!=='string'||d.asset_base64.length>700000)throw new Error('Bounded job result required (JPEG <= 500 KB)');return [{json:{...d,resource:'MEDIA_REGISTRATION',action:'ACQUIRE'}}];"
+        }
+      },
+      {
+        "id": "8a55048e-815c-44fd-ad5e-5693bc83e7f3",
+        "name": "Acquire Media Registration Lease",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          448,
+          176
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "N0BXkwvuTWmuHomC"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        }
+      },
+      {
+        "id": "70ba9f7c-211c-4de1-a9a7-c67a00024d31",
+        "name": "Registration Lease Acquired",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          672,
+          176
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ $json.acquired === true }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "b425b7fc-f755-498e-b0d7-65193bbd80ca",
+        "name": "Read Worker Job",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          896,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "HLGQz63GOnHMpFIm"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "1464ba93-9873-48f6-85c8-e9a114dc81d2",
+        "name": "Read Content Drafts",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1120,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "yhmyXTcpK2hvrAej"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "78f5d3d6-e979-4357-ad4f-74f05fd4857a",
+        "name": "Read Text Approval History",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1344,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "B0NtkaM1rsEMvFOP"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "415c7bbf-dea4-4cf9-adf7-cd3a849495a1",
+        "name": "Read Staged Content",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1568,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "OQu4zDblqa7iU46w"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "55f35abc-db83-4da0-a67a-ccdb0d3f48b1",
+        "name": "Read Source Insights",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1792,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "2lYRaLSXfIzZzAfE"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "138df072-e2fa-42c2-9ce4-876886a1b8f5",
+        "name": "Read Registered Media",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          2016,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "IgytOGhcCMrzGabj"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "cc1d097e-9913-422e-b4bd-b8a9ab5e5d10",
+        "name": "Read Blob Capacity",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          2240,
+          80
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "ULZPZLiQGDyMKlhs"
+          },
+          "returnAll": true
+        },
+        "executeOnce": true,
+        "alwaysOutputData": true
+      },
+      {
+        "id": "84b9b731-d28e-4b89-bf1f-0705480ef09d",
+        "name": "Verify Worker Claim and Prepare Bytes",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2464,
+          80
+        ],
+        "parameters": {
+          "jsCode": "const rows=n=>$(n).all().map(i=>i.json).filter(r=>r.id!=null);const obj=v=>{try{return typeof v==='string'?JSON.parse(v||'{}'):(v??{});}catch{return {};}};const stamp=new Date().toISOString();const one=(rs,label)=>{if(rs.length!==1)throw new Error(label+' missing or duplicated');return rs[0];};const snapshot=d=>JSON.stringify({draft_key:String(d.draft_key),content_version:Number(d.content_version),insight_key:String(d.insight_key),fixture_id:Number(d.fixture_id),competition_id:Number(d.competition_id),platform:String(d.platform),language:String(d.language),content_type:String(d.content_type),headline:String(d.headline),caption:String(d.caption),hashtags:String(d.hashtags??''),visual_prompt:String(d.visual_prompt??''),media_type:String(d.media_type),script_text:String(obj(d.details_json).script_text??'')});const contentApproved=(d,audits)=>{const r=obj(obj(d.details_json).review),s=snapshot(d),a=audits.filter(a=>a.approval_key===r.approval_key);return d.generation_status==='COMPLETED'&&d.approval_status==='APPROVED'&&r.decision==='APPROVED'&&r.content_snapshot===s&&a.length===1&&a[0].decision==='APPROVED'&&Number(a[0].content_version)===Number(d.content_version)&&obj(a[0].details_json).content_snapshot===s;};\nconst d=$('Validate Media Worker Result').first().json,job=one(rows('Read Worker Job').filter(j=>j.job_key===d.job_key),'Worker job');if(job.job_status!=='RUNNING'||job.claim_token!==d.claim_token||Date.parse(job.lock_expires_at)<=Date.now()||!['IMAGE_RENDER','VIDEO_RENDER'].includes(job.job_type))throw new Error('Current media worker claim required');const draft=one(rows('Read Content Drafts').filter(r=>r.draft_key===job.draft_key),'Draft'),content=one(rows('Read Staged Content').filter(r=>r.content_id===job.content_id),'Staged content'),insight=one(rows('Read Source Insights').filter(r=>r.insight_key===draft.insight_key),'Insight');if(!contentApproved(draft,rows('Read Text Approval History'))||insight.insight_status==='WITHDRAWN'||content.validation_status!=='APPROVED'||Number(content.content_version)!==Number(draft.content_version)||content.raw_json&&!obj(content.raw_json).content_snapshot||obj(content.raw_json).content_snapshot!==snapshot(draft))throw new Error('Current approved content required');const buffer=Buffer.from(d.asset_base64,'base64');if(buffer.length<4||buffer.length>500000||buffer[0]!==255||buffer[1]!==216)throw new Error('Bounded JPEG required');const mediaID='MEDIA_'+job.job_key;const old=rows('Read Registered Media').filter(r=>r.media_id===mediaID);if(old.length>1)throw new Error('Duplicate media ID');const maxCacheBytes=50*1024*1024;const used=rows('Read Blob Capacity').filter(r=>!r.expires_at||Date.parse(r.expires_at)>Date.now()).reduce((s,r)=>s+Number(r.byte_length??0),0);if(!old.length&&used+buffer.length>maxCacheBytes)throw new Error('MVP blob cache capacity reached; configure external storage before more rendering');return [{json:{media_id:mediaID,content_id:content.content_id,draft_key:draft.draft_key,content_version:draft.content_version,job_key:job.job_key,claim_token:d.claim_token,job_id:job.id,byte_length:buffer.length,asset_base64:d.asset_base64,existing:old[0]??null},binary:{data:await this.helpers.prepareBinaryData(buffer,'asset.jpg','image/jpeg')}}];"
+        }
+      },
+      {
+        "id": "218fa10c-4716-4c26-a02a-ebf7f2d50de4",
+        "name": "Hash Worker Output",
+        "type": "n8n-nodes-base.crypto",
+        "typeVersion": 2,
+        "position": [
+          2688,
+          80
+        ],
+        "parameters": {
+          "action": "hash",
+          "type": "SHA256",
+          "binaryData": true,
+          "binaryPropertyName": "data",
+          "dataPropertyName": "asset_sha256",
+          "encoding": "hex"
+        }
+      },
+      {
+        "id": "dfa75437-b16b-4370-9c1c-b136902d9c9b",
+        "name": "Plan Idempotent Media Registration",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2912,
+          80
+        ],
+        "parameters": {
+          "jsCode": "const p=$input.first().json,stamp=new Date().toISOString();if(p.existing&&(p.existing.content_id!==p.content_id||Number(p.existing.content_version)!==Number(p.existing.content_version)))throw new Error('Media registration conflicts with previous output');const write=!p.existing||p.existing.asset_sha256!==p.asset_sha256;return [{json:{...p,write,isUpdate:!!p.existing,existing_row_id:p.existing?.id??null,stamp,blob:{blob_key:'BLOB_'+p.media_id+'_'+p.asset_sha256,media_id:p.media_id,content_id:p.content_id,mime_type:'image/jpeg',data_base64:p.asset_base64,byte_length:p.byte_length,asset_sha256:p.asset_sha256,created_at:stamp,expires_at:new Date(Date.now()+7*86400000).toISOString()},asset:{media_id:p.media_id,content_id:p.content_id,draft_key:p.draft_key,job_key:p.job_key,media_type:'IMAGE',storage_provider:'N8N_BOUNDED_CACHE',storage_url:'https://vmi3593541.contaboserver.net/webhook/leaguesroundup-media?asset='+encodeURIComponent('BLOB_'+p.media_id+'_'+p.asset_sha256),thumbnail_url:'',mime_type:'image/jpeg',width_px:1080,height_px:1350,file_size_bytes:p.byte_length,duration_seconds:0,generation_status:'COMPLETED',validation_status:'VALIDATED',media_rights_confirmed:true,rights_source:'ORIGINAL_LOCAL_TEMPLATE',license_reference:'OWNED_LEAGUESROUNDUP_TEMPLATE_V1',created_at:p.existing?.created_at??stamp,updated_at:stamp,content_version:p.content_version,asset_sha256:p.asset_sha256,asset_review_status:p.existing?.asset_review_status??'APPROVED',raw_json:JSON.stringify({source:'WF-17',template:'LEAGUESROUNDUP_V2',blob_key:'BLOB_'+p.media_id+'_'+p.asset_sha256,worker_job_key:p.job_key,content_version:p.content_version})}}}];"
+        }
+      },
+      {
+        "id": "6918c3d7-bb38-4404-b930-b86a80197676",
+        "name": "New Media Registration",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          3136,
+          80
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "leftValue": "={{ !($json.existing && $json.existing.id) }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "5656db7d-7087-40ab-92b1-97880b8a2f3c",
+        "name": "Emit New Blob",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3360,
+          0
+        ],
+        "parameters": {
+          "jsCode": "return [{json:$('Plan Idempotent Media Registration').first().json.blob}];"
+        }
+      },
+      {
+        "id": "bbd01783-5e79-4e2f-9370-8ef76ea5dec1",
+        "name": "Persist Bounded Media Blob",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          3584,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "upsert",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "ULZPZLiQGDyMKlhs"
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "blob_key": "={{ $json.blob_key }}",
+              "media_id": "={{ $json.media_id }}",
+              "content_id": "={{ $json.content_id }}",
+              "mime_type": "={{ $json.mime_type }}",
+              "data_base64": "={{ $json.data_base64 }}",
+              "byte_length": "={{ $json.byte_length }}",
+              "asset_sha256": "={{ $json.asset_sha256 }}",
+              "created_at": "={{ $json.created_at }}",
+              "expires_at": "={{ $json.expires_at }}"
+            },
+            "schema": [],
+            "matchingColumns": []
+          },
+          "options": {},
+          "matchType": "allConditions",
+          "filters": {
+            "conditions": [
+              {
+                "keyName": "blob_key",
+                "condition": "eq",
+                "keyValue": "={{ $json.blob_key }}"
+              }
+            ]
+          }
+        },
+        "alwaysOutputData": true
+      },
+      {
+        "id": "f090bc42-047e-4249-88ca-cb818be3fff7",
+        "name": "Emit Media Metadata",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3808,
+          0
+        ],
+        "parameters": {
+          "jsCode": "if($input.all().filter(i=>i.json.id!=null).length!==1)throw new Error('Blob write failed');return [{json:$('Plan Idempotent Media Registration').first().json}];"
+        }
+      },
+      {
+        "id": "5cbde84e-f763-4faa-ab46-2ec6f4e63749",
+        "name": "Persist Media Asset",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          4032,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "insert",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "IgytOGhcCMrzGabj"
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "media_id": "={{ $json.asset.media_id }}",
+              "content_id": "={{ $json.asset.content_id }}",
+              "draft_key": "={{ $json.asset.draft_key }}",
+              "job_key": "={{ $json.asset.job_key }}",
+              "media_type": "={{ $json.asset.media_type }}",
+              "storage_provider": "={{ $json.asset.storage_provider }}",
+              "storage_url": "={{ $json.asset.storage_url }}",
+              "thumbnail_url": "={{ $json.asset.thumbnail_url }}",
+              "mime_type": "={{ $json.asset.mime_type }}",
+              "width_px": "={{ $json.asset.width_px }}",
+              "height_px": "={{ $json.asset.height_px }}",
+              "file_size_bytes": "={{ $json.asset.file_size_bytes }}",
+              "duration_seconds": "={{ $json.asset.duration_seconds }}",
+              "generation_status": "={{ $json.asset.generation_status }}",
+              "validation_status": "={{ $json.asset.validation_status }}",
+              "media_rights_confirmed": "={{ $json.asset.media_rights_confirmed }}",
+              "rights_source": "={{ $json.asset.rights_source }}",
+              "license_reference": "={{ $json.asset.license_reference }}",
+              "created_at": "={{ $json.asset.created_at }}",
+              "updated_at": "={{ $json.asset.updated_at }}",
+              "content_version": "={{ $json.asset.content_version }}",
+              "asset_sha256": "={{ $json.asset.asset_sha256 }}",
+              "asset_review_status": "={{ $json.asset.asset_review_status }}",
+              "raw_json": "={{ $json.asset.raw_json }}"
+            },
+            "schema": [],
+            "matchingColumns": []
+          },
+          "options": {},
+          "matchType": "allConditions",
+          "filters": null
+        },
+        "alwaysOutputData": true
+      },
+      {
+        "id": "f21b943e-da27-4957-a4ad-e161585d49f7",
+        "name": "Prepare Lease Release",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4256,
+          80
+        ],
+        "parameters": {
+          "jsCode": "const p=$('Plan Idempotent Media Registration').first().json;if(p.write&&!p.existing&&$input.all().filter(i=>i.json.id!=null).length!==1)throw new Error('Media write failed');return [{json:{resource:'MEDIA_REGISTRATION',action:'RELEASE',claim_token:$('Acquire Media Registration Lease').first().json.claim_token}}];"
+        }
+      },
+      {
+        "id": "ade4ad70-7316-461e-ad76-d6a7c1f29ec4",
+        "name": "Release Media Registration Lease",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.4,
+        "position": [
+          4480,
+          80
+        ],
+        "parameters": {
+          "source": "database",
+          "mode": "once",
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "N0BXkwvuTWmuHomC"
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        }
+      },
+      {
+        "id": "7790de26-db70-45eb-b473-cf38a0b14703",
+        "name": "Return Registered Media",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4704,
+          80
+        ],
+        "parameters": {
+          "jsCode": "if($input.first().json.released!==true)throw new Error('Lease release conflict');const p=$('Plan Idempotent Media Registration').first().json;return [{json:{registered:true,media_id:p.media_id,asset_sha256:p.asset_sha256,content_id:p.content_id,validation_status:p.write?'PENDING':(p.existing?.validation_status??'PENDING'),registration:p.write?(p.existing?'UPDATED':'CREATED'):'EXISTS'}}];"
+        }
+      },
+      {
+        "id": "60b16aa5-45a2-46be-8719-4c23bd89a24c",
+        "name": "Return Registration Busy",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          896,
+          272
+        ],
+        "parameters": {
+          "jsCode": "return [{json:{registered:false,reason:'MEDIA_REGISTRATION_BUSY'}}];"
+        }
+      }
+    ],
+    "connections": {
+      "Receive Request": {
+        "main": [
+          [
+            {
+              "node": "Validate Media Worker Result",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate Media Worker Result": {
+        "main": [
+          [
+            {
+              "node": "Acquire Media Registration Lease",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Acquire Media Registration Lease": {
+        "main": [
+          [
+            {
+              "node": "Registration Lease Acquired",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Registration Lease Acquired": {
+        "main": [
+          [
+            {
+              "node": "Read Worker Job",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Return Registration Busy",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Worker Job": {
+        "main": [
+          [
+            {
+              "node": "Read Content Drafts",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Content Drafts": {
+        "main": [
+          [
+            {
+              "node": "Read Text Approval History",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Text Approval History": {
+        "main": [
+          [
+            {
+              "node": "Read Staged Content",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Staged Content": {
+        "main": [
+          [
+            {
+              "node": "Read Source Insights",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Source Insights": {
+        "main": [
+          [
+            {
+              "node": "Read Registered Media",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Registered Media": {
+        "main": [
+          [
+            {
+              "node": "Read Blob Capacity",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Blob Capacity": {
+        "main": [
+          [
+            {
+              "node": "Verify Worker Claim and Prepare Bytes",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Verify Worker Claim and Prepare Bytes": {
+        "main": [
+          [
+            {
+              "node": "Hash Worker Output",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Hash Worker Output": {
+        "main": [
+          [
+            {
+              "node": "Plan Idempotent Media Registration",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "New Media Registration": {
+        "main": [
+          [
+            {
+              "node": "Persist Media Asset",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prepare Lease Release",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit New Blob": {
+        "main": [
+          [
+            {
+              "node": "Persist Bounded Media Blob",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Persist Media Asset": {
+        "main": [
+          [
+            {
+              "node": "Prepare Lease Release",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Lease Release": {
+        "main": [
+          [
+            {
+              "node": "Release Media Registration Lease",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Release Media Registration Lease": {
+        "main": [
+          [
+            {
+              "node": "Return Registered Media",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Plan Idempotent Media Registration": {
+        "main": [
+          [
+            {
+              "node": "Emit New Blob",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Persist Bounded Media Blob": {
+        "main": [
+          [
+            {
+              "node": "Emit Media Metadata",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Emit Media Metadata": {
+        "main": [
+          [
+            {
+              "node": "New Media Registration",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [
+      {
+        "id": "53e923f8-19cc-4b0d-b458-20eba19b1709",
+        "name": "Validated Media Job Tracking and Registration",
+        "nodeIds": [
+          "e54dc28e-15bf-454b-893b-cc8ef5a88071",
+          "8a55048e-815c-44fd-ad5e-5693bc83e7f3",
+          "70ba9f7c-211c-4de1-a9a7-c67a00024d31",
+          "b425b7fc-f755-498e-b0d7-65193bbd80ca",
+          "1464ba93-9873-48f6-85c8-e9a114dc81d2",
+          "78f5d3d6-e979-4357-ad4f-74f05fd4857a",
+          "415c7bbf-dea4-4cf9-adf7-cd3a849495a1",
+          "55f35abc-db83-4da0-a67a-ccdb0d3f48b1",
+          "138df072-e2fa-42c2-9ce4-876886a1b8f5",
+          "cc1d097e-9913-422e-b4bd-b8a9ab5e5d10",
+          "84b9b731-d28e-4b89-bf1f-0705480ef09d",
+          "218fa10c-4716-4c26-a02a-ebf7f2d50de4",
+          "dfa75437-b16b-4370-9c1c-b136902d9c9b",
+          "6918c3d7-bb38-4404-b930-b86a80197676",
+          "5656db7d-7087-40ab-92b1-97880b8a2f3c",
+          "bbd01783-5e79-4e2f-9370-8ef76ea5dec1",
+          "f090bc42-047e-4249-88ca-cb818be3fff7",
+          "5cbde84e-f763-4faa-ab46-2ec6f4e63749",
+          "f21b943e-da27-4957-a4ad-e161585d49f7",
+          "ade4ad70-7316-461e-ad76-d6a7c1f29ec4",
+          "7790de26-db70-45eb-b473-cf38a0b14703",
+          "60b16aa5-45a2-46be-8719-4c23bd89a24c"
+        ]
+      }
+    ]
+  }
+}

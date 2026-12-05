@@ -1,0 +1,756 @@
+{
+  "id": "TfJS4RnUClm8znVB",
+  "name": "[ARCHIVED] Maintenance — Reset Dynamic Tables 2026-10-29",
+  "description": "Manual-only. Clears dynamic tables 04,05,06,07,08,10,11,17,18,19,20,22(non-lock),23,26. Backup in company-data-hub n8n/backup_2026-10-29.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "1f987fc2-dc54-4203-8103-9632d0e5ff4d",
+  "activeVersionId": null,
+  "createdAt": "2026-10-29T08:54:45.154Z",
+  "updatedAt": "2026-11-10T13:09:12.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "34b9fa3c-321a-4013-aae3-ed0c4e1c1c56",
+      "name": "Start Reset",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "4bbfd4a4-6428-49b0-addb-034dfa1d4cc5",
+      "name": "Clear 04_fixtures",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "26ba6a33-ed3e-48c7-92e7-185207c259d2",
+      "name": "Clear 05_match_events",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "AJiefeycRN7rKKNX"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b7fd7706-8d15-45de-82f2-c6e4ba38465b",
+      "name": "Clear 06_match_statistics",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DBeYlGzIjt2zVB1d"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "89cf55b5-bff3-4947-b2c5-231fbce28607",
+      "name": "Clear 07_lineups",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "leIaTsvGiT2L3nxK"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "53236064-bedb-42cc-8508-ded69bd3c1f3",
+      "name": "Clear 08_standings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "zOfDyM5LURQBGcfk"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a94aa0e9-70c5-479f-9377-625ca691ef48",
+      "name": "Clear 10_content_items",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "OQu4zDblqa7iU46w"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b155997d-3867-4219-864f-7b3d226b3b6b",
+      "name": "Clear 11_media_assets",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "00fb2b7f-a93e-4352-a9af-88cb8b923d5e",
+      "name": "Clear 17_match_changes",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "fwKnszlOq7Z8VHlJ"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "bff9cab4-86d4-44f0-9e61-5ed6885d1717",
+      "name": "Clear 18_match_classifications",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "3Y5TDhzXen7VC7fM"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "699a8e72-01d9-45ae-b07c-a2f2ccc2ca4d",
+      "name": "Clear 19_match_insights",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "2lYRaLSXfIzZzAfE"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "016c5409-07ea-49b9-939e-9e64f522e5b4",
+      "name": "Clear 20_ai_content_drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "2549771a-a60d-4d78-a4cb-2ea53f6cac2f",
+      "name": "Clear 22_processing_jobs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "HLGQz63GOnHMpFIm"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            },
+            {
+              "keyName": "job_type",
+              "condition": "neq",
+              "keyValue": "SYSTEM_LOCK"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6a1fb4c1-1f3e-42f2-98e8-85bee98966ea",
+      "name": "Clear 23_approval_history",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2912,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "B0NtkaM1rsEMvFOP"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "22b031d1-176f-4c16-afc7-0ea928f5d33d",
+      "name": "Clear 26_final_publication_reviews",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3136,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "rntbeUfxtIy2kFpH"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "8f72117c-212f-46fa-bc3b-c4c2c080a5de",
+      "name": "Sticky Note 79a07984",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1504,
+        0
+      ],
+      "parameters": {
+        "content": "Maintenance reset 2026-10-29 (KSA): clears ONLY dynamic tables. Keeps 01,02,03,12,13,15,16,21,27 and ambiguous 09,14,24,25,archive_18. 22 keeps SYSTEM_LOCK rows. Backup: company-data-hub/03-technology-and-engineering/n8n/backup_2026-10-29/. Keep INACTIVE."
+      }
+    }
+  ],
+  "connections": {
+    "Start Reset": {
+      "main": [
+        [
+          {
+            "node": "Clear 04_fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 04_fixtures": {
+      "main": [
+        [
+          {
+            "node": "Clear 05_match_events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 05_match_events": {
+      "main": [
+        [
+          {
+            "node": "Clear 06_match_statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 06_match_statistics": {
+      "main": [
+        [
+          {
+            "node": "Clear 07_lineups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 07_lineups": {
+      "main": [
+        [
+          {
+            "node": "Clear 08_standings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 08_standings": {
+      "main": [
+        [
+          {
+            "node": "Clear 10_content_items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 10_content_items": {
+      "main": [
+        [
+          {
+            "node": "Clear 11_media_assets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 11_media_assets": {
+      "main": [
+        [
+          {
+            "node": "Clear 17_match_changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 17_match_changes": {
+      "main": [
+        [
+          {
+            "node": "Clear 18_match_classifications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 18_match_classifications": {
+      "main": [
+        [
+          {
+            "node": "Clear 19_match_insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 19_match_insights": {
+      "main": [
+        [
+          {
+            "node": "Clear 20_ai_content_drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 20_ai_content_drafts": {
+      "main": [
+        [
+          {
+            "node": "Clear 22_processing_jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 22_processing_jobs": {
+      "main": [
+        [
+          {
+            "node": "Clear 23_approval_history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 23_approval_history": {
+      "main": [
+        [
+          {
+            "node": "Clear 26_final_publication_reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

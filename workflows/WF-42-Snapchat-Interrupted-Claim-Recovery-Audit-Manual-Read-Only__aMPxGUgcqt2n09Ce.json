@@ -1,0 +1,94 @@
+{
+  "id": "aMPxGUgcqt2n09Ce",
+  "name": "WF-42 — Snapchat Interrupted Claim Recovery Audit (Manual / Read Only)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "ff97778d-6da2-4b2d-a340-a6563abe28b6",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T15:20:22.381Z",
+  "updatedAt": "2026-11-10T13:08:34.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "bf188b78-f0b0-461f-831c-7826583311a0",
+      "name": "Manual Recovery Audit",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "d393380b-8611-4d15-b9ae-9340db5535b8",
+      "name": "Read Sandbox Reservation Leases",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "atrUW22mNCnKN38C",
+          "mode": "id"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "bdc8b94a-e7a9-4a02-b7a1-10d9aed376b1",
+      "name": "Classify Interrupted Claims (Read Only)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().map(x=>x.json).filter(x=>x.snap_key);const now=Date.now();const counts=new Map();for(const r of rows){const k=String(r.profile_id)+'|'+String(r.snap_key);counts.set(k,(counts.get(k)||0)+1);}const decisions=rows.map(r=>{const key=String(r.profile_id)+'|'+String(r.snap_key);const expires=Date.parse(String(r.lease_expires_at||''));const expired=!Number.isFinite(expires)||expires<=now;const reasons=[];if(counts.get(key)>1)reasons.push('DUPLICATE_KEY');if(!r.claim_token)reasons.push('MISSING_TOKEN');if(!['RESERVED','PROCESSING','COMPLETED','FAILED','UNKNOWN'].includes(String(r.state)))reasons.push('UNRECOGNIZED_STATE');if(['RESERVED','PROCESSING'].includes(String(r.state))&&expired)reasons.push('LEASE_EXPIRED_RECONCILE');if(r.state==='UNKNOWN')reasons.push('UNKNOWN_OUTCOME_RECONCILE');return {row_id:r.id,snap_key:r.snap_key,state:r.state,expired,reasons,decision:reasons.length?'QUARANTINE_MANUAL_REVIEW':'NO_RECOVERY_ACTION'};});return [{json:{status:'READ_ONLY_RECOVERY_AUDIT',rows_checked:rows.length,quarantined:decisions.filter(x=>x.reasons.length).length,decisions,automatic_reclaim:false,automatic_retry:false,reservation_writes:0,publishing_gate:'LOCKED',uploads:0,published:0}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Recovery Audit": {
+      "main": [
+        [
+          {
+            "node": "Read Sandbox Reservation Leases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Sandbox Reservation Leases": {
+      "main": [
+        [
+          {
+            "node": "Classify Interrupted Claims (Read Only)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

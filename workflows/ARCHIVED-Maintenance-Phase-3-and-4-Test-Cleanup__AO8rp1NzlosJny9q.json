@@ -1,0 +1,440 @@
+{
+  "id": "AO8rp1NzlosJny9q",
+  "name": "[ARCHIVED] Maintenance — Phase 3 and 4 Test Cleanup",
+  "description": "Manual exact-key cleanup of synthetic Phase 3/4 test records only. Preserves all real drafts, accounts, leases and football data. No external calls.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "5b145acd-4a6d-4c4a-968d-83604064b140",
+  "activeVersionId": null,
+  "createdAt": "2026-10-23T18:55:33.169Z",
+  "updatedAt": "2026-11-10T13:09:18.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "354dc0aa-c82d-4704-bcdb-02dbb6ce0d7a",
+      "name": "Clean Only Phase 3 and 4 Synthetic Records",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "4c52753a-c7e3-4fde-a77c-0f3b6fcd6b26",
+      "name": "Delete Synthetic draft_key 1",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "SYNTH_PHASE34_PIPELINE_20261023"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f202848f-acb6-43f0-a885-9114b5ea7549",
+      "name": "Delete Synthetic draft_key 2",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "B0NtkaM1rsEMvFOP"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "SYNTH_PHASE34_PIPELINE_20261023"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5dec962a-a822-483e-9547-169cf5ad7888",
+      "name": "Delete Synthetic draft_key 3",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "OQu4zDblqa7iU46w"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "SYNTH_PHASE34_PIPELINE_20261023"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ba4feb2e-60cc-4a7e-b98f-3c30dcd45ec8",
+      "name": "Delete Synthetic draft_key 4",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "SYNTH_PHASE34_PIPELINE_20261023"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "df30f05a-08ae-45f9-9ff2-bfee9a2e4387",
+      "name": "Delete Synthetic draft_key 5",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "HLGQz63GOnHMpFIm"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "SYNTH_PHASE34_PIPELINE_20261023"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "9c793c85-36c4-4133-9a60-7f37f5fac1cd",
+      "name": "Delete Synthetic draft_key 6",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "rntbeUfxtIy2kFpH"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "SYNTH_PHASE34_PIPELINE_20261023"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f6c42519-ac3b-43db-befe-ed07cb72ba15",
+      "name": "Delete Synthetic content_id 7",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ULZPZLiQGDyMKlhs"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "content_id",
+              "condition": "eq",
+              "keyValue": "CONTENT_SYNTH_PHASE34_PIPELINE_20261023_v1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5a78d684-8c00-4f89-936e-9f760876b6bf",
+      "name": "Delete Synthetic draft_key 8",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "SYNTH_PHASE34_PIPELINE_20261023"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "554638b4-1c2d-4976-9b29-91574e61ad2d",
+      "name": "Delete Synthetic insight_key 9",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "2lYRaLSXfIzZzAfE"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "insight_key",
+              "condition": "eq",
+              "keyValue": "SYNTH_INSIGHT_PHASE34_20261023"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "59851614-7cac-4aea-a439-dd3b28dc96d9",
+      "name": "Confirm Cleanup Scope",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{cleanup_scope:'SYNTH_PHASE34_PIPELINE_20261023',social_requests_sent:0}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Clean Only Phase 3 and 4 Synthetic Records": {
+      "main": [
+        [
+          {
+            "node": "Delete Synthetic draft_key 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Synthetic draft_key 1": {
+      "main": [
+        [
+          {
+            "node": "Delete Synthetic draft_key 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Synthetic draft_key 2": {
+      "main": [
+        [
+          {
+            "node": "Delete Synthetic draft_key 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Synthetic draft_key 3": {
+      "main": [
+        [
+          {
+            "node": "Delete Synthetic draft_key 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Synthetic draft_key 4": {
+      "main": [
+        [
+          {
+            "node": "Delete Synthetic draft_key 5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Synthetic draft_key 5": {
+      "main": [
+        [
+          {
+            "node": "Delete Synthetic draft_key 6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Synthetic draft_key 6": {
+      "main": [
+        [
+          {
+            "node": "Delete Synthetic content_id 7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Synthetic content_id 7": {
+      "main": [
+        [
+          {
+            "node": "Delete Synthetic draft_key 8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Synthetic draft_key 8": {
+      "main": [
+        [
+          {
+            "node": "Delete Synthetic insight_key 9",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Synthetic insight_key 9": {
+      "main": [
+        [
+          {
+            "node": "Confirm Cleanup Scope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

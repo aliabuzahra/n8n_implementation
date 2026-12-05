@@ -1,0 +1,320 @@
+{
+  "id": "vqo9j13uqC1LnfbD",
+  "name": "[ARCHIVED] Maintenance — Phase 2 Revision Test Cleanup",
+  "description": "Manual-only cleanup restricted to fixture 900000000010 and competition 99999999. Deletes isolated revision-test rows only; no schedules or external calls.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "3bd6d573-bb89-4713-8fdb-6e8940ad9bee",
+  "activeVersionId": null,
+  "createdAt": "2026-10-23T18:26:50.540Z",
+  "updatedAt": "2026-11-10T13:09:29.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "40366806-0e70-40e4-87df-a48c73930bc3",
+      "name": "Clean Isolated Phase 2 Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "4a8c0e28-ed73-46f0-836c-c354ea5b63b2",
+      "name": "Delete Only Test Rows 0",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ 900000000010 }}"
+            },
+            {
+              "keyName": "competition_id",
+              "condition": "eq",
+              "keyValue": "={{ 99999999 }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5ce1f885-8a0e-4aa9-8247-3dd2f10ffa11",
+      "name": "Delete Only Test Rows 1",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "fwKnszlOq7Z8VHlJ"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ 900000000010 }}"
+            },
+            {
+              "keyName": "competition_id",
+              "condition": "eq",
+              "keyValue": "={{ 99999999 }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "24fc8bb3-f8dd-4fef-8491-c59e2a9e03f9",
+      "name": "Delete Only Test Rows 2",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "3Y5TDhzXen7VC7fM"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ 900000000010 }}"
+            },
+            {
+              "keyName": "competition_id",
+              "condition": "eq",
+              "keyValue": "={{ 99999999 }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "bc59e035-0f0e-4b55-a45c-a7e09b4419d2",
+      "name": "Delete Only Test Rows 3",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "2lYRaLSXfIzZzAfE"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ 900000000010 }}"
+            },
+            {
+              "keyName": "competition_id",
+              "condition": "eq",
+              "keyValue": "={{ 99999999 }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "3cb09582-35e3-40b4-87df-00c76b8cf13c",
+      "name": "Delete Only Test Rows 4",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ 900000000010 }}"
+            },
+            {
+              "keyName": "competition_id",
+              "condition": "eq",
+              "keyValue": "={{ 99999999 }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "1ed0a5a8-4051-4131-bd33-54f14c69d143",
+      "name": "Delete Only Test Rows 5",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "OQu4zDblqa7iU46w"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fixture_id",
+              "condition": "eq",
+              "keyValue": "={{ 900000000010 }}"
+            },
+            {
+              "keyName": "draft_key",
+              "condition": "eq",
+              "keyValue": "P2_NATIVE_FINAL_REVISION_TEST"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    }
+  ],
+  "connections": {
+    "Clean Isolated Phase 2 Test": {
+      "main": [
+        [
+          {
+            "node": "Delete Only Test Rows 0",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Only Test Rows 0": {
+      "main": [
+        [
+          {
+            "node": "Delete Only Test Rows 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Only Test Rows 1": {
+      "main": [
+        [
+          {
+            "node": "Delete Only Test Rows 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Only Test Rows 2": {
+      "main": [
+        [
+          {
+            "node": "Delete Only Test Rows 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Only Test Rows 3": {
+      "main": [
+        [
+          {
+            "node": "Delete Only Test Rows 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Only Test Rows 4": {
+      "main": [
+        [
+          {
+            "node": "Delete Only Test Rows 5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

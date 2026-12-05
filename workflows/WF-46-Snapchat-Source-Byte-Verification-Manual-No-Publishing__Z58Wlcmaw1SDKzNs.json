@@ -1,0 +1,154 @@
+{
+  "id": "Z58Wlcmaw1SDKzNs",
+  "name": "WF-46 — Snapchat Source Byte Verification (Manual / No Publishing)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "0fab4c05-8987-4081-9904-0f7523b508fe",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T15:27:38.537Z",
+  "updatedAt": "2026-11-10T13:08:25.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "7ea80017-d68a-4835-af9f-c01fb18d680e",
+      "name": "Manual Snapchat Source Byte Probe",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "01434f55-87ad-48f5-a630-3b2fdec468ee",
+      "name": "Read Source Media Byte Probe",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "IgytOGhcCMrzGabj",
+          "mode": "id"
+        },
+        "returnAll": false,
+        "limit": 1
+      }
+    },
+    {
+      "id": "6f8f30b7-4caf-4bfa-8f46-8e5a09aec2b4",
+      "name": "Authorize Approved Source Byte Probe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const x=$input.first().json;const ok=x.media_rights_confirmed===true&&x.asset_review_status==='APPROVED'&&x.validation_status==='VALIDATED'&&String(x.storage_url||'').startsWith('https://');if(!ok)throw new Error('SOURCE_NOT_APPROVED');return [{json:{media_id:x.media_id,source_url:x.storage_url,expected_width:Number(x.width_px),expected_height:Number(x.height_px),publish_enabled:false}}];"
+      }
+    },
+    {
+      "id": "917380f8-8574-4c75-bd8c-cfa78d6076c9",
+      "name": "Fetch Approved Source Bytes (No Publishing)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.source_url.replace('https://vmi3593541.contaboserver.net','http://127.0.0.1:5678') }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "b614dd93-61f8-4261-8a6c-c2501633fdf0",
+      "name": "Inspect Actual JPEG Header",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item=$input.first();const bin=item.binary?.data;if(!bin)throw new Error('NO_SOURCE_BINARY');const b=await this.helpers.getBinaryDataBuffer(0,'data');if(b.length<4)throw new Error('SOURCE_BYTES_TOO_SMALL');const jpeg=b[0]===255&&b[1]===216&&b[b.length-2]===255&&b[b.length-1]===217;return [{json:{status:jpeg?'SOURCE_JPEG_BYTES_VERIFIED':'SOURCE_NOT_VALID_JPEG',source_bytes:b.length,mime_type:bin.mimeType||null,jpeg_magic_verified:jpeg,output_rendered:false,snapchat_uploads:0,snapchat_publications:0}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Snapchat Source Byte Probe": {
+      "main": [
+        [
+          {
+            "node": "Read Source Media Byte Probe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Source Media Byte Probe": {
+      "main": [
+        [
+          {
+            "node": "Authorize Approved Source Byte Probe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorize Approved Source Byte Probe": {
+      "main": [
+        [
+          {
+            "node": "Fetch Approved Source Bytes (No Publishing)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Approved Source Bytes (No Publishing)": {
+      "main": [
+        [
+          {
+            "node": "Inspect Actual JPEG Header",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

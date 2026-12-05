@@ -1,0 +1,264 @@
+{
+  "id": "Ea59UrFxiAcmtMAT",
+  "name": "LR V2 — F1-F3 Seed is_test league 9999 (INACTIVE, do not run)",
+  "description": "INACTIVE one-shot. Inserts is_test=true league 9999 seed rows for F1-F3/N3. No deletes. Do not run until Adel approves. Cleanup same day.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "938bfca0-a7a8-4546-9685-474b325900b9",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T14:24:26.864Z",
+  "updatedAt": "2026-11-30T21:29:48.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "e3fc42b7-30e5-4cd8-9ce9-e338653e086d",
+      "name": "Sticky Note a0eb4601",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        496,
+        192
+      ],
+      "parameters": {
+        "content": "## LR V2 F1–F3 Seed — INACTIVE, do not run until Adel approves\n\nInserts only `is_test=true` / `league_id=9999` rows into `V2_publish_queue`. No deletes. Idempotent: skips keys that already exist.\n\n**77 rows:** F1a 3, F1b 2 bad keys, F1e 1 already-QUEUED expired, F3 25 reserved 12:00 + 45 results 11:50, N3 1 probe.\n\nTest rows reserve real cap slots. **Cleanup must run the same day.** Avoid the 11:47–12:00 KSA window. See `lr-v2-f1-f3-runbook-2026-11-10.md`.\n"
+      }
+    },
+    {
+      "id": "51eb61e9-ab13-48b2-8275-d4b51cfb4f43",
+      "name": "Manual (DO NOT RUN until Adel approves)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b406485d-e622-41a4-bb82-9e8a31ce6ccd",
+      "name": "Read Queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "f5117812-8233-4688-ae1d-5803c18e785d",
+      "name": "Build Seed Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const F3_DATE = '2026-11-12';\nconst F1_DATE = '2026-11-10';\nconst N3_DATE = '2026-11-25';\nconst nowIso = new Date().toISOString();\nfunction ksa(date, hm) { return new Date(date + 'T' + hm + ':00+03:00').toISOString(); }\nfunction isEmptyItem(x) {\n  if (x == null || typeof x !== 'object') return true;\n  return Object.keys(x).every(k => x[k] == null || x[k] === '');\n}\nfunction isErrorItem(x) {\n  return !!(x && (x.op === 'error' || (x.error && !x.publish_key && x.id == null)));\n}\nfunction readQueueOrFail() {\n  let items;\n  try { items = $('Read Queue').all(); } catch (e) {\n    return { ok: false, error: 'read_queue_failed', detail: String((e && e.message) || e) };\n  }\n  if ((items || []).some(i => i && i.error != null && i.error !== '')) {\n    return { ok: false, error: 'read_queue_failed' };\n  }\n  const rows = (items || []).map(i => (i && i.json) || {});\n  if (rows.some(isErrorItem)) return { ok: false, error: 'read_queue_failed' };\n  if (rows.length === 1 && isEmptyItem(rows[0])) return { ok: true, keys: new Set() };\n  if (rows.length && !rows.every(r => r && r.publish_key)) return { ok: false, error: 'read_queue_failed' };\n  return { ok: true, keys: new Set(rows.filter(r => r && r.publish_key).map(r => String(r.publish_key))) };\n}\nconst rq = readQueueOrFail();\nif (!rq.ok) return [{ json: { op: 'error', error: rq.error, planned: 0 } }];\nconst have = rq.keys;\nfunction payload(extra) {\n  return JSON.stringify(Object.assign({\n    dry_run: true,\n    size: '1080x1350',\n    source: 'F1-F3_SEED',\n    is_test: true\n  }, extra || {}));\n}\nfunction base(o) {\n  const pk = o.publish_key;\n  return Object.assign({\n    publish_key: pk,\n    unique_key: pk,\n    platform: 'instagram',\n    content_type: 'UPCOMING',\n    league_id: '9999',\n    slot_date_riyadh: F1_DATE,\n    format: 'post',\n    item_count: 1,\n    status: 'RENDERED',\n    dry_run: true,\n    counts_toward_cap: false,\n    cap_slot_at: null,\n    scheduled_at: ksa(F1_DATE, '16:00'),\n    priority: 99,\n    claim_token: '',\n    attempt_count: 0,\n    max_attempts: 3,\n    payload_json: payload({}),\n    is_test: true,\n    caption: 'League 9999 test — not for publication',\n    status_reason: 'TEST_SEED_F1_F3',\n    mode: 'SHADOW',\n    queued_at: null,\n    created_at: nowIso,\n    updated_at: nowIso,\n    purpose: ''\n  }, o);\n}\nconst planned = [];\n// F1a: 3 valid upcoming, due, do not count toward cap (isolates F3 cap math)\nfor (let i = 1; i <= 3; i++) {\n  const pk = i === 1 ? 'upcoming:9999:' + F1_DATE + ':post' : 'upcoming:9999:' + F1_DATE + ':post:p' + i;\n  planned.push(base({\n    publish_key: pk, purpose: 'F1a',\n    payload_json: payload({ purpose: 'F1a', valid_until: '2026-12-31T21:00:00.000Z', slides: [{ fixture_id: 8000 + i, kickoff_ksa: '2026-12-31 20:00' }] })\n  }));\n}\n// F1b: invalid keys → KEY_FORMAT_UNKNOWN cuts\nplanned.push(base({\n  publish_key: 'UPCOMING:INSTAGRAM:FEED:9999:' + F1_DATE + ':p1of1',\n  unique_key: 'UPCOMING:INSTAGRAM:FEED:9999:' + F1_DATE + ':p1of1',\n  purpose: 'F1b', status_reason: 'TEST_SEED_BAD_KEY',\n  payload_json: payload({ purpose: 'F1b' })\n}));\nplanned.push(base({\n  publish_key: 'upcoming:9999:' + F1_DATE + ':post:p1of2',\n  unique_key: 'upcoming:9999:' + F1_DATE + ':post:p1of2',\n  purpose: 'F1b', status_reason: 'TEST_SEED_BAD_KEY',\n  payload_json: payload({ purpose: 'F1b' })\n}));\n// F1e: already QUEUED with past valid_until so Q1 will not cut it and Q3 can EXPIRE\nplanned.push(base({\n  publish_key: 'upcoming:9999:' + F1_DATE + ':post:p99',\n  purpose: 'F1e', status: 'QUEUED', queued_at: nowIso,\n  payload_json: payload({ purpose: 'F1e', valid_until: '2026-11-01T00:00:00.000Z' }),\n  status_reason: 'TEST_SEED_EXPIRED'\n}));\n// F3 reserved: 25 QUEUED upcoming at 12:00 already holding cap slots (B1)\nfor (let i = 1; i <= 25; i++) {\n  const pk = i === 1 ? 'upcoming:9999:' + F3_DATE + ':post' : 'upcoming:9999:' + F3_DATE + ':post:p' + i;\n  planned.push(base({\n    publish_key: pk, purpose: 'F3_reserved', content_type: 'UPCOMING',\n    slot_date_riyadh: F3_DATE, status: 'QUEUED', counts_toward_cap: true,\n    cap_slot_at: ksa(F3_DATE, '12:00'), scheduled_at: ksa(F3_DATE, '12:00'),\n    queued_at: nowIso, priority: 1,\n    payload_json: payload({ purpose: 'F3_reserved' }),\n    status_reason: 'TEST_SEED_F3_RESERVED'\n  }));\n}\n// F3 candidates: 45 RENDERED results at 11:50 (not in upcoming_batch_max)\nfor (let i = 0; i < 45; i++) {\n  const fid = 9001 + i;\n  planned.push(base({\n    publish_key: 'results:9999:' + F3_DATE + ':post:' + fid,\n    purpose: 'F3_candidate', content_type: 'RESULTS',\n    slot_date_riyadh: F3_DATE, status: 'RENDERED', counts_toward_cap: true,\n    cap_slot_at: null, scheduled_at: ksa(F3_DATE, '11:50'), priority: 1,\n    payload_json: payload({ purpose: 'F3_candidate', fixture_id: fid }),\n    status_reason: 'TEST_SEED_F3_CANDIDATE'\n  }));\n}\n// N3 probe row: isolated date so it does not move F3 cap\nplanned.push(base({\n  publish_key: 'results:9999:' + N3_DATE + ':post:9300',\n  purpose: 'N3', content_type: 'RESULTS', slot_date_riyadh: N3_DATE,\n  status: 'QUEUED', counts_toward_cap: true,\n  cap_slot_at: ksa(N3_DATE, '15:00'), scheduled_at: ksa(N3_DATE, '15:00'),\n  queued_at: ksa(N3_DATE, '14:00'), priority: 1,\n  payload_json: payload({ purpose: 'N3' }),\n  status_reason: 'TEST_SEED_N3'\n}));\n\nconst ins = planned.filter(r => !have.has(r.publish_key)).map(r => Object.assign({ op: 'insert' }, r));\nconst skipped = planned.filter(r => have.has(r.publish_key)).map(r => r.publish_key);\nif (!ins.length) return [{ json: { op: 'none', skipped: skipped.length, planned: planned.length, note: 'all seed keys already present; no insert' } }];\nreturn ins.map(x => ({ json: x }));\n"
+      }
+    },
+    {
+      "id": "9c9f5b52-d9ef-44ce-b228-515f585514a9",
+      "name": "Has Seed Inserts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "insert",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "ddac55a7-2aaa-4f1b-8896-8d8950810c40",
+      "name": "Insert Seed Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4uFYDFxF5nOptshQ",
+          "cachedResultName": "V2_publish_queue"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "publish_key": "={{ $json.publish_key }}",
+            "unique_key": "={{ $json.unique_key }}",
+            "platform": "={{ $json.platform }}",
+            "content_type": "={{ $json.content_type }}",
+            "league_id": "={{ $json.league_id }}",
+            "slot_date_riyadh": "={{ $json.slot_date_riyadh }}",
+            "format": "={{ $json.format }}",
+            "item_count": "={{ $json.item_count }}",
+            "status": "={{ $json.status }}",
+            "dry_run": "={{ $json.dry_run }}",
+            "counts_toward_cap": "={{ $json.counts_toward_cap }}",
+            "cap_slot_at": "={{ $json.cap_slot_at }}",
+            "scheduled_at": "={{ $json.scheduled_at }}",
+            "priority": "={{ $json.priority }}",
+            "claim_token": "={{ $json.claim_token }}",
+            "attempt_count": "={{ $json.attempt_count }}",
+            "max_attempts": "={{ $json.max_attempts }}",
+            "payload_json": "={{ $json.payload_json }}",
+            "is_test": "={{ $json.is_test }}",
+            "caption": "={{ $json.caption }}",
+            "status_reason": "={{ $json.status_reason }}",
+            "mode": "={{ $json.mode }}",
+            "queued_at": "={{ $json.queued_at }}",
+            "created_at": "={{ $json.created_at }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": []
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "ce9591c1-311f-4988-8e0f-fbd13f3100d9",
+      "name": "Report Seed Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "function rowsOf(name) {\n  try { return $(name).all().map(i => i.json); } catch (e) { return []; }\n}\nfunction isErrorItem(x) {\n  return !!(x && (x.op === 'error' || (x.error && !x.op)));\n}\nconst built = rowsOf('Build Seed Rows');\nif (built.some(x => x && x.op === 'error')) {\n  const e = built.find(x => x.op === 'error');\n  return [{ json: { ok: false, error: String(e.error || 'read_queue_failed'), inserted: 0, inserted_failed: 0, planned: 0, skipped_existing: 0 } }];\n}\nconst plannedInserts = built.filter(x => x && x.op === 'insert');\nconst skipped = built[0] && built[0].op === 'none' ? Number(built[0].skipped || 0) : 0;\nconst insertOut = rowsOf('Insert Seed Rows');\nconst inserted = insertOut.filter(x => x && x.id != null && !isErrorItem(x));\nconst insertedFailed = insertOut.filter(x => x && (isErrorItem(x) || x.id == null));\nconst purposes = {};\nfor (const r of inserted) {\n  const p = r.purpose || (plannedInserts.find(b => b.publish_key === r.publish_key) || {}).purpose || 'unknown';\n  purposes[p] = (purposes[p] || 0) + 1;\n}\n// LR-007 C: ok only when every planned insert actually landed (inserted === planned) and none failed.\n// All keys already present -> planned 0, inserted 0 -> ok (nothing to do). Read-fail abort stays ok:false above.\nreturn [{ json: {\n  ok: insertedFailed.length === 0 && inserted.length === plannedInserts.length,\n  planned: plannedInserts.length || (built[0] && built[0].planned) || 0,\n  inserted: inserted.length,\n  inserted_failed: insertedFailed.length,\n  skipped_existing: skipped,\n  purposes,\n  keys_sample: inserted.slice(0, 5).map(r => r.publish_key)\n} }];\n"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "8a60092e-5760-4365-9c18-53ed8e6131a3",
+      "name": "No Inserts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $input.first() ? $input.first().json : { op: 'none' } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual (DO NOT RUN until Adel approves)": {
+      "main": [
+        [
+          {
+            "node": "Read Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Queue": {
+      "main": [
+        [
+          {
+            "node": "Build Seed Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Seed Rows": {
+      "main": [
+        [
+          {
+            "node": "Has Seed Inserts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Seed Inserts?": {
+      "main": [
+        [
+          {
+            "node": "Insert Seed Rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report Seed Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Seed Rows": {
+      "main": [
+        [
+          {
+            "node": "Report Seed Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "LR V2 (shadow)",
+  "published_same_as_draft": false
+}

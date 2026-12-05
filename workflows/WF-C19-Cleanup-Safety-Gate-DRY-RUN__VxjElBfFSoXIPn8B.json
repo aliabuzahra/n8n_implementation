@@ -1,0 +1,66 @@
+{
+  "id": "VxjElBfFSoXIPn8B",
+  "name": "WF-C19 — Cleanup Safety Gate (DRY RUN)",
+  "description": "Manual-only non-destructive gate. No DB or storage connection yet.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "396e32f3-e7c9-4637-924c-09f36a7feaa4",
+  "activeVersionId": null,
+  "createdAt": "2026-11-06T09:14:58.643Z",
+  "updatedAt": "2026-11-10T13:08:12.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "executionTimeout": 120
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "701c0b26-708c-4f07-8230-5bef7ddcdb83",
+      "name": "Manual Safe Check",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e05370d6-ef1c-4082-9538-431a6a4cafec",
+      "name": "Safety Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{dryRun:true,retentionDays:7,archiveVerified:false,approvedForDeletion:false,deletedRows:0,action:'BLOCKED_NO_DELETE'}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Safe Check": {
+      "main": [
+        [
+          {
+            "node": "Safety Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

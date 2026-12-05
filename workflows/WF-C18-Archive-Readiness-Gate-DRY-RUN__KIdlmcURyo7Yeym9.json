@@ -1,0 +1,66 @@
+{
+  "id": "KIdlmcURyo7Yeym9",
+  "name": "WF-C18 — Archive Readiness Gate (DRY RUN)",
+  "description": "Manual-only non-destructive gate. No DB or storage connection yet.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "ba00eb27-ffb0-46fa-81d0-e72d6dd4e7a0",
+  "activeVersionId": null,
+  "createdAt": "2026-11-06T09:14:54.146Z",
+  "updatedAt": "2026-11-10T13:08:16.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "executionTimeout": 120
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "31146652-5b8e-4cb3-918a-d9a84e556d4c",
+      "name": "Manual Safe Check",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5575079a-8c71-4bb1-ace8-1c1f66816b2b",
+      "name": "Safety Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{dryRun:true,archiveTarget:'PostgreSQL + Object Storage',archiveVerified:false,readyToArchive:false,action:'BLOCKED_NO_WRITE'}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Safe Check": {
+      "main": [
+        [
+          {
+            "node": "Safety Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

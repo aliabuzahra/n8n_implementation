@@ -1,0 +1,259 @@
+{
+  "id": "YpH4RnGKy81u522q",
+  "name": "TMP — WF-17 crest render test (no publishing)",
+  "description": "Temporary: renders a Night Pitch card with crests locally. No publishing. Will be archived after test.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "11029215-842d-4440-b699-883b34518710",
+  "activeVersionId": null,
+  "createdAt": "2026-10-29T11:38:07.338Z",
+  "updatedAt": "2026-10-29T11:52:21.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "b835383f-1a23-4639-bcb3-8cfa331c82dc",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "31b36277-d4fd-438a-93e6-912e4565620f",
+      "name": "Prepare Image Render",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const type='FULLTIME_ANALYSIS';\nreturn [{json:{job_key:'TEST',draft_key:'TEST_DRAFT',fixture_id:1,content_type:type,home_team_id:497,away_team_id:490,competition_id:135,\nhome_logo_url:'https://media.api-sports.io/football/teams/497.png',away_logo_url:'https://media.api-sports.io/football/teams/490.png',competition_logo_url:'https://media.api-sports.io/football/leagues/135.png',\nrender_width:1080,render_height:1350,x_center:0,y_header:-540,y_comp:-455,y_title:-365,y_home:-210,y_score:-40,y_away:130,y_label:290,y_venue:380,y_ref:455,y_footer:550,\nrender_title:type==='PRE_MATCH_ANALYSIS'?'UPCOMING MATCH':'FULL-TIME RESULTS',render_home:'AS Roma',render_away:'Cagliari',\nrender_score:type==='PRE_MATCH_ANALYSIS'?'22:45 KSA':'3 : 2',render_score_label:(type==='PRE_MATCH_ANALYSIS'?'KICKOFF 22:45 KSA (19:45 UTC)':'FULL TIME')+'  |  DATE: 2026-10-29',\nrender_footer:'SWIPE FOR MORE MATCHES  |  LEAGUES ROUNDUP  |  EN'}}];"
+      }
+    },
+    {
+      "id": "c4894e9c-1391-4185-8b1d-4be4cd295ac7",
+      "name": "Output Base64",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const b=await this.helpers.getBinaryDataBuffer(0,'data');return [{json:{len:b.length,b64:b.toString('base64')}}];"
+      }
+    },
+    {
+      "id": "cb808234-d877-460f-a7e1-7caac86d43be",
+      "name": "Attach Official Crests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Fetch official crests (team + competition logos) and attach them as binaries for the Night Pitch render.\n// Fail-safe: a missing/invalid crest becomes a transparent 1x1 PNG so the render never breaks.\nconst p = $('Prepare Image Render').first().json;\nconst TRANSPARENT = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';\nconst pngSize = buf => {\n  try { if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47) return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) }; } catch (e) {}\n  return null;\n};\nconst binary = {}, crest = {};\nfor (const [key, url] of [['crest_home', p.home_logo_url], ['crest_away', p.away_logo_url], ['crest_comp', p.competition_logo_url]]) {\n  let buf = null, err = '';\n  if (/^https:\\/\\/media\\.api-sports\\.io\\/football\\/(teams|leagues)\\/\\d+\\.png$/.test(String(url || ''))) {\n    try {\n      const r = await this.helpers.httpRequest({ method: 'GET', url, encoding: 'arraybuffer', json: false, timeout: 10000 });\n      buf = Buffer.from(r);\n    } catch (e) { err = String(e.message || e).slice(0, 120); buf = null; }\n  } else err = 'NO_URL';\n  let size = buf ? pngSize(buf) : null;\n  if (!buf || !size || size.w > 400 || size.h > 400) { buf = Buffer.from(TRANSPARENT, 'base64'); size = { w: 1, h: 1 }; crest[key + '_ok'] = false; crest[key + '_err'] = err || 'INVALID_PNG'; }\n  else crest[key + '_ok'] = true;\n  binary[key] = await this.helpers.prepareBinaryData(buf, key + '.png', 'image/png');\n  crest[key + '_w'] = size.w; crest[key + '_h'] = size.h;\n}\nconst H = Number(p.render_height) || 1350, s = H / 1350, W = Number(p.render_width) || 1080;\nconst scoreY = Math.round(635 * s), compY = Math.round(1100 * s);\ncrest.crest_home_x = 95 + Math.round((150 - crest.crest_home_w) / 2);\ncrest.crest_home_y = scoreY - Math.round(crest.crest_home_h / 2);\ncrest.crest_away_x = W - 95 - 150 + Math.round((150 - crest.crest_away_w) / 2);\ncrest.crest_away_y = scoreY - Math.round(crest.crest_away_h / 2);\ncrest.crest_comp_x = Math.round((W - crest.crest_comp_w) / 2);\ncrest.crest_comp_y = compY - Math.round(crest.crest_comp_h / 2);\ncrest.score_font_size = p.content_type === 'PRE_MATCH_ANALYSIS' ? 110 : 150;\nreturn [{ json: { ...p, ...crest }, binary }];\n"
+      }
+    },
+    {
+      "id": "24aeb49e-4c3c-4349-9d4e-3bae1360d30b",
+      "name": "Render Original JPEG Locally",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 1.1,
+      "position": [
+        750,
+        0
+      ],
+      "parameters": {
+        "operation": "multiStep",
+        "dataPropertyName": "data",
+        "operations": {
+          "operations": [
+            {
+              "operation": "create",
+              "width": "={{ $('Prepare Image Render').first().json.render_width || 1080 }}",
+              "height": "={{ $('Prepare Image Render').first().json.render_height || 1350 }}",
+              "backgroundColor": "#101c2c"
+            },
+            {
+              "operation": "draw",
+              "primitive": "rectangle",
+              "color": "#27d7a4",
+              "startPositionX": 72,
+              "startPositionY": 70,
+              "endPositionX": 1008,
+              "endPositionY": 80
+            },
+            {
+              "operation": "composite",
+              "dataPropertyNameComposite": "crest_home",
+              "operator": "Over",
+              "positionX": "={{ $('Attach Official Crests').first().json.crest_home_x }}",
+              "positionY": "={{ $('Attach Official Crests').first().json.crest_home_y }}"
+            },
+            {
+              "operation": "composite",
+              "dataPropertyNameComposite": "crest_away",
+              "operator": "Over",
+              "positionX": "={{ $('Attach Official Crests').first().json.crest_away_x }}",
+              "positionY": "={{ $('Attach Official Crests').first().json.crest_away_y }}"
+            },
+            {
+              "operation": "composite",
+              "dataPropertyNameComposite": "crest_comp",
+              "operator": "Over",
+              "positionX": "={{ $('Attach Official Crests').first().json.crest_comp_x }}",
+              "positionY": "={{ $('Attach Official Crests').first().json.crest_comp_y }}"
+            },
+            {
+              "operation": "text",
+              "text": "LEAGUES ROUNDUP",
+              "fontSize": 36,
+              "fontColor": "#27d7a4",
+              "positionX": 0,
+              "positionY": "={{ $('Prepare Image Render').first().json.y_header || 150 }}",
+              "horizontalAlignment": "center",
+              "verticalAlignment": "middle",
+              "font": "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf"
+            },
+            {
+              "operation": "text",
+              "text": "={{ $('Prepare Image Render').first().json.render_title }}",
+              "fontSize": 68,
+              "fontColor": "#ffffff",
+              "positionX": 0,
+              "positionY": "={{ $('Prepare Image Render').first().json.y_title || 320 }}",
+              "horizontalAlignment": "center",
+              "verticalAlignment": "middle",
+              "font": "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf"
+            },
+            {
+              "operation": "text",
+              "text": "={{ $('Prepare Image Render').first().json.render_home }}",
+              "fontSize": 52,
+              "fontColor": "#ffffff",
+              "positionX": 0,
+              "positionY": "={{ $('Prepare Image Render').first().json.y_home || 475 }}",
+              "horizontalAlignment": "center",
+              "verticalAlignment": "middle",
+              "lineLength": 35,
+              "font": "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf"
+            },
+            {
+              "operation": "text",
+              "text": "={{ $('Prepare Image Render').first().json.render_score }}",
+              "fontSize": "={{ $('Attach Official Crests').first().json.score_font_size || 150 }}",
+              "fontColor": "#27d7a4",
+              "positionX": 0,
+              "positionY": "={{ $('Prepare Image Render').first().json.y_score || 650 }}",
+              "horizontalAlignment": "center",
+              "verticalAlignment": "middle",
+              "font": "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf"
+            },
+            {
+              "operation": "text",
+              "text": "={{ $('Prepare Image Render').first().json.render_away }}",
+              "fontSize": 52,
+              "fontColor": "#ffffff",
+              "positionX": 0,
+              "positionY": "={{ $('Prepare Image Render').first().json.y_away || 825 }}",
+              "horizontalAlignment": "center",
+              "verticalAlignment": "middle",
+              "lineLength": 35,
+              "font": "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf"
+            },
+            {
+              "operation": "text",
+              "text": "={{ $('Prepare Image Render').first().json.render_score_label }}",
+              "fontSize": 32,
+              "fontColor": "#c2cbd8",
+              "positionX": 0,
+              "positionY": "={{ $('Prepare Image Render').first().json.y_label || 1000 }}",
+              "horizontalAlignment": "center",
+              "verticalAlignment": "middle",
+              "font": "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf"
+            },
+            {
+              "operation": "text",
+              "text": "={{ $('Prepare Image Render').first().json.render_footer }}",
+              "fontSize": 22,
+              "fontColor": "#c2cbd8",
+              "positionX": 0,
+              "positionY": "={{ $('Prepare Image Render').first().json.y_footer || 1200 }}",
+              "horizontalAlignment": "center",
+              "verticalAlignment": "middle",
+              "font": "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf"
+            }
+          ]
+        },
+        "options": {
+          "format": "jpeg",
+          "quality": 80,
+          "fileName": "leaguesroundup.jpg"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Prepare Image Render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Image Render": {
+      "main": [
+        [
+          {
+            "node": "Attach Official Crests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Official Crests": {
+      "main": [
+        [
+          {
+            "node": "Render Original JPEG Locally",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Original JPEG Locally": {
+      "main": [
+        [
+          {
+            "node": "Output Base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "99 Maintenance and Tests (inactive)",
+  "published_same_as_draft": false
+}

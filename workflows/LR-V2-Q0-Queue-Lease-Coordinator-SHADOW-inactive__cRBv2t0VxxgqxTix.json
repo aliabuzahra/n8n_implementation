@@ -1,0 +1,342 @@
+{
+  "id": "cRBv2t0VxxgqxTix",
+  "name": "LR V2-Q0 — Queue Lease Coordinator (SHADOW, inactive)",
+  "description": "SHADOW sub-workflow (inactive). Single-writer CAS lease on V2_queue_locks for enqueuer/claimer/reaper. WF-C14 pattern copied, not called. No HTTP. Owner: Majed.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "96c0e6bf-07ec-4657-9949-e530a21e0974",
+  "activeVersionId": null,
+  "createdAt": "2026-11-10T12:51:26.685Z",
+  "updatedAt": "2026-11-10T12:51:26.685Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "e5cb631a-0eed-4883-930a-bc7bea3d6a27",
+      "name": "Receive Lease Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "7e20d425-d160-47f8-a371-5a21af309bbd",
+      "name": "Validate Lease Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nif (items.length !== 1) throw new Error('LEASE: exactly one request item expected, got ' + items.length);\nconst d = items[0].json || {};\nconst ALLOWED = ['QUEUE_ENQUEUER', 'QUEUE_CLAIMER_instagram', 'QUEUE_REAPER'];\nconst lock_key = String(d.lock_key || '');\nconst action = String(d.action || 'ACQUIRE').toUpperCase();\nif (!ALLOWED.includes(lock_key)) throw new Error('LEASE: lock_key not allowed: ' + lock_key);\nif (!['ACQUIRE', 'RELEASE'].includes(action)) throw new Error('LEASE: action must be ACQUIRE or RELEASE');\nconst ttl = Number(d.ttl_seconds || 90);\nif (!(ttl >= 30 && ttl <= 600)) throw new Error('LEASE: ttl_seconds out of range 30..600');\nif (action === 'RELEASE' && !d.claim_token) throw new Error('LEASE: RELEASE needs the claim_token returned by ACQUIRE');\nreturn [{ json: { lock_key, action, ttl_seconds: ttl, claim_token: String(d.claim_token || ''), holder: String($workflow.id) + ':' + String($execution.id), stamp: new Date().toISOString() } }];\n"
+      }
+    },
+    {
+      "id": "be2d163b-47c4-414b-b69a-3c2e6525feff",
+      "name": "Read Lock Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "rADCPy4y0qXbcSY5",
+          "cachedResultName": "V2_queue_locks"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lock_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.lock_key }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "d9266cd8-5c99-4641-a207-dd1f3bce4c8c",
+      "name": "Plan Lease Transition",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const req = $('Validate Lease Request').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.id != null && r.lock_key === req.lock_key);\nif (rows.length === 0) throw new Error('LEASE: lock row ' + req.lock_key + ' is missing in V2_queue_locks (no auto-seed; ask the table owner)');\nif (rows.length > 1) throw new Error('LEASE: lock row ' + req.lock_key + ' is duplicated (' + rows.length + ' rows)');\nconst old = rows[0];\nconst now = Date.now();\nconst expMs = old.lock_expires_at ? Date.parse(old.lock_expires_at) : NaN;\nconst expired = !Number.isFinite(expMs) || expMs <= now;\nlet write = false, reason = 'BUSY', record = null;\nif (req.action === 'ACQUIRE') {\n  if (old.lock_status !== 'RUNNING' || expired) {\n    write = true; reason = 'ACQUIRED';\n    const token = req.holder + ':' + now + ':' + Math.random().toString(36).slice(2, 10);\n    record = { lock_status: 'RUNNING', claim_token: token, holder: req.holder, lock_expires_at: new Date(now + req.ttl_seconds * 1000).toISOString(), updated_at: req.stamp };\n  }\n} else {\n  if (old.lock_status !== 'RUNNING') { reason = 'ALREADY_IDLE'; }\n  else if (old.claim_token === req.claim_token) {\n    write = true; reason = 'RELEASED';\n    record = { lock_status: 'IDLE', claim_token: '', holder: '', lock_expires_at: null, updated_at: req.stamp };\n  } else { reason = 'CLAIM_MISMATCH'; }\n}\nreturn [{ json: { write, reason, old: { id: old.id, lock_status: old.lock_status || '', claim_token: old.claim_token || '' }, record, request: req } }];\n"
+      }
+    },
+    {
+      "id": "4b5bc659-4ec0-4ce6-93a8-130164707573",
+      "name": "Has Lease Transition",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.write }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "8a7a8096-595e-4443-80f3-7fc5a002f17a",
+      "name": "Compare and Swap Lock",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "rADCPy4y0qXbcSY5",
+          "cachedResultName": "V2_queue_locks"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.old.id }}"
+            },
+            {
+              "keyName": "lock_status",
+              "condition": "eq",
+              "keyValue": "={{ $json.old.lock_status }}"
+            },
+            {
+              "keyName": "claim_token",
+              "condition": "={{ $json.old.claim_token ? \"eq\" : \"isEmpty\" }}",
+              "keyValue": "={{ $json.old.claim_token }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lock_status": "={{ $json.record.lock_status }}",
+            "claim_token": "={{ $json.record.claim_token }}",
+            "holder": "={{ $json.record.holder }}",
+            "lock_expires_at": "={{ $json.record.lock_expires_at }}",
+            "updated_at": "={{ $json.record.updated_at }}"
+          },
+          "schema": []
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "fec15298-392e-4225-a448-73d24837a43f",
+      "name": "Re-read Lock Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "rADCPy4y0qXbcSY5",
+          "cachedResultName": "V2_queue_locks"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lock_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Validate Lease Request').first().json.lock_key }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f5bd87f9-9dcb-4a4b-a6c9-3ff447f78891",
+      "name": "Return Lease Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p = $('Plan Lease Transition').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.id != null && r.lock_key === p.request.lock_key);\nconst now = rows.length === 1 ? rows[0] : null;\nlet ok = false;\nif (p.write && now) ok = (now.lock_status === p.record.lock_status) && ((now.claim_token || '') === p.record.claim_token);\nconst reason = p.write ? (ok ? p.reason : 'CONFLICT_LOST_RACE') : p.reason;\nreturn [{ json: {\n  lock_key: p.request.lock_key,\n  action: p.request.action,\n  acquired: p.request.action === 'ACQUIRE' && ok,\n  released: p.request.action === 'RELEASE' && (ok || p.reason === 'ALREADY_IDLE'),\n  reason,\n  claim_token: (p.request.action === 'ACQUIRE' && ok) ? p.record.claim_token : '',\n  lease_expires_at: (p.request.action === 'ACQUIRE' && ok) ? p.record.lock_expires_at : null\n} }];\n"
+      }
+    },
+    {
+      "id": "ffffa902-2bfc-475f-b669-36190b3e5986",
+      "name": "Return No Transition",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p = $input.first().json;\nreturn [{ json: { lock_key: p.request.lock_key, action: p.request.action, acquired: false, released: p.reason === 'ALREADY_IDLE', reason: p.reason, claim_token: '', lease_expires_at: null } }];\n"
+      }
+    },
+    {
+      "id": "c0d2abbb-8bd2-4b85-8a0a-5daa3bea02fe",
+      "name": "Sticky Note ebfcedda",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        192
+      ],
+      "parameters": {
+        "content": "## LR V2-Q0 Queue Lease Coordinator (SHADOW, inactive)\nSub-workflow only. Single-writer lease on V2_queue_locks (rADCPy4y0qXbcSY5) for QUEUE_ENQUEUER / QUEUE_CLAIMER_instagram / QUEUE_REAPER.\nWF-C14 pattern COPIED, not called (fixes: CAS also on claim_token, RELEASE needs matching token, verify by re-read).\nNo auto-seed: missing lock row = error. No HTTP. Owner: Majed.",
+        "color": 4
+      }
+    }
+  ],
+  "connections": {
+    "Receive Lease Request": {
+      "main": [
+        [
+          {
+            "node": "Validate Lease Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Lease Request": {
+      "main": [
+        [
+          {
+            "node": "Read Lock Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Lock Row": {
+      "main": [
+        [
+          {
+            "node": "Plan Lease Transition",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Lease Transition": {
+      "main": [
+        [
+          {
+            "node": "Has Lease Transition",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Lease Transition": {
+      "main": [
+        [
+          {
+            "node": "Compare and Swap Lock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return No Transition",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare and Swap Lock": {
+      "main": [
+        [
+          {
+            "node": "Re-read Lock Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-read Lock Row": {
+      "main": [
+        [
+          {
+            "node": "Return Lease Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "LR V2 (shadow)",
+  "published_same_as_draft": false
+}

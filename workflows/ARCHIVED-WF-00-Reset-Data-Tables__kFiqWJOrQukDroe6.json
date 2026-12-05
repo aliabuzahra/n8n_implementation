@@ -1,0 +1,1035 @@
+{
+  "id": "kFiqWJOrQukDroe6",
+  "name": "[ARCHIVED] WF-00 — Reset Data Tables",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "6c42c96d-169e-4892-a112-ff13638b6106",
+  "activeVersionId": null,
+  "createdAt": "2026-10-14T18:34:14.002Z",
+  "updatedAt": "2026-11-10T13:09:04.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -512,
+        -16
+      ],
+      "id": "ef02d09b-6f53-43ba-bd85-f64f1de2288c",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "id": "da240105-e13d-4267-8243-4eebae52052b",
+      "name": "Clear 15_system_logs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "wld3aQ3a36bDgSHu",
+          "cachedResultName": "15_system_logs"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "daab5720-b27c-4878-9de5-857f82aaa0f5",
+      "name": "Clear 04_fixtures",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Aj3qo0erZYZh5cEF",
+          "cachedResultName": "04_fixtures"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "c12c5db5-38a9-4d8e-b9c5-9e3bc7b75ebf",
+      "name": "Clear 18_match_classifications",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "3Y5TDhzXen7VC7fM",
+          "cachedResultName": "18_match_classifications"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "9dff5c5a-fa7a-4e07-b6cc-a89eddbd051b",
+      "name": "Clear 17_match_changes",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "fwKnszlOq7Z8VHlJ",
+          "cachedResultName": "17_match_changes"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "735571e0-d1eb-43cd-b863-730d92dd780b",
+      "name": "Clear 08_standings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "zOfDyM5LURQBGcfk",
+          "cachedResultName": "08_standings"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "24befe57-bf70-413f-9079-341e76b4fe2e",
+      "name": "Clear 03_teams",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "SLKM8RXLiJfCkM7D",
+          "cachedResultName": "03_teams"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "6da28f56-ce6f-470d-a368-4862278e3c0d",
+      "name": "Clear 01_competitions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "J1S03YhiAdVFfuVp",
+          "cachedResultName": "01_competitions"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "69345c2d-0f3e-4166-a102-a8aa68370b7d",
+      "name": "Clear 20_ai_content_drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej",
+          "cachedResultName": "20_ai_content_drafts"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "054403b9-b6d0-48e0-b748-4b75990c9343",
+      "name": "Clear 19_match_insights",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2160,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "2lYRaLSXfIzZzAfE",
+          "cachedResultName": "19_match_insights"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "7fffc198-ffe7-4932-a02b-6095acf928fd",
+      "name": "Clear 16_settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2400,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "B0NtkaM1rsEMvFOP",
+          "cachedResultName": "23_approval_history"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "603e2f26-0c00-4ecd-af5e-1c41278ed5c7",
+      "name": "Clear 05_match_events",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "AJiefeycRN7rKKNX",
+          "cachedResultName": "05_match_events"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "01c32260-5728-43d7-9725-d94bc4e13331",
+      "name": "Clear 14_analytics",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2880,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "rntbeUfxtIy2kFpH",
+          "cachedResultName": "24_final_publication_reviews"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "699e2548-4e13-4f76-85be-d3689c2ef30a",
+      "name": "Clear 13_publications",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3120,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "EKgkMOaTX8UP7kKO",
+          "cachedResultName": "25_provider_usage"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "7356d0b1-cbd7-4335-9e40-249a03de162b",
+      "name": "Clear 12_publishing_queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3360,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "uLmtugZdxiV2Dq1O",
+          "cachedResultName": "12_publishing_queue"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "70e3841b-c5bb-42e3-8536-662c80dbe9c3",
+      "name": "Clear 11_media_assets",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3600,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "IgytOGhcCMrzGabj",
+          "cachedResultName": "11_media_assets"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "9634d393-a732-4226-b1d5-1a2d70f9f709",
+      "name": "Clear 10_content_items",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3840,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "OQu4zDblqa7iU46w",
+          "cachedResultName": "10_content_items"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "535c2b76-2eb2-4e38-8b0f-d652655f2b49",
+      "name": "Clear 09_content_events",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4080,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ULZPZLiQGDyMKlhs",
+          "cachedResultName": "27_media_blob_cache"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "3d6ebbe1-af2b-4119-a5d3-d6f44fda4a40",
+      "name": "Clear 07_lineups",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4320,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "HLGQz63GOnHMpFIm",
+          "cachedResultName": "22_processing_jobs"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "4"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "62c9b43d-9cb5-482a-837b-7021483e5ec4",
+      "name": "Clear 06_match_statistics",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4560,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "DBeYlGzIjt2zVB1d",
+          "cachedResultName": "06_match_statistics"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "gt",
+              "keyValue": "0"
+            },
+            {
+              "keyName": "id",
+              "condition": "lte",
+              "keyValue": "999999999"
+            }
+          ]
+        },
+        "options": {
+          "dryRun": true
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Clear 15_system_logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 15_system_logs": {
+      "main": [
+        [
+          {
+            "node": "Clear 04_fixtures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 04_fixtures": {
+      "main": [
+        [
+          {
+            "node": "Clear 18_match_classifications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 18_match_classifications": {
+      "main": [
+        [
+          {
+            "node": "Clear 17_match_changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 17_match_changes": {
+      "main": [
+        [
+          {
+            "node": "Clear 08_standings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 08_standings": {
+      "main": [
+        [
+          {
+            "node": "Clear 03_teams",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 03_teams": {
+      "main": [
+        [
+          {
+            "node": "Clear 01_competitions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 01_competitions": {
+      "main": [
+        [
+          {
+            "node": "Clear 20_ai_content_drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 20_ai_content_drafts": {
+      "main": [
+        [
+          {
+            "node": "Clear 19_match_insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 19_match_insights": {
+      "main": [
+        [
+          {
+            "node": "Clear 16_settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 16_settings": {
+      "main": [
+        [
+          {
+            "node": "Clear 05_match_events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 05_match_events": {
+      "main": [
+        [
+          {
+            "node": "Clear 14_analytics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 14_analytics": {
+      "main": [
+        [
+          {
+            "node": "Clear 13_publications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 13_publications": {
+      "main": [
+        [
+          {
+            "node": "Clear 12_publishing_queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 12_publishing_queue": {
+      "main": [
+        [
+          {
+            "node": "Clear 11_media_assets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 11_media_assets": {
+      "main": [
+        [
+          {
+            "node": "Clear 10_content_items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 10_content_items": {
+      "main": [
+        [
+          {
+            "node": "Clear 09_content_events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 09_content_events": {
+      "main": [
+        [
+          {
+            "node": "Clear 07_lineups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear 07_lineups": {
+      "main": [
+        [
+          {
+            "node": "Clear 06_match_statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "6c91bd1e-56f9-466a-8037-810fd6831132",
+      "name": "Reset Project Data — Preserve Selected Leagues",
+      "nodeIds": [
+        "da240105-e13d-4267-8243-4eebae52052b",
+        "daab5720-b27c-4878-9de5-857f82aaa0f5",
+        "c12c5db5-38a9-4d8e-b9c5-9e3bc7b75ebf",
+        "9dff5c5a-fa7a-4e07-b6cc-a89eddbd051b",
+        "735571e0-d1eb-43cd-b863-730d92dd780b",
+        "24befe57-bf70-413f-9079-341e76b4fe2e",
+        "6da28f56-ce6f-470d-a368-4862278e3c0d",
+        "69345c2d-0f3e-4166-a102-a8aa68370b7d",
+        "054403b9-b6d0-48e0-b748-4b75990c9343",
+        "7fffc198-ffe7-4932-a02b-6095acf928fd",
+        "603e2f26-0c00-4ecd-af5e-1c41278ed5c7",
+        "01c32260-5728-43d7-9725-d94bc4e13331",
+        "699e2548-4e13-4f76-85be-d3689c2ef30a",
+        "7356d0b1-cbd7-4335-9e40-249a03de162b",
+        "70e3841b-c5bb-42e3-8536-662c80dbe9c3",
+        "9634d393-a732-4226-b1d5-1a2d70f9f709",
+        "535c2b76-2eb2-4e38-8b0f-d652655f2b49",
+        "3d6ebbe1-af2b-4119-a5d3-d6f44fda4a40",
+        "62c9b43d-9cb5-482a-837b-7021483e5ec4"
+      ],
+      "description": "Clears 19 core tables up to reviewed row IDs. Excludes 02_competition_seasons and archive tables."
+    }
+  ],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

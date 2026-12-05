@@ -1,0 +1,63 @@
+{
+  "id": "LlnsqFj6gT1kUAEd",
+  "name": "LR-V2 — Media Variant Manifest (Manual, No Rendering or Publishing)",
+  "description": "Three platform-specific render manifests. Manual only; no media generation, table writes, uploads, or publishing.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "664bedf8-821f-4a77-9b94-e36a8bd23e48",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T17:39:36.188Z",
+  "updatedAt": "2026-11-10T13:08:53.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "c737fe88-e3c8-4fc5-9acc-6072ff96ce05",
+      "name": "Manual Preview Only",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "cf62637c-6e91-4785-ba03-03225ba2efe3",
+      "name": "Build Three Platform Render Manifests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const samples=[{platform:'INSTAGRAM',variant:'instagram_feed',width:1080,height:1350,ratio:'4:5',safeTop:90,safeBottom:110},{platform:'TIKTOK',variant:'tiktok_vertical',width:1080,height:1920,ratio:'9:16',safeTop:240,safeBottom:390},{platform:'SNAPCHAT',variant:'snapchat_story',width:1080,height:1920,ratio:'9:16',safeTop:230,safeBottom:300}];const incoming=$input.all();const source=incoming.length&&incoming[0].json.content_id?incoming.map(i=>i.json):[{content_id:'SAMPLE_ONLY',content_version:'1',content_type:'RESULTS',headline:'SAMPLE - NO REAL MATCH',home_team:'HOME',away_team:'AWAY',home_goals:2,away_goals:1}];return source.flatMap(c=>samples.map(s=>({json:{...s,content_id:String(c.content_id),content_version:String(c.content_version||'1'),content_type:String(c.content_type||'RESULTS'),headline:String(c.headline||''),home_team:String(c.home_team||''),away_team:String(c.away_team||''),home_goals:c.home_goals??null,away_goals:c.away_goals??null,render_key:String(c.content_id)+'_'+String(c.content_version||'1')+'_'+s.variant,render_status:'MANIFEST_ONLY',publication_gate:'LOCKED',rendered_bytes:false,verified_dimensions:false}}))"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Preview Only": {
+      "main": [
+        [
+          {
+            "node": "Build Three Platform Render Manifests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

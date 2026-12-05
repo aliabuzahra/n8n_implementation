@@ -1,0 +1,564 @@
+{
+  "id": "aCgE6nbjx50OWhWx",
+  "name": "WF-47 — Snapchat Direct Blob Verification (Manual / No Publishing)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "66e0afaa-95c0-4e8b-bdad-e0748c2d00a6",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T15:31:05.769Z",
+  "updatedAt": "2026-11-10T13:08:23.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "afc82134-c9a8-45e2-ae9f-eba0000a3788",
+      "name": "Manual Verified Snapchat Blob Probe",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "f7e7e3d4-09cd-4d8b-81f2-c80af58e3af9",
+      "name": "Read Approved Source Metadata",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "IgytOGhcCMrzGabj",
+          "mode": "id"
+        },
+        "returnAll": false,
+        "limit": 2,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "media_id",
+              "condition": "eq",
+              "keyValue": "MEDIA_IMAGE_DRAFT_1527_V1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7f12e30e-84b2-4c02-8de1-1b75004cafc3",
+      "name": "Select Approved Source and Blob Key",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().map(i=>i.json);const m=rows.find(x=>x.media_rights_confirmed===true&&x.asset_review_status==='APPROVED'&&x.validation_status==='VALIDATED'&&String(x.storage_url||'').includes('asset=BLOB_'));if(!m)throw new Error('NO_APPROVED_SOURCE');const key=decodeURIComponent(String(m.storage_url).split('asset=')[1].split('&')[0]);if(!/^BLOB_MEDIA_IMAGE_DRAFT_[0-9]+_V[0-9]+_[a-f0-9]{64}$/.test(key))throw new Error('UNSAFE_BLOB_KEY');return [{json:{media_id:m.media_id,blob_key:key,source_width:Number(m.width_px),source_height:Number(m.height_px),publishing_gate:'LOCKED'}}];"
+      }
+    },
+    {
+      "id": "79aa863a-6dfb-4d6b-bdc8-085fb22e741a",
+      "name": "Read Blob Directly from Data Table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "ULZPZLiQGDyMKlhs",
+          "mode": "id"
+        },
+        "returnAll": false,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "blob_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.blob_key }}"
+            }
+          ]
+        },
+        "limit": 2
+      }
+    },
+    {
+      "id": "84e7154c-b788-41bd-9be6-c680b095116a",
+      "name": "Verify JPEG Bytes and Metadata Without HTTP",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().map(i=>i.json).filter(x=>x.blob_key);if(rows.length!==1)throw new Error('BLOB_MISSING_OR_DUPLICATE');const b=rows[0],src=$('Select Approved Source and Blob Key').first().json;if(b.blob_key!==src.blob_key||b.media_id!==src.media_id)throw new Error('BLOB_SOURCE_MISMATCH');if(!b.data_base64)throw new Error('EMPTY_BLOB');const bytes=Buffer.from(b.data_base64,'base64');if(bytes.length<4||bytes[0]!==255||bytes[1]!==216||bytes[bytes.length-2]!==255||bytes[bytes.length-1]!==217)throw new Error('INVALID_JPEG_BYTES');if(Number(b.byte_length)!==bytes.length)throw new Error('BYTE_LENGTH_MISMATCH');const binary=await this.helpers.prepareBinaryData(bytes,src.media_id+'.jpg','image/jpeg');return [{json:{status:'SOURCE_JPEG_BYTES_VERIFIED',media_id:src.media_id,source_width:src.source_width,source_height:src.source_height,source_bytes:bytes.length,declared_sha256:b.asset_sha256,sha256_verified:false,rendered:false,publication_gate:'LOCKED'},binary:{data:binary}}];"
+      }
+    },
+    {
+      "id": "3d398956-3b52-4cb8-8659-d68b475cc748",
+      "name": "Hash Source JPEG Binary",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        1160,
+        300
+      ],
+      "parameters": {
+        "action": "hash",
+        "type": "SHA256",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "dataPropertyName": "actual_sha256",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "e0960e64-edce-4e7e-8a5b-c9f70dd8a6e6",
+      "name": "Verify JPEG SHA256 and Dimensions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1390,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$input.first().json;const b=$('Read Blob Directly from Data Table').first().json;const buf=Buffer.from(String(b.data_base64||''),'base64');let w=0,h=0;for(let p=2;p+9<buf.length;){if(buf[p]!==255)throw new Error('INVALID_JPEG_MARKER');const marker=buf[p+1];if(marker===218||marker===217)break;const len=buf.readUInt16BE(p+2);if(len<2||p+2+len>buf.length)throw new Error('INVALID_JPEG_SEGMENT');if([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(marker)){h=buf.readUInt16BE(p+5);w=buf.readUInt16BE(p+7);break;}p+=2+len;}if(!w||!h)throw new Error('JPEG_DIMENSIONS_NOT_FOUND');const actual=String(d.actual_sha256||'').toLowerCase(),declared=String(d.declared_sha256||'').toLowerCase();if(!/^[a-f0-9]{64}$/.test(actual)||actual!==declared)throw new Error('SOURCE_SHA256_MISMATCH');if(w!==Number(d.source_width)||h!==Number(d.source_height))throw new Error('SOURCE_DIMENSION_MISMATCH');return [{json:{...d,actual_width:w,actual_height:h,sha256_verified:true,source_bytes_verified:true,rendered:false,publication_gate:'LOCKED',uploads:0,published:0}}];"
+      }
+    },
+    {
+      "id": "3a31dacb-2458-40a6-8342-c73dfe52c123",
+      "name": "Restore Verified Source Binary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1610,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$input.first().json;if(d.sha256_verified!==true||d.source_width!==1080||d.source_height!==1350)throw new Error('SOURCE_NOT_APPROVED_FOR_1080x1350_LETTERBOX');const b=$('Read Blob Directly from Data Table').first().json;const bytes=Buffer.from(String(b.data_base64||''),'base64');const binary=await this.helpers.prepareBinaryData(bytes,'snap-source.jpg','image/jpeg');return [{json:d,binary:{data:binary}}];"
+      }
+    },
+    {
+      "id": "8bb102be-e29b-4ede-a9ad-920ad976a757",
+      "name": "Render Snapchat JPEG 1080x1920",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 2,
+      "position": [
+        1830,
+        300
+      ],
+      "parameters": {
+        "operation": "border",
+        "dataPropertyName": "data",
+        "borderWidth": 0,
+        "borderHeight": 285,
+        "borderColor": "#101820",
+        "options": {
+          "destinationKey": "data",
+          "fileName": "snapchat-story-1080x1920.jpg",
+          "format": "jpeg",
+          "quality": 90
+        }
+      }
+    },
+    {
+      "id": "658247f8-6feb-4848-91a6-ca70da6c39cc",
+      "name": "Hash Rendered Snapchat JPEG",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        2050,
+        300
+      ],
+      "parameters": {
+        "action": "hash",
+        "type": "SHA256",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "dataPropertyName": "rendered_sha256",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "c2f68886-3fa6-464d-8066-da9702774f97",
+      "name": "Validate Rendered Snapchat JPEG Bytes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1940,
+        470
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const i=$input.first();const buf=await this.helpers.getBinaryDataBuffer(0,'data');if(buf.length<1000||buf[0]!==255||buf[1]!==216||buf.at(-2)!==255||buf.at(-1)!==217)throw new Error('INVALID_RENDERED_JPEG');let w=0,h=0;for(let p=2;p+9<buf.length;){if(buf[p]!==255)throw new Error('INVALID_JPEG_MARKER');const m=buf[p+1];if(m===218||m===217)break;const len=buf.readUInt16BE(p+2);if(len<2||p+2+len>buf.length)throw new Error('INVALID_JPEG_SEGMENT');if([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(m)){h=buf.readUInt16BE(p+5);w=buf.readUInt16BE(p+7);break;}p+=2+len;}if(w!==1080||h!==1920)throw new Error('RENDERED_DIMENSIONS_INVALID_'+w+'x'+h);return [{json:{...i.json,rendered:true,output_bytes_verified:true,output_width:w,output_height:h,output_byte_size:buf.length,output_mime_type:'image/jpeg',publication_gate:'LOCKED'},binary:i.binary}];"
+      }
+    },
+    {
+      "id": "7c990553-5fb2-4296-ab4c-472f95ddba09",
+      "name": "Call WF-38 Render Validation (Locked)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        2490,
+        300
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "UMrbe16QHTDL0KtH",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "e1579aff-19e2-4913-8954-4abc66a34d8c",
+      "name": "Encode Rendered JPEG for Storage",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2010,
+        510
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item=$input.first();if(item.json.rendered!==true||item.json.output_bytes_verified!==true)throw new Error('UNVERIFIED_RENDER');const buf=await this.helpers.getBinaryDataBuffer(0,'data');if(buf.length!==item.json.output_byte_size)throw new Error('RENDER_BYTE_SIZE_CHANGED');return [{json:{...item.json,data_base64:buf.toString('base64'),render_key:'snap-render:'+item.json.media_id+':1080x1920:v1',storage_status:'STORAGE_PENDING',publication_gate:'LOCKED'},binary:item.binary}];"
+      }
+    },
+    {
+      "id": "a86b59cb-4106-4b1c-863e-f47c50830d49",
+      "name": "Persist Verified Render in Sandbox",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2260,
+        510
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "7X6FvZGMkEA4g8sr"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "render_key": "={{ $json.render_key }}",
+            "source_media_id": "={{ $json.media_id }}",
+            "output_sha256": "={{ $json.rendered_sha256 }}",
+            "output_width": "={{ $json.output_width }}",
+            "output_height": "={{ $json.output_height }}",
+            "output_bytes": "={{ $json.output_byte_size }}",
+            "mime_type": "={{ $json.output_mime_type }}",
+            "data_base64": "={{ $json.data_base64 }}",
+            "storage_status": "STORED_SANDBOX",
+            "publication_gate": "LOCKED"
+          }
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "f029eb4e-4e4a-433a-b043-9150697ce392",
+      "name": "Read Persisted Render By Exact Key",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2460,
+        510
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "7X6FvZGMkEA4g8sr"
+        },
+        "returnAll": false,
+        "limit": 3,
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "render_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Hash Rendered Snapchat JPEG').first().json.render_key }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f580b98a-0bd2-475f-810f-9471bd751f89",
+      "name": "Decode Persisted JPEG for Integrity Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2650,
+        510
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows=$input.all().map(x=>x.json).filter(x=>x.render_key);if(rows.length!==1)throw new Error('STORED_RENDER_MISSING_OR_DUPLICATE');const r=rows[0];if(r.storage_status!=='STORED_SANDBOX'||r.publication_gate!=='LOCKED'||r.mime_type!=='image/jpeg'||Number(r.output_width)!==1080||Number(r.output_height)!==1920)throw new Error('STORED_RENDER_METADATA_INVALID');const bytes=Buffer.from(String(r.data_base64||''),'base64');if(bytes.length!==Number(r.output_bytes)||bytes.length<1000||bytes[0]!==255||bytes[1]!==216||bytes.at(-2)!==255||bytes.at(-1)!==217)throw new Error('STORED_RENDER_BYTES_INVALID');const binary=await this.helpers.prepareBinaryData(bytes,'snapchat-verified.jpg','image/jpeg');return [{json:{render_key:r.render_key,source_media_id:r.source_media_id,expected_sha256:r.output_sha256,output_bytes:r.output_bytes,output_width:r.output_width,output_height:r.output_height,publication_gate:'LOCKED'},binary:{data:binary}}];"
+      }
+    },
+    {
+      "id": "e5d5b0eb-3c26-48ef-8f4a-5782dcbaf741",
+      "name": "Hash Retrieved JPEG Bytes",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        2850,
+        510
+      ],
+      "parameters": {
+        "action": "hash",
+        "type": "SHA256",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "dataPropertyName": "stored_sha256",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "b466ab23-d4fd-426f-ac0c-1ed84dc61189",
+      "name": "Verify Storage Roundtrip and Prepare WF-38",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3050,
+        510
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$input.first().json;if(String(d.stored_sha256||'').toLowerCase()!==String(d.expected_sha256||'').toLowerCase())throw new Error('STORED_RENDER_SHA256_MISMATCH');const orig=$('Hash Rendered Snapchat JPEG').first().json;if(String(orig.rendered_sha256).toLowerCase()!==String(d.stored_sha256).toLowerCase()||Number(orig.output_byte_size)!==Number(d.output_bytes))throw new Error('STORAGE_ROUNDTRIP_MISMATCH');return [{json:{kind:'story',source_id:d.source_media_id,mime_type:'image/jpeg',width:1080,height:1920,rendered:true,output_bytes_verified:true,sha256_verified:true,actual_sha256:d.stored_sha256,output_byte_size:Number(d.output_bytes),rights_confirmed:true,source_url:'',render_key:d.render_key,storage_roundtrip_verified:true,storage_type:'N8N_DATATABLE_PRIVATE',publication_gate:'LOCKED',upload_enabled:false,publishing_enabled:false}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Verified Snapchat Blob Probe": {
+      "main": [
+        [
+          {
+            "node": "Read Approved Source Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Approved Source Metadata": {
+      "main": [
+        [
+          {
+            "node": "Select Approved Source and Blob Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Approved Source and Blob Key": {
+      "main": [
+        [
+          {
+            "node": "Read Blob Directly from Data Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Blob Directly from Data Table": {
+      "main": [
+        [
+          {
+            "node": "Verify JPEG Bytes and Metadata Without HTTP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify JPEG Bytes and Metadata Without HTTP": {
+      "main": [
+        [
+          {
+            "node": "Hash Source JPEG Binary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hash Source JPEG Binary": {
+      "main": [
+        [
+          {
+            "node": "Verify JPEG SHA256 and Dimensions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify JPEG SHA256 and Dimensions": {
+      "main": [
+        [
+          {
+            "node": "Restore Verified Source Binary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore Verified Source Binary": {
+      "main": [
+        [
+          {
+            "node": "Render Snapchat JPEG 1080x1920",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Snapchat JPEG 1080x1920": {
+      "main": [
+        [
+          {
+            "node": "Validate Rendered Snapchat JPEG Bytes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Rendered Snapchat JPEG Bytes": {
+      "main": [
+        [
+          {
+            "node": "Encode Rendered JPEG for Storage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Encode Rendered JPEG for Storage": {
+      "main": [
+        [
+          {
+            "node": "Hash Rendered Snapchat JPEG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hash Rendered Snapchat JPEG": {
+      "main": [
+        [
+          {
+            "node": "Persist Verified Render in Sandbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist Verified Render in Sandbox": {
+      "main": [
+        [
+          {
+            "node": "Read Persisted Render By Exact Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Persisted Render By Exact Key": {
+      "main": [
+        [
+          {
+            "node": "Decode Persisted JPEG for Integrity Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decode Persisted JPEG for Integrity Check": {
+      "main": [
+        [
+          {
+            "node": "Hash Retrieved JPEG Bytes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hash Retrieved JPEG Bytes": {
+      "main": [
+        [
+          {
+            "node": "Verify Storage Roundtrip and Prepare WF-38",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Storage Roundtrip and Prepare WF-38": {
+      "main": [
+        [
+          {
+            "node": "Call WF-38 Render Validation (Locked)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

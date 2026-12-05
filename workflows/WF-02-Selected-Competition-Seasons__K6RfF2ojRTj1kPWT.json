@@ -1,0 +1,250 @@
+{
+  "id": "K6RfF2ojRTj1kPWT",
+  "name": "WF-02 — Selected Competition Seasons",
+  "description": "Phase 1 shared selection service. Reads 02_competition_seasons; returns enabled, validated, deduplicated seasons sorted by numeric priority. Empty selection returns zero items; callers explicitly handle it. No external API requests.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "61623a61-bfcd-46b8-a62a-9db298bfb159",
+  "activeVersionId": "02c4cd23-6a4a-4e89-95e3-6400aaefaf84",
+  "createdAt": "2026-10-13T07:01:00.111Z",
+  "updatedAt": "2026-10-29T09:10:37.609Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true,
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 120
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "e651c5e5-5d01-47cf-acf9-56e860083047",
+      "name": "Receive Selection Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "9b2757ee-3847-429a-af21-3d8f87e39846",
+      "name": "Read Configured Competition Seasons",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        230,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "HGcZY5GdMzcu7cDS"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "320883f4-bc26-4cd3-b4fa-cb3548cf6bfe",
+      "name": "Validate and Sort Enabled Seasons",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Validate Provider Season Availability').first().json.valid_seasons.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "2afce952-33d9-4819-888d-984b03254b12",
+      "name": "Validate Provider Season Availability",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        690,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const seen=new Set(),out=[],unavailable=[];\nconst UNAVAILABLE_SEASONS=new Set(['66_2026']);\nconst NO_STANDINGS_CUPS=new Set(['531','45','48','143','137','81','66']);\nfor(const {json:d} of $('Read Configured Competition Seasons').all()){\n if(d.is_enabled!==true)continue;\n const id=String(d.competition_id??'').trim(),season=Number(d.season_year),priority=Number(d.priority??999);\n if(!/^[1-9]\\d*$/.test(id)||!Number.isInteger(season)||season<1900||season>2100||!Number.isFinite(priority)||priority<0)throw new Error('Invalid selected competition season');\n const key=id+'_'+season;\n if(seen.has(key))throw new Error('Duplicate selected competition season '+key);\n seen.add(key);\n if(UNAVAILABLE_SEASONS.has(key)){unavailable.push({season_key:key,reason:'PROVIDER_SEASON_UNAVAILABLE'});continue;}\n const coverage={fixtures:{events:true,lineups:true,statistics_fixtures:true,statistics_players:true},standings:!NO_STANDINGS_CUPS.has(id),players:true,top_scorers:true,top_assists:true,top_cards:true,injuries:true,predictions:true,odds:true};\n out.push({competition_id:id,competition_name:String(d.competition_name??''),country_name:String(d.country_name??''),season_key:String(d.season_key||key),season_year:season,priority,is_enabled:true,coverage});\n}\nout.sort((a,b)=>a.priority-b.priority||a.competition_id.localeCompare(b.competition_id));\nreturn [{json:{valid_seasons:out,unavailable,execution_id:String($execution.id),workflow_name:$workflow.name,event_type:unavailable.length?'WARN':'SUCCESS',message:'Selected seasons validated against provider catalog',records_processed:out.length,details:{unavailable,enabled_count:seen.size,valid_count:out.length}}}];\n"
+      }
+    },
+    {
+      "id": "4ea2fc6a-73ad-4b7c-9524-43b17cb46039",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 400,
+        "content": "## WF-02 — Selected Competition Seasons\n**Purpose:** Shared selection service. Reads 02_competition_seasons; returns enabled, validated, deduplicated seasons sorted by numeric priority. Empty selection returns zero items. No external API requests.\n\n**Trigger:** sub-workflow\n\n**Calls:** —\n\n**Called by:** WF-03, WF-04, WF-05, WF-06, WF-07, WF-08, WF-09, WF-10, WF-11, WF-12, WF-13\n\n**Data tables:** 02_competition_seasons (get)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Receive Selection Request": {
+      "main": [
+        [
+          {
+            "node": "Read Configured Competition Seasons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Configured Competition Seasons": {
+      "main": [
+        [
+          {
+            "node": "Validate Provider Season Availability",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Provider Season Availability": {
+      "main": [
+        [
+          {
+            "node": "Validate and Sort Enabled Seasons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "01 Ingestion (API-Football sync)",
+  "published_same_as_draft": false,
+  "activeVersion": {
+    "versionId": "02c4cd23-6a4a-4e89-95e3-6400aaefaf84",
+    "name": "Add EFL Cup 48 to NO_STANDINGS_CUPS",
+    "description": "Include EFL Cup (48) in NO_STANDINGS_CUPS while keeping EFL Championship (40) with full standings coverage",
+    "createdAt": "2026-10-28T20:50:42.623Z",
+    "nodes": [
+      {
+        "id": "e651c5e5-5d01-47cf-acf9-56e860083047",
+        "name": "Receive Selection Request",
+        "type": "n8n-nodes-base.executeWorkflowTrigger",
+        "typeVersion": 1.3,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {
+          "inputSource": "passthrough"
+        }
+      },
+      {
+        "id": "9b2757ee-3847-429a-af21-3d8f87e39846",
+        "name": "Read Configured Competition Seasons",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          230,
+          0
+        ],
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "HGcZY5GdMzcu7cDS"
+          },
+          "returnAll": true
+        },
+        "alwaysOutputData": true
+      },
+      {
+        "id": "320883f4-bc26-4cd3-b4fa-cb3548cf6bfe",
+        "name": "Validate and Sort Enabled Seasons",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          460,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "return $('Validate Provider Season Availability').first().json.valid_seasons.map(json=>({json}));"
+        }
+      },
+      {
+        "id": "2afce952-33d9-4819-888d-984b03254b12",
+        "name": "Validate Provider Season Availability",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          690,
+          0
+        ],
+        "parameters": {
+          "jsCode": "const seen=new Set(),out=[],unavailable=[];\nconst UNAVAILABLE_SEASONS=new Set(['66_2026']);\nconst NO_STANDINGS_CUPS=new Set(['531','45','48','143','137','81','66']);\nfor(const {json:d} of $('Read Configured Competition Seasons').all()){\n if(d.is_enabled!==true)continue;\n const id=String(d.competition_id??'').trim(),season=Number(d.season_year),priority=Number(d.priority??999);\n if(!/^[1-9]\\d*$/.test(id)||!Number.isInteger(season)||season<1900||season>2100||!Number.isFinite(priority)||priority<0)throw new Error('Invalid selected competition season');\n const key=id+'_'+season;\n if(seen.has(key))throw new Error('Duplicate selected competition season '+key);\n seen.add(key);\n if(UNAVAILABLE_SEASONS.has(key)){unavailable.push({season_key:key,reason:'PROVIDER_SEASON_UNAVAILABLE'});continue;}\n const coverage={fixtures:{events:true,lineups:true,statistics_fixtures:true,statistics_players:true},standings:!NO_STANDINGS_CUPS.has(id),players:true,top_scorers:true,top_assists:true,top_cards:true,injuries:true,predictions:true,odds:true};\n out.push({competition_id:id,competition_name:String(d.competition_name??''),country_name:String(d.country_name??''),season_key:String(d.season_key||key),season_year:season,priority,is_enabled:true,coverage});\n}\nout.sort((a,b)=>a.priority-b.priority||a.competition_id.localeCompare(b.competition_id));\nreturn [{json:{valid_seasons:out,unavailable,execution_id:String($execution.id),workflow_name:$workflow.name,event_type:unavailable.length?'WARN':'SUCCESS',message:'Selected seasons validated against provider catalog',records_processed:out.length,details:{unavailable,enabled_count:seen.size,valid_count:out.length}}}];\n"
+        }
+      }
+    ],
+    "connections": {
+      "Receive Selection Request": {
+        "main": [
+          [
+            {
+              "node": "Read Configured Competition Seasons",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read Configured Competition Seasons": {
+        "main": [
+          [
+            {
+              "node": "Validate Provider Season Availability",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate Provider Season Availability": {
+        "main": [
+          [
+            {
+              "node": "Validate and Sort Enabled Seasons",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": []
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "id": "Ex5WecoZuwyaHCjE",
+  "name": "[ARCHIVED] Maintenance — Delete Unused Data Tables 2026-10-29",
+  "description": "One-off: deletes 09_content_events, 24_notification_outbox, archive_18 (backed up in backup_2026-10-29_pre-improvements; no active workflow references them). Approved by GM 2026-10-29.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "d8d65245-afd1-46aa-8891-a3e15bde7ca7",
+  "activeVersionId": null,
+  "createdAt": "2026-10-29T11:16:41.830Z",
+  "updatedAt": "2026-11-10T13:09:38.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "f5ef7679-1b0e-41b3-9549-07aabd02db38",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "80693e9c-9c7e-4358-bbed-1225f83b44fd",
+      "name": "Delete 09_content_events",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "delete",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RYpCsNounuZRskH4"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "fb1b71fe-20ab-4ed1-9071-256620b74d4e",
+      "name": "Delete 24_notification_outbox",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "delete",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "xfS7kxOFcGg0PAKl"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6fb0cf2d-6eec-4746-a43b-07e8eb52fc92",
+      "name": "Delete archive_18_classification_duplicates_20261023",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "delete",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gTACy1IkHSzJvXdV"
+        }
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Delete 09_content_events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete 09_content_events": {
+      "main": [
+        [
+          {
+            "node": "Delete 24_notification_outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete 24_notification_outbox": {
+      "main": [
+        [
+          {
+            "node": "Delete archive_18_classification_duplicates_20261023",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

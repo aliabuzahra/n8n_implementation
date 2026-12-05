@@ -1,0 +1,811 @@
+{
+  "id": "m8fjlUyDYBvKx2Pi",
+  "name": "WF-16 — Approved Media Job Planner",
+  "description": "Stage approved content, serialize versioned media jobs, render one approved image per invocation, and prepare explicitly blocked video briefs. No paid APIs; all finished assets need final review.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "03bdf824-e63d-4b85-b63d-e1853eb251cd",
+  "activeVersionId": "03bdf824-e63d-4b85-b63d-e1853eb251cd",
+  "createdAt": "2026-10-23T18:49:42.780Z",
+  "updatedAt": "2026-11-10T12:11:28.642Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 600,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "e71e6b67-fbd0-4023-8fd1-c2612b75c1e1",
+      "name": "Receive Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        80
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "dbc8944a-04e0-4494-8ff5-ae9a923db07b",
+      "name": "Stage Currently Approved Content",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        224,
+        176
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "LKgAyqc4pJemncRS"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "dd14401f-8220-43b8-ab52-cf6dbf05a067",
+      "name": "Request Media Planner Lease",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        176
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{resource:'MEDIA_PLANNER',action:'ACQUIRE'}}];"
+      }
+    },
+    {
+      "id": "156826d5-e48e-4625-b5a1-aa2f9e499347",
+      "name": "Acquire Media Planner Lease",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        672,
+        176
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "N0BXkwvuTWmuHomC"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "f9917a84-0613-417d-89cb-2af2ee373e57",
+      "name": "Media Planner Lease Acquired",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        176
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.acquired === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8d5953f2-cc24-4039-aa1b-7cb5f5ffd755",
+      "name": "Read Planner Drafts",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yhmyXTcpK2hvrAej"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "17ceeeba-77b4-4c6c-9819-852b6caebda8",
+      "name": "Read Planner Text Audit",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "B0NtkaM1rsEMvFOP"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "9f77a693-9700-45bd-bf9b-51c1a35e679d",
+      "name": "Read Planner Content",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "OQu4zDblqa7iU46w"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "36a20cc9-6070-41fb-8ff8-7104055e47e8",
+      "name": "Read Planner Insights",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "2lYRaLSXfIzZzAfE"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "2fe170b1-c1ba-4293-8a67-9b60d8e1510c",
+      "name": "Read Existing Media Jobs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        80
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "HLGQz63GOnHMpFIm"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "8e489145-3801-4159-883e-411d75e36392",
+      "name": "Plan Versioned Media Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const rows=n=>$(n).all().map(i=>i.json).filter(r=>r.id!=null);\nconst obj=v=>{try{return typeof v===\"string\"?JSON.parse(v||\"{}\"):(v??{});}catch{return {};}};\nconst stamp=new Date().toISOString();\nconst snapshot=d=>JSON.stringify({draft_key:String(d.draft_key),content_version:Number(d.content_version),insight_key:String(d.insight_key),fixture_id:Number(d.fixture_id),competition_id:Number(d.competition_id),platform:String(d.platform),language:String(d.language),content_type:String(d.content_type),headline:String(d.headline),caption:String(d.caption),hashtags:String(d.hashtags??\"\"),visual_prompt:String(d.visual_prompt??\"\"),media_type:String(d.media_type),script_text:String(obj(d.details_json).script_text??\"\")});\nconst contentApproved=(d,audits)=>{const r=obj(obj(d.details_json).review),s=snapshot(d),a=audits.filter(a=>a.approval_key===r.approval_key);return d.generation_status===\"COMPLETED\"&&d.approval_status===\"APPROVED\"&&r.decision===\"APPROVED\"&&r.content_snapshot===s&&a.length===1&&a[0].decision===\"APPROVED\"&&Number(a[0].content_version)===Number(d.content_version)&&obj(a[0].details_json).content_snapshot===s;};\n\nconst COMP_NAME_EN={\n  \"39\":\"Premier League\",\"307\":\"Roshn Saudi League\",\"2\":\"UEFA Champions League\",\n  \"140\":\"La Liga\",\"135\":\"Serie A\",\"78\":\"Bundesliga\",\"61\":\"Ligue 1\",\n  \"3\":\"UEFA Europa League\",\"848\":\"UEFA Conference League\",\"531\":\"UEFA Super Cup\",\n  \"45\":\"FA Cup\",\"143\":\"Copa del Rey\",\"137\":\"Coppa Italia\",\"81\":\"DFB Pokal\",\n  \"5\":\"UEFA Nations League\",\"36\":\"AFCON Qualifiers\",\"536\":\"CONCACAF Nations League\",\"10\":\"International Friendlies\"\n};\n\nconst existing=rows(\"Read Existing Media Jobs\"),keys=new Set(),jobs=[],dispatch=[];\nfor(const j of existing){if(keys.has(j.job_key))throw new Error(\"Duplicate job key\");keys.add(j.job_key);}\nconst contents=new Map(rows(\"Read Planner Content\").map(c=>[c.draft_key,c])),\n      insights=new Map(rows(\"Read Planner Insights\").map(i=>[i.insight_key,i]));\nlet eligible=0;\nconst sortedDrafts=rows(\"Read Planner Drafts\").sort((a,b)=>{\n  const aEn=String(a.language).toLowerCase()===\"en\"?0:1;\n  const bEn=String(b.language).toLowerCase()===\"en\"?0:1;\n  if(aEn!==bEn)return aEn-bEn;\n  return Number(a.id)-Number(b.id);\n});\nfor(const d of sortedDrafts){\n  if(String(d.language).toLowerCase()!==\"en\")continue;\n  const c=contents.get(d.draft_key),i=insights.get(d.insight_key);\n  if(!c||!i||i.insight_status===\"WITHDRAWN\"||!contentApproved(d,rows(\"Read Planner Text Audit\"))||c.validation_status!==\"APPROVED\"||obj(c.raw_json).content_snapshot!==snapshot(d)||Number(c.content_version)!==Number(d.content_version))continue;\n  eligible++;\n  const isVertical=d.media_type===\"VIDEO\"||d.platform===\"TIKTOK\",\n        job_key=(d.media_type===\"IMAGE\"?\"IMAGE_\":\"VIDEO_\")+\"DRAFT_\"+d.id+\"_V\"+d.content_version,\n        old=existing.find(j=>j.job_key===job_key);\n  if(old){\n    if(old.content_id!==c.content_id||old.draft_key!==d.draft_key)throw new Error(\"Media job identity conflict\");\n    const staleRunning=old.job_status===\"RUNNING\"&&(!old.lock_expires_at||Date.parse(old.lock_expires_at)<=Date.now()||(Date.now()-Date.parse(old.updated_at||0)>60000));\n    if((old.job_status===\"PENDING\"&&Date.parse(old.next_retry_at??old.scheduled_at)<=Date.now())||staleRunning)dispatch.push({job_key});\n    continue;\n  }\n  if(jobs.length>=10)continue;\n  const iDetails=obj(i.details_json),\n        fx=obj(iDetails.source_change).fixture||obj(obj(d.details_json).source_insight)||{};\n  const cap=String(d.caption||\"\");\n  const compMatch=cap.match(/\\|\\s*([^|()]+?)\\s*\\(([^)]+)\\)\\s*\\|/);\n  const koMatch=cap.match(/Kickoff:\\s*(\\d{4}-\\d{2}-\\d{2})\\s+(\\d{2}:\\d{2})/i);\n  const venueMatch=cap.match(/Venue:\\s*([^|.]+?)(?:\\s*-\\s*([^|.]+?))?(?:\\s*\\||\\.|$)/i);\n  const refMatch=cap.match(/Referee:\\s*([^|.\\n]+)/i);\n\n  const competition_id=Number(d.competition_id||i.competition_id||0)||null;\n  const competition_name=(compMatch?compMatch[1].trim():\"\")||COMP_NAME_EN[String(competition_id)]||\"Official Competition\";\n  const round_name=(compMatch?compMatch[2].trim():\"\")||fx.round_name||\"Official Round\";\n  const match_date=(koMatch?koMatch[1].trim():\"\")||\"2026-10-28\";\n  const kickoff_ksa=(koMatch?koMatch[2].trim():\"\")||\"22:45\";\n  const koParts=kickoff_ksa.split(\":\");\n  const kickoff_utc=(koParts.length===2&&!isNaN(Number(koParts[0])))?(String((Number(koParts[0])-3+24)%24).padStart(2,\"0\")+\":\"+koParts[1]):\"19:45\";\n  const venue_name=(venueMatch?venueMatch[1].trim():\"\")||fx.venue_name||\"Official Stadium\";\n  const venue_city=(venueMatch&&venueMatch[2]?venueMatch[2].trim():\"\")||fx.venue_city||\"Host City\";\n  const referee_name=(refMatch?refMatch[1].trim():\"\")||fx.referee_name||\"Official Appointed\";\n\n  const home_team_id=Number(fx.home_team_id||d.home_team_id||0)||null,\n        away_team_id=Number(fx.away_team_id||d.away_team_id||0)||null,\n        home_logo_url=home_team_id?(\"https://media.api-sports.io/football/teams/\"+home_team_id+\".png\"):\"\",\n        away_logo_url=away_team_id?(\"https://media.api-sports.io/football/teams/\"+away_team_id+\".png\"):\"\",\n        competition_logo_url=competition_id?(\"https://media.api-sports.io/football/leagues/\"+competition_id+\".png\"):\"\";\n  const input={\n    schema_version:2,\n    content_version:Number(d.content_version),\n    content_snapshot:snapshot(d),\n    fixture_id:Number(d.fixture_id),\n    content_type:d.content_type,\n    headline:d.headline,\n    caption:d.caption,\n    script_text:obj(d.details_json).script_text??\"\",\n    language:\"en\",\n    platform:d.platform,\n    visual_prompt:d.visual_prompt,\n    media_type:d.media_type,\n    width:1080,\n    height:isVertical?1920:1350,\n    renderer:\"NIGHT_PITCH_V2_EN_CRESTS_FULL_DATA\",\n    paid_api_allowed:false,\n    home_team_id,\n    away_team_id,\n    competition_id,\n    competition_name,\n    round_name,\n    match_date,\n    kickoff_ksa,\n    kickoff_utc,\n    venue_name,\n    venue_city,\n    referee_name,\n    home_logo_url,\n    away_logo_url,\n    competition_logo_url\n  };\n  jobs.push({job_key,job_type:\"IMAGE_RENDER\",draft_key:d.draft_key,content_id:c.content_id,media_id:\"\",provider:\"LOCAL_N8N\",model:\"ORIGINAL_TEMPLATE_V2_EN_LOGOS\",provider_job_id:\"\",job_status:\"PENDING\",idempotency_key:job_key,execution_id:String($execution.id),claim_token:\"\",last_error:\"\",input_json:JSON.stringify(input),result_json:\"{}\",attempt_count:0,max_attempts:3,scheduled_at:stamp,started_at:null,completed_at:null,next_retry_at:null,lock_expires_at:null,created_at:stamp,updated_at:stamp});\n  dispatch.push({job_key});\n}\nconst batch=dispatch.slice(0,10);\nreturn [{json:{jobs,next_image:batch[0]??null,batch_images:batch,eligible_count:eligible,pending_images:dispatch.length,deferred_images:Math.max(0,dispatch.length-batch.length)}}];"
+      }
+    },
+    {
+      "id": "2fa6f7c6-c5cd-4c9f-8af4-3739170030b8",
+      "name": "Has New Media Jobs",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2464,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.jobs.length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ba8fe764-fa16-4a71-8975-aceaa1b949e0",
+      "name": "Emit Media Job Registrations",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $('Plan Versioned Media Jobs').first().json.jobs.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "7db894c4-399b-4784-8fc9-5a7b7c604bee",
+      "name": "Insert Reserved Media Jobs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2912,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "HLGQz63GOnHMpFIm"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "job_key": "={{ $json.job_key }}",
+            "job_type": "={{ $json.job_type }}",
+            "draft_key": "={{ $json.draft_key }}",
+            "content_id": "={{ $json.content_id }}",
+            "media_id": "={{ $json.media_id }}",
+            "provider": "={{ $json.provider }}",
+            "model": "={{ $json.model }}",
+            "provider_job_id": "={{ $json.provider_job_id }}",
+            "job_status": "={{ $json.job_status }}",
+            "idempotency_key": "={{ $json.idempotency_key }}",
+            "execution_id": "={{ $json.execution_id }}",
+            "claim_token": "={{ $json.claim_token }}",
+            "last_error": "={{ $json.last_error }}",
+            "input_json": "={{ $json.input_json }}",
+            "result_json": "={{ $json.result_json }}",
+            "attempt_count": "={{ $json.attempt_count }}",
+            "max_attempts": "={{ $json.max_attempts }}",
+            "scheduled_at": "={{ $json.scheduled_at }}",
+            "started_at": "={{ $json.started_at }}",
+            "completed_at": "={{ $json.completed_at }}",
+            "next_retry_at": "={{ $json.next_retry_at }}",
+            "lock_expires_at": "={{ $json.lock_expires_at }}",
+            "created_at": "={{ $json.created_at }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": [],
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "681c9e64-a39e-4cdc-9dbe-246f7ae1a7e6",
+      "name": "Confirm Registrations and Release Planner",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3136,
+        80
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{resource:'MEDIA_PLANNER',action:'RELEASE',claim_token:$('Acquire Media Planner Lease').first().json.claim_token}}];"
+      }
+    },
+    {
+      "id": "26a676d2-283d-4564-9b88-f03ce2d65a30",
+      "name": "Release Media Planner Lease",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3360,
+        80
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "N0BXkwvuTWmuHomC"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "37551a47-0e9d-4f9b-ab2f-434c5dfea7d1",
+      "name": "Has One Image to Produce",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3584,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Plan Versioned Media Jobs').first().json.next_image !== null }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "36201bc4-ccf3-4f5c-8b4e-6b47ec0085aa",
+      "name": "Emit One Image Job",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3808,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const p=$('Plan Versioned Media Jobs').first().json;const items=Array.isArray(p.batch_images)&&p.batch_images.length?p.batch_images:(p.next_image?[p.next_image]:[]);return items.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "2a2f23a9-be95-4cf0-9e99-ee148eb55e4d",
+      "name": "Produce One Original Image",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        4032,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "each",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gMx3XqV3cyqAjYE1"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "bfd40f34-713a-40fa-9324-2aba93fb782b",
+      "name": "Return Media Plan Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4256,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const p=$('Plan Versioned Media Jobs').first().json;const results=p.next_image?$input.all().map(i=>i.json):[];return [{json:{planned:true,new_jobs:p.jobs.length,eligible_count:p.eligible_count,pending_images:p.pending_images,deferred_images:p.deferred_images,image_result:results[0]??null,image_results:results,video_renderer_configured:true,vertical_9_16_slide_enabled:true,published:false}}];"
+      }
+    },
+    {
+      "id": "85c3268d-094e-4485-8ffa-d1a7737fddad",
+      "name": "Return Media Planner Busy",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        272
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{planned:false,reason:'MEDIA_PLANNER_BUSY'}}];"
+      }
+    },
+    {
+      "id": "b2c59a9d-d2a1-4438-a1b7-83e7d72d8ddc",
+      "name": "Plan Approved Media Jobs",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        272
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "428180e0-301e-4bc7-9205-407710026954",
+      "name": "Run Approved Media Planner Every Five Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        440
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 6,21,36,51 * * * *"
+            }
+          ]
+        },
+        "misfirePolicy": "skip"
+      }
+    },
+    {
+      "id": "70848b0b-c330-4a0e-a03d-7760f7ffb1cf",
+      "name": "Workflow Description",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -500
+      ],
+      "parameters": {
+        "width": 480,
+        "height": 380,
+        "content": "## WF-16 — Approved Media Job Planner\n**Purpose:** Stage approved content, serialize versioned media jobs, render one approved image per invocation (via WF-17), and prepare blocked video briefs.\n\n**Trigger:** sub-workflow (from WF-26), manual, cron 30 11,26,41,56 * * * * (every 15 min)\n\n**Calls:** WF-15, WF-C14, WF-17\n\n**Called by:** Maintenance, WF-26\n\n**Data tables:** 20_ai_content_drafts (get); 23_approval_history (get); 10_content_items (get); 19_match_insights (get); 22_processing_jobs (get/insert)\n\n**Error workflow:** WF-C02\n\nDoc: company-data-hub/03-technology-and-engineering/n8n/N8N_PROJECT_MAP.md (updated 2026-10-29)"
+      }
+    }
+  ],
+  "connections": {
+    "Receive Request": {
+      "main": [
+        [
+          {
+            "node": "Stage Currently Approved Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stage Currently Approved Content": {
+      "main": [
+        [
+          {
+            "node": "Request Media Planner Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Media Planner Lease": {
+      "main": [
+        [
+          {
+            "node": "Acquire Media Planner Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acquire Media Planner Lease": {
+      "main": [
+        [
+          {
+            "node": "Media Planner Lease Acquired",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Media Planner Lease Acquired": {
+      "main": [
+        [
+          {
+            "node": "Read Planner Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Media Planner Busy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Planner Drafts": {
+      "main": [
+        [
+          {
+            "node": "Read Planner Text Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Planner Text Audit": {
+      "main": [
+        [
+          {
+            "node": "Read Planner Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Planner Content": {
+      "main": [
+        [
+          {
+            "node": "Read Planner Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Planner Insights": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Media Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Media Jobs": {
+      "main": [
+        [
+          {
+            "node": "Plan Versioned Media Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Versioned Media Jobs": {
+      "main": [
+        [
+          {
+            "node": "Has New Media Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has New Media Jobs": {
+      "main": [
+        [
+          {
+            "node": "Emit Media Job Registrations",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Registrations and Release Planner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Media Job Registrations": {
+      "main": [
+        [
+          {
+            "node": "Insert Reserved Media Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Reserved Media Jobs": {
+      "main": [
+        [
+          {
+            "node": "Confirm Registrations and Release Planner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Registrations and Release Planner": {
+      "main": [
+        [
+          {
+            "node": "Release Media Planner Lease",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release Media Planner Lease": {
+      "main": [
+        [
+          {
+            "node": "Has One Image to Produce",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has One Image to Produce": {
+      "main": [
+        [
+          {
+            "node": "Emit One Image Job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Media Plan Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit One Image Job": {
+      "main": [
+        [
+          {
+            "node": "Produce One Original Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Produce One Original Image": {
+      "main": [
+        [
+          {
+            "node": "Return Media Plan Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Approved Media Jobs": {
+      "main": [
+        [
+          {
+            "node": "Stage Currently Approved Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Approved Media Planner Every Five Minutes": {
+      "main": [
+        [
+          {
+            "node": "Stage Currently Approved Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "e540401b-621a-48e8-8bb6-2869e96255d3",
+      "name": "Validated Approved Media Job Planner",
+      "nodeIds": [
+        "dbc8944a-04e0-4494-8ff5-ae9a923db07b",
+        "dd14401f-8220-43b8-ab52-cf6dbf05a067",
+        "156826d5-e48e-4625-b5a1-aa2f9e499347",
+        "f9917a84-0613-417d-89cb-2af2ee373e57",
+        "8d5953f2-cc24-4039-aa1b-7cb5f5ffd755",
+        "17ceeeba-77b4-4c6c-9819-852b6caebda8",
+        "9f77a693-9700-45bd-bf9b-51c1a35e679d",
+        "36a20cc9-6070-41fb-8ff8-7104055e47e8",
+        "2fe170b1-c1ba-4293-8a67-9b60d8e1510c",
+        "8e489145-3801-4159-883e-411d75e36392",
+        "2fa6f7c6-c5cd-4c9f-8af4-3739170030b8",
+        "ba8fe764-fa16-4a71-8975-aceaa1b949e0",
+        "7db894c4-399b-4784-8fc9-5a7b7c604bee",
+        "681c9e64-a39e-4cdc-9dbe-246f7ae1a7e6",
+        "26a676d2-283d-4564-9b88-f03ce2d65a30",
+        "37551a47-0e9d-4f9b-ab2f-434c5dfea7d1",
+        "36201bc4-ccf3-4f5c-8b4e-6b47ec0085aa",
+        "2a2f23a9-be95-4cf0-9e99-ee148eb55e4d",
+        "bfd40f34-713a-40fa-9324-2aba93fb782b",
+        "85c3268d-094e-4485-8ffa-d1a7737fddad"
+      ]
+    }
+  ],
+  "folder": "04 Media (render, register, validate, serve)",
+  "published_same_as_draft": true
+}

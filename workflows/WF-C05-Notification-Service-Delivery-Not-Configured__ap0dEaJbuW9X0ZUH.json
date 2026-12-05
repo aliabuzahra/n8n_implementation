@@ -1,0 +1,94 @@
+{
+  "id": "ap0dEaJbuW9X0ZUH",
+  "name": "WF-C05 — Notification Service — Delivery Not Configured",
+  "description": "Draft only. Returns BLOCKED because notification transport and recipients have not been configured.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "40b707c2-47c5-4f97-820e-26666779316e",
+  "activeVersionId": null,
+  "createdAt": "2026-10-23T11:56:46.734Z",
+  "updatedAt": "2026-11-10T13:08:20.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 60,
+    "callerPolicy": "workflowsFromSameOwner",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "52a24caa-9330-429c-a12e-df0ec729dc7d",
+      "name": "Receive Notification Requests",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item,i)=>{const d=item.json;if(!String(d.message||'').trim())throw new Error('message is required');return {json:{...d,notification_result:{status:'BLOCKED',sent:false,reason:'No notification channel or recipient configured',severity:String(d.severity||'INFO'),prepared_at:new Date().toISOString()}},pairedItem:{item:i}};});"
+      },
+      "id": "7c43510b-7b85-49a4-8159-6ae7f4d5cf23",
+      "name": "Return Delivery Configuration Blocker",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## WF-C05 — Notification Service — Delivery Not Configured\nIncomplete integration; keep unpublished.\nNo delivery transport configured; sent=false."
+      },
+      "id": "3050d013-7ea5-4ea8-8096-1309774a0a1b",
+      "name": "Service Contract and Limits",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        176
+      ]
+    }
+  ],
+  "connections": {
+    "Receive Notification Requests": {
+      "main": [
+        [
+          {
+            "node": "Return Delivery Configuration Blocker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "0495f676-3baf-4d0d-8c88-5019f4674277",
+      "name": "Common Service",
+      "nodeIds": [
+        "7c43510b-7b85-49a4-8159-6ae7f4d5cf23"
+      ],
+      "description": "Notification Service — Delivery Not Configured"
+    }
+  ],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

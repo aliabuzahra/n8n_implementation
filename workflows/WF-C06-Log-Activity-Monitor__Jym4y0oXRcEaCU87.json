@@ -1,0 +1,131 @@
+{
+  "id": "Jym4y0oXRcEaCU87",
+  "name": "WF-C06 — Log Activity Monitor",
+  "description": "On-demand recent log activity report; reads latest 1000 rows. Not live execution monitoring and does not send alerts.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "d6fa3884-dadf-4a9e-a6c5-b0273a574dc3",
+  "activeVersionId": "d6fa3884-dadf-4a9e-a6c5-b0273a574dc3",
+  "createdAt": "2026-10-23T11:56:47.851Z",
+  "updatedAt": "2026-10-29T09:07:08.111Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 60,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "e8bb649c-a45b-4f62-961e-96e07ef1272b",
+      "name": "Receive Health Report Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "8ca6dee5-3e36-42c9-8237-aac3844c7211",
+      "name": "Read Latest 1000 Log Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "wld3aQ3a36bDgSHu",
+          "cachedResultName": "15_system_logs"
+        },
+        "limit": 1000,
+        "orderBy": true,
+        "orderByColumn": "created_at",
+        "orderByDirection": "DESC"
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "cfb9dd7c-ef3b-4a96-a1b5-f28faf2baf26",
+      "name": "Build Log Activity Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const requests=$('Receive Health Report Request').all();if(requests.length!==1)throw new Error('Send exactly one health report request');const input=requests[0].json;if(input.expected_workflows!==undefined&&(!Array.isArray(input.expected_workflows)||input.expected_workflows.some(n=>typeof n!=='string'||!n.trim())))throw new Error('expected_workflows must be an array of names');const maxAge=Number(input.max_age_minutes??60);if(!Number.isFinite(maxAge)||maxAge<=0)throw new Error('max_age_minutes must be positive');const rows=$input.all().map(i=>i.json).filter(r=>r.workflow_name&&Number.isFinite(Date.parse(r.created_at)));const grouped=new Map();for(const row of rows){const old=grouped.get(row.workflow_name);if(!old||Date.parse(row.created_at)>Date.parse(old.created_at)||Date.parse(row.created_at)===Date.parse(old.created_at)&&Number(row.id)>Number(old.id))grouped.set(row.workflow_name,row);}const names=[...new Set(input.expected_workflows?.length?input.expected_workflows:[...grouped.keys()])];const workflows=names.map(name=>{const r=grouped.get(name);const age=r?(Date.now()-Date.parse(r.created_at))/60000:null;const threshold=Number(input.workflow_thresholds_minutes?.[name]??maxAge);if(!Number.isFinite(threshold)||threshold<=0)throw new Error('Invalid workflow threshold');const status=!r?'UNKNOWN':age< -1?'CLOCK_SKEW':r.event_type==='ERROR'?'ERROR':age>threshold?(r.event_type==='START'?'STALE_RUNNING':'STALE'):r.event_type==='START'?'RUNNING':r.event_type==='SUCCESS'?'SUCCESS':r.event_type==='WARN'?'WARN':'RECENT_ACTIVITY';return {workflow_name:name,last_event:r?.event_type??null,age_minutes:age,max_age_minutes:threshold,status};});return [{json:{...input,health_report:{checked_at:new Date().toISOString(),scope:'RECENT_LOG_ACTIVITY_ONLY',sample_limit:1000,possibly_truncated:rows.length>=1000,workflows}},pairedItem:{item:0}}];"
+      }
+    },
+    {
+      "id": "32d8c053-97fa-445b-b24d-10bc42bb9fa7",
+      "name": "Service Contract and Limits",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        176,
+        128
+      ],
+      "parameters": {
+        "content": "## WF-C06 — Log Activity Monitor\nReviewed callable service; no schedule.\nInput: one object; expected_workflows[], max_age_minutes (60), workflow_thresholds_minutes{}. Latest 1000 logs only."
+      }
+    }
+  ],
+  "connections": {
+    "Receive Health Report Request": {
+      "main": [
+        [
+          {
+            "node": "Read Latest 1000 Log Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Latest 1000 Log Rows": {
+      "main": [
+        [
+          {
+            "node": "Build Log Activity Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "aa5b9d28-5e42-43ed-ab23-d99ecf2db92f",
+      "name": "Common Service",
+      "nodeIds": [
+        "8ca6dee5-3e36-42c9-8237-aac3844c7211",
+        "cfb9dd7c-ef3b-4a96-a1b5-f28faf2baf26"
+      ],
+      "description": "Workflow Health Monitor"
+    }
+  ],
+  "folder": "06 Core Services (WF-C)",
+  "published_same_as_draft": true
+}

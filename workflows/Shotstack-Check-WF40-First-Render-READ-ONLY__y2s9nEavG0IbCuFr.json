@@ -1,0 +1,71 @@
+{
+  "id": "y2s9nEavG0IbCuFr",
+  "name": "Shotstack — Check WF40 First Render (READ ONLY)",
+  "description": "Checks the existing Shotstack render ID; never submits a new render.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "1488c247-57b3-4fbc-85cd-3e5f445d2d5c",
+  "activeVersionId": null,
+  "createdAt": "2026-11-13T19:15:36.035Z",
+  "updatedAt": "2026-11-30T21:29:31.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "b25ac670-89ab-4d18-8c95-6124665aba0a",
+      "name": "Manual Status Check",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "794a93b0-7470-4043-b80b-aef56b779c99",
+      "name": "Get Shotstack Render Status",
+      "type": "@shotstack/n8n-nodes-shotstack.shotstack",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "render",
+        "operation": "getRender",
+        "renderId": "7bb31797-1199-489b-a0c3-7b8b9c635822",
+        "waitForCompletion": false
+      },
+      "credentials": {
+        "shotstackApi": {
+          "id": "V6zDCer63ZY4juiX",
+          "name": "Shotstack API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Status Check": {
+      "main": [
+        [
+          {
+            "node": "Get Shotstack Render Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

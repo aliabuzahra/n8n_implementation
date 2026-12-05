@@ -1,0 +1,942 @@
+{
+  "id": "PXUzNM3S6Q25lnKL",
+  "name": "WF-C11 — Processing Job Manager",
+  "description": "Register/read jobs and conditionally transition state in 22_processing_jobs. Serialize registration per key; no external work executed.",
+  "active": true,
+  "isArchived": false,
+  "versionId": "f31db0ce-0afe-4a9c-b26d-31f75ef9023c",
+  "activeVersionId": "f31db0ce-0afe-4a9c-b26d-31f75ef9023c",
+  "createdAt": "2026-10-23T12:42:51.240Z",
+  "updatedAt": "2026-10-29T09:07:10.349Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "eCD4YLeC7sGIsiWt",
+    "timezone": "Asia/Riyadh",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 60,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "2291d0e5-5eb7-4b0c-b0c3-a027fe291ed6",
+      "name": "Receive Job Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "a6d6bd6a-7b73-42c1-bfc6-d269c5c12117",
+      "name": "Validate Job Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items=$input.all();if(items.length!==1)throw new Error('One job request per call');const d=items[0].json;const action=String(d.action??'GET').toUpperCase();if(!['GET','REGISTER','START','COMPLETE','FAIL','RETRY'].includes(action))throw new Error('Unsupported job action');if(typeof d.job_key!=='string'||!d.job_key.trim()||d.job_key.length>250)throw new Error('job_key is required, max 250 characters');if(action==='REGISTER'&&(typeof d.job_type!=='string'||!d.job_type.trim()))throw new Error('job_type is required');const max=Number(d.max_attempts??3),lease=Number(d.lease_seconds??300);if(!Number.isInteger(max)||max<1||max>10)throw new Error('max_attempts must be 1-10');if(!Number.isInteger(lease)||lease<30||lease>3600)throw new Error('lease_seconds must be 30-3600');for(const k of ['scheduled_at','next_retry_at'])if(d[k]!==undefined&&!Number.isFinite(Date.parse(d[k])))throw new Error('Invalid '+k);return [{json:{...d,action,job_key:d.job_key.trim(),max_attempts:max,lease_seconds:lease},pairedItem:{item:0}}];"
+      }
+    },
+    {
+      "id": "b295f4c5-d541-434b-878d-8e2fd9f0ad62",
+      "name": "Read Job by Key",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "HLGQz63GOnHMpFIm",
+          "cachedResultName": "22_processing_jobs"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "job_key",
+              "condition": "eq",
+              "keyValue": "={{ $json.job_key }}"
+            }
+          ]
+        },
+        "limit": 2
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "57dc8ea1-4e3c-492f-abae-19b5cc0b1d9a",
+      "name": "Decide Job Operation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d=$('Validate Job Request').first().json;const rows=$input.all().map(i=>i.json).filter(r=>r.job_key===d.job_key);if(rows.length>1)throw new Error('Duplicate job_key; resolve rows before processing');const old=rows[0];const now=new Date().toISOString();let action='RETURN',record=old??null,outcome='FOUND',reason='';const blocked=message=>{outcome='BLOCKED';reason=message;};const staleRunning=old&&old.job_status==='RUNNING'&&(!old.lock_expires_at||Date.parse(old.lock_expires_at)<=Date.now()||(Date.now()-Date.parse(old.updated_at||0)>60000));if(d.action==='GET'){if(!old)outcome='NOT_FOUND';}else if(d.action==='REGISTER'){if(old){if(old.job_type!==d.job_type.trim())throw new Error('job_key already exists with different job_type');outcome='EXISTS';}else{action='INSERT';outcome='REGISTERED';record={job_key:d.job_key,job_type:d.job_type.trim(),draft_key:String(d.draft_key??''),content_id:String(d.content_id??''),media_id:String(d.media_id??''),provider:String(d.provider??''),model:String(d.model??''),provider_job_id:'',job_status:'PENDING',idempotency_key:String(d.idempotency_key??d.job_key),execution_id:String($execution.id),claim_token:'',last_error:'',input_json:JSON.stringify(d.job_input??{}),result_json:'{}',attempt_count:0,max_attempts:d.max_attempts,scheduled_at:d.scheduled_at??now,started_at:null,completed_at:null,next_retry_at:null,lock_expires_at:null,created_at:now,updated_at:now};}}else if(!old)outcome='NOT_FOUND';else if(d.action==='START'){if(old.job_status!=='PENDING'&&!staleRunning&&!(d.force_rerender===true&&old.job_status==='COMPLETED'))blocked('Job is not PENDING');else if(d.force_rerender!==true&&Number(old.attempt_count)>=Number(old.max_attempts))blocked('Attempt limit reached');else if(d.force_rerender!==true&&Date.parse(old.next_retry_at||old.scheduled_at||now)>Date.now())blocked('Job is not due');else{action='UPDATE';outcome='STARTED';record={...old,job_status:'RUNNING',attempt_count:d.force_rerender===true?1:Number(old.attempt_count)+1,claim_token:String($execution.id)+':'+Date.now(),lock_expires_at:new Date(Date.now()+d.lease_seconds*1000).toISOString(),started_at:now,completed_at:null,next_retry_at:null,execution_id:String($execution.id),updated_at:now};}}else if(d.action==='RETRY'){if(old.job_status!=='FAILED')blocked('Only FAILED jobs may retry');else if(Number(old.attempt_count)>=Number(old.max_attempts))blocked('Attempt limit reached');else{action='UPDATE';outcome='RETRY_SCHEDULED';record={...old,job_status:'PENDING',claim_token:'',lock_expires_at:null,next_retry_at:d.next_retry_at??new Date(Date.now()+60000).toISOString(),updated_at:now};}}else{if(old.job_status!=='RUNNING')blocked('Job is not RUNNING');else if(!d.claim_token||String(d.claim_token)!==String(old.claim_token))blocked('Claim token mismatch');else if(!old.lock_expires_at||Date.parse(old.lock_expires_at)<=Date.now())blocked('Claim lease expired');else{action='UPDATE';outcome=d.action==='COMPLETE'?'COMPLETED':'FAILED';record={...old,job_status:outcome,completed_at:now,lock_expires_at:null,provider_job_id:String(d.provider_job_id??old.provider_job_id??''),result_json:d.action==='COMPLETE'?JSON.stringify(d.result??{}):String(old.result_json??'{}'),last_error:d.action==='FAIL'?String(d.error_message??'Job failed').slice(0,4000):'',updated_at:now};}}return [{json:{write_action:action,job_record:record,expected_status:old?.job_status??'',expected_updated_at:old?.updated_at??'',expected_claim_token:old?.claim_token??'',outcome,reason},pairedItem:{item:0}}];"
+      }
+    },
+    {
+      "id": "7f02bbcb-a3df-4282-95e7-0ba010af0800",
+      "name": "Insert New Job?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        800,
+        304
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.write_action }}",
+              "rightValue": "INSERT",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1c31a991-e15c-4d15-9b4f-865369cf9479",
+      "name": "Insert New Processing Job",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1248,
+        128
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "HLGQz63GOnHMpFIm",
+          "cachedResultName": "22_processing_jobs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "attempt_count": "={{ $json.job_record.attempt_count }}",
+            "claim_token": "={{ $json.job_record.claim_token }}",
+            "completed_at": "={{ $json.job_record.completed_at }}",
+            "content_id": "={{ $json.job_record.content_id }}",
+            "created_at": "={{ $json.job_record.created_at }}",
+            "draft_key": "={{ $json.job_record.draft_key }}",
+            "execution_id": "={{ $json.job_record.execution_id }}",
+            "idempotency_key": "={{ $json.job_record.idempotency_key }}",
+            "input_json": "={{ $json.job_record.input_json }}",
+            "job_key": "={{ $json.job_record.job_key }}",
+            "job_status": "={{ $json.job_record.job_status }}",
+            "job_type": "={{ $json.job_record.job_type }}",
+            "last_error": "={{ $json.job_record.last_error }}",
+            "lock_expires_at": "={{ $json.job_record.lock_expires_at }}",
+            "max_attempts": "={{ $json.job_record.max_attempts }}",
+            "media_id": "={{ $json.job_record.media_id }}",
+            "model": "={{ $json.job_record.model }}",
+            "next_retry_at": "={{ $json.job_record.next_retry_at }}",
+            "provider": "={{ $json.job_record.provider }}",
+            "provider_job_id": "={{ $json.job_record.provider_job_id }}",
+            "result_json": "={{ $json.job_record.result_json }}",
+            "scheduled_at": "={{ $json.job_record.scheduled_at }}",
+            "started_at": "={{ $json.job_record.started_at }}",
+            "updated_at": "={{ $json.job_record.updated_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "attempt_count",
+              "displayName": "attempt_count",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "claim_token",
+              "displayName": "claim_token",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "content_id",
+              "displayName": "content_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "draft_key",
+              "displayName": "draft_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "idempotency_key",
+              "displayName": "idempotency_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "input_json",
+              "displayName": "input_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "job_status",
+              "displayName": "job_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "job_type",
+              "displayName": "job_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "lock_expires_at",
+              "displayName": "lock_expires_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "max_attempts",
+              "displayName": "max_attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "media_id",
+              "displayName": "media_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "model",
+              "displayName": "model",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "next_retry_at",
+              "displayName": "next_retry_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "provider",
+              "displayName": "provider",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "provider_job_id",
+              "displayName": "provider_job_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "result_json",
+              "displayName": "result_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "scheduled_at",
+              "displayName": "scheduled_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "started_at",
+              "displayName": "started_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "optimizeBulk": false
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7bdf8bc1-32fc-426c-9e9e-49ec6e115b39",
+      "name": "Return Verified Job Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1472,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const original=$('Receive Job Request').first().json;const plan=$('Decide Job Operation').first().json;let record=plan.job_record;let outcome=plan.outcome,reason=plan.reason;if(plan.write_action!=='RETURN'){const rows=$input.all().map(i=>i.json).filter(r=>r.job_key===plan.job_record.job_key);if(rows.length!==1||rows[0].job_status!==plan.job_record.job_status||String(rows[0].claim_token??'')!==String(plan.job_record.claim_token??'')){outcome='CONFLICT';reason='Conditional write did not return the expected job state';record=null;}else record=rows[0];}return [{json:{...original,job_result:{outcome,reason,record,registration_requires_serialization:true,external_work_executed:false}},pairedItem:{item:0}}];"
+      }
+    },
+    {
+      "id": "4d8f0a6c-301c-4b8b-9fbe-28bd2deb1420",
+      "name": "Update Existing Job?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1024,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.write_action }}",
+              "rightValue": "UPDATE",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "69b1d8a0-1c14-4687-9bea-1434f8a956a5",
+      "name": "Conditionally Update Processing Job",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1248,
+        320
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "HLGQz63GOnHMpFIm",
+          "cachedResultName": "22_processing_jobs"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ String($json.job_record.id) }}"
+            },
+            {
+              "keyName": "job_status",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_status }}"
+            },
+            {
+              "keyName": "updated_at",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_updated_at }}"
+            },
+            {
+              "keyName": "claim_token",
+              "condition": "eq",
+              "keyValue": "={{ $json.expected_claim_token }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "attempt_count": "={{ $json.job_record.attempt_count }}",
+            "claim_token": "={{ $json.job_record.claim_token }}",
+            "completed_at": "={{ $json.job_record.completed_at }}",
+            "content_id": "={{ $json.job_record.content_id }}",
+            "created_at": "={{ $json.job_record.created_at }}",
+            "draft_key": "={{ $json.job_record.draft_key }}",
+            "execution_id": "={{ $json.job_record.execution_id }}",
+            "idempotency_key": "={{ $json.job_record.idempotency_key }}",
+            "input_json": "={{ $json.job_record.input_json }}",
+            "job_key": "={{ $json.job_record.job_key }}",
+            "job_status": "={{ $json.job_record.job_status }}",
+            "job_type": "={{ $json.job_record.job_type }}",
+            "last_error": "={{ $json.job_record.last_error }}",
+            "lock_expires_at": "={{ $json.job_record.lock_expires_at }}",
+            "max_attempts": "={{ $json.job_record.max_attempts }}",
+            "media_id": "={{ $json.job_record.media_id }}",
+            "model": "={{ $json.job_record.model }}",
+            "next_retry_at": "={{ $json.job_record.next_retry_at }}",
+            "provider": "={{ $json.job_record.provider }}",
+            "provider_job_id": "={{ $json.job_record.provider_job_id }}",
+            "result_json": "={{ $json.job_record.result_json }}",
+            "scheduled_at": "={{ $json.job_record.scheduled_at }}",
+            "started_at": "={{ $json.job_record.started_at }}",
+            "updated_at": "={{ $json.job_record.updated_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "attempt_count",
+              "displayName": "attempt_count",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "claim_token",
+              "displayName": "claim_token",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "content_id",
+              "displayName": "content_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "draft_key",
+              "displayName": "draft_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "idempotency_key",
+              "displayName": "idempotency_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "input_json",
+              "displayName": "input_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "job_status",
+              "displayName": "job_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "job_type",
+              "displayName": "job_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "lock_expires_at",
+              "displayName": "lock_expires_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "max_attempts",
+              "displayName": "max_attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "media_id",
+              "displayName": "media_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "model",
+              "displayName": "model",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "next_retry_at",
+              "displayName": "next_retry_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "provider",
+              "displayName": "provider",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "provider_job_id",
+              "displayName": "provider_job_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "result_json",
+              "displayName": "result_json",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "scheduled_at",
+              "displayName": "scheduled_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "started_at",
+              "displayName": "started_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "type": "dateTime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "457b4a79-29cf-4ac2-97f9-5c2137fc0c62",
+      "name": "Sticky Note c967fe70",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        672,
+        400
+      ],
+      "parameters": {
+        "content": "## Processing Job Manager\nOne request per call. action=GET|REGISTER|START|COMPLETE|FAIL|RETRY; job_key required. REGISTER needs job_type. COMPLETE/FAIL need the claim_token returned by START. Default max_attempts=3, lease_seconds=300. No external work is executed. Conditional updates check row id, prior status, prior updated_at and prior claim token. Serialize REGISTER calls per job_key: Data Tables do not enforce a unique constraint. Expired running jobs require reconciliation; no automatic lease stealing."
+      }
+    }
+  ],
+  "connections": {
+    "Receive Job Request": {
+      "main": [
+        [
+          {
+            "node": "Validate Job Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Job Request": {
+      "main": [
+        [
+          {
+            "node": "Read Job by Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Job by Key": {
+      "main": [
+        [
+          {
+            "node": "Decide Job Operation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide Job Operation": {
+      "main": [
+        [
+          {
+            "node": "Insert New Job?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert New Job?": {
+      "main": [
+        [
+          {
+            "node": "Insert New Processing Job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Existing Job?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert New Processing Job": {
+      "main": [
+        [
+          {
+            "node": "Return Verified Job Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Existing Job?": {
+      "main": [
+        [
+          {
+            "node": "Conditionally Update Processing Job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Verified Job Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conditionally Update Processing Job": {
+      "main": [
+        [
+          {
+            "node": "Return Verified Job Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "7ae27274-3230-4aa4-82c9-3e2194177a9f",
+      "name": "Validate and Read Job",
+      "nodeIds": [
+        "a6d6bd6a-7b73-42c1-bfc6-d269c5c12117",
+        "b295f4c5-d541-434b-878d-8e2fd9f0ad62",
+        "57dc8ea1-4e3c-492f-abae-19b5cc0b1d9a"
+      ],
+      "description": "Validate one request and read at most two matches to detect duplicate job keys."
+    },
+    {
+      "id": "1d160342-2aab-4eff-9b0a-6ce7d9f65791",
+      "name": "Apply and Verify Job Operation",
+      "nodeIds": [
+        "7f02bbcb-a3df-4282-95e7-0ba010af0800",
+        "4d8f0a6c-301c-4b8b-9fbe-28bd2deb1420",
+        "1c31a991-e15c-4d15-9b4f-865369cf9479",
+        "69b1d8a0-1c14-4687-9bea-1434f8a956a5",
+        "7bdf8bc1-32fc-426c-9e9e-49ec6e115b39"
+      ],
+      "description": "Register or conditionally transition job state, then verify the returned row."
+    }
+  ],
+  "folder": "06 Core Services (WF-C)",
+  "published_same_as_draft": true
+}

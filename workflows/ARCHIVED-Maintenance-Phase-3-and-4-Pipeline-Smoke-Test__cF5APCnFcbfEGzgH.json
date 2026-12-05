@@ -1,0 +1,152 @@
+{
+  "id": "cF5APCnFcbfEGzgH",
+  "name": "[ARCHIVED] Maintenance — Phase 3 and 4 Pipeline Smoke Test",
+  "description": "Synthetic-only text approval -> staging -> media job -> local JPEG -> validation. No live social publishing; exact-key cleanup is a separate maintenance helper.",
+  "active": false,
+  "isArchived": true,
+  "versionId": "326964be-36d7-4c10-b6ea-d22734651620",
+  "activeVersionId": null,
+  "createdAt": "2026-10-23T18:55:43.719Z",
+  "updatedAt": "2026-11-10T13:09:20.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "fb184a4c-d985-45ff-8366-b0a4cc994a18",
+      "name": "Run Synthetic Pipeline Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "77a82d93-d992-463a-82fd-ba30a412b04c",
+      "name": "Prepare Synthetic Text Approval",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      draft_key: \"DRAFT_INSIGHT_CLASS_FULLTIME_1603035_INSTAGRAM_ar\",\n      decision: \"APPROVED\",\n      content_version: 1,\n      expected_updated_at: \"2026-10-27T14:40:30.933Z\",\n      review_request_id: \"PRETEST_20261027_AR_1603035_FT_TEXT\",\n      reviewer_id: \"GM_ALI_PRETEST\",\n      reviewer_name: \"Ali Abuzahra\",\n      review_note: \"Pre-test batch (slot 3/3): Arabic fulltime match post approved by GM Ali [t43u] for Instagram live publishing verification.\"\n    }\n  }\n];"
+      }
+    },
+    {
+      "id": "24280d46-05eb-4b65-8aa0-6b2e5a3b56ce",
+      "name": "Approve Only Synthetic Text",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "each",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "v6iPNPB9VON8O5GL"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "eb3f9483-1876-4fc6-adc3-f5bff74f663a",
+      "name": "Run Approved Media Planner",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "mode": "once",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "m8fjlUyDYBvKx2Pi"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "0720b5f2-db75-424f-a418-29d833c72d94",
+      "name": "Return Synthetic Production Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    }
+  ],
+  "connections": {
+    "Run Synthetic Pipeline Test": {
+      "main": [
+        [
+          {
+            "node": "Prepare Synthetic Text Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Synthetic Text Approval": {
+      "main": [
+        [
+          {
+            "node": "Approve Only Synthetic Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approve Only Synthetic Text": {
+      "main": [
+        [
+          {
+            "node": "Run Approved Media Planner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Approved Media Planner": {
+      "main": [
+        [
+          {
+            "node": "Return Synthetic Production Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}

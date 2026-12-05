@@ -1,0 +1,89 @@
+{
+  "id": "pVZH1P3B6hC3IKTB",
+  "name": "LR V2 — Media Insights API Probe (SHADOW, inactive)",
+  "description": "Manual-only test of media insight metrics for one existing Instagram post. No data mutations or publishing.",
+  "active": false,
+  "isArchived": false,
+  "versionId": "c7c752cb-3263-466e-b712-a5b643101d33",
+  "activeVersionId": null,
+  "createdAt": "2026-11-13T19:37:17.823Z",
+  "updatedAt": "2026-11-13T19:37:17.823Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "0318de0e-692b-4f69-bf02-87908d064cdb",
+      "name": "Manual Insights Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "96d43362-e054-4c75-9ac1-456658b67664",
+      "name": "Read One Media Insights",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://graph.instagram.com/18107205272548123/insights",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "metric",
+              "value": "reach,saved,shares,views"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "UKFfddKWAmOjzMa3",
+          "name": "Simplified Custom Auth account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Insights Test": {
+      "main": [
+        [
+          {
+            "node": "Read One Media Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": null,
+  "published_same_as_draft": false
+}

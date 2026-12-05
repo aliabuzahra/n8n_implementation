@@ -1,0 +1,163 @@
+{
+  "id": "bNccWiL8V9n9dqei",
+  "name": "WF-43 — Snapchat End-to-End Release Readiness (Manual / Read Only)",
+  "description": null,
+  "active": false,
+  "isArchived": true,
+  "versionId": "41013599-a9b3-4832-85db-76b2700bbe9e",
+  "activeVersionId": null,
+  "createdAt": "2026-11-09T15:21:56.705Z",
+  "updatedAt": "2026-11-10T13:08:31.000Z",
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodes": [
+    {
+      "id": "7c39c0d7-849c-42a8-aed3-8ec4b926a81a",
+      "name": "Manual Snapchat Release Readiness",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5a57fe5b-1c0d-4dad-8357-95bdea25839c",
+      "name": "Read Snapchat Source Media",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "IgytOGhcCMrzGabj",
+          "mode": "id"
+        },
+        "returnAll": false,
+        "limit": 100
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ace04685-2e4c-4bd2-8b6b-05d27cb5be91",
+      "name": "Read Snapchat Sandbox Claims",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "atrUW22mNCnKN38C",
+          "mode": "id"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c44210d9-7986-41dd-b2ba-c6b2116b6dea",
+      "name": "Read Snapchat Publication History",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "iCVxKW9xCmEa1E25",
+          "mode": "id"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c39a3da6-40c1-40ed-9212-d094bfa17154",
+      "name": "Snapchat Release Gate Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const media=$('Read Snapchat Source Media').all().map(x=>x.json).filter(x=>x.media_id);const claims=$('Read Snapchat Sandbox Claims').all().map(x=>x.json).filter(x=>x.snap_key);const published=$('Read Snapchat Publication History').all().map(x=>x.json).filter(x=>x.snap_key);const counts=new Map();for(const c of claims){const k=String(c.profile_id)+'|'+String(c.snap_key);counts.set(k,(counts.get(k)||0)+1);}const duplicateClaims=[...counts].filter(([k,n])=>n>1).map(([key,count])=>({key,count}));const now=Date.now();const pendingReconciliation=claims.filter(c=>c.state==='UNKNOWN'||(['PROCESSING','RESERVED'].includes(c.state)&&(!Number.isFinite(Date.parse(c.lease_expires_at))||Date.parse(c.lease_expires_at)<=now)));const candidates=media.map(m=>{const w=Number(m.width_px),h=Number(m.height_px);const ratioOk=w>0&&h>0&&Math.abs(w/h-9/16)<0.02;const rights=m.media_rights_confirmed===true&&m.asset_review_status==='APPROVED'&&m.validation_status==='VALIDATED';return {media_id:m.media_id,ready_for_snapchat_metadata:ratioOk&&rights&&String(m.storage_url||'').startsWith('https://'),needs_9_16_transform:!ratioOk,rights_confirmed:rights};});const blockers=['NO_ATOMIC_UNIQUENESS_OR_ENFORCED_SINGLE_WRITER','NO_VERIFIED_9_16_RENDER_PIPELINE','NO_BYTE_LEVEL_MEDIA_VALIDATION','NO_APPROVED_SNAPCHAT_UPLOAD_PUBLISH_PATH','NO_EXPLICIT_PRODUCTION_PUBLISH_APPROVAL'];if(duplicateClaims.length)blockers.push('DUPLICATE_SANDBOX_CLAIMS');if(pendingReconciliation.length)blockers.push('UNRESOLVED_SANDBOX_LEASES');if(!candidates.some(c=>c.ready_for_snapchat_metadata))blockers.push('NO_METADATA_READY_MEDIA_IN_SAMPLE');return [{json:{status:'NOT_READY_FOR_PRODUCTION',production_gate:'LOCKED',media_sample_count:candidates.length,metadata_ready_count:candidates.filter(c=>c.ready_for_snapchat_metadata).length,requires_9_16_count:candidates.filter(c=>c.needs_9_16_transform).length,sandbox_claims:claims.length,duplicate_claims:duplicateClaims,pending_reconciliation:pendingReconciliation.map(x=>({id:x.id,snap_key:x.snap_key,state:x.state})),publication_history_rows:published.length,blockers,media_sample:candidates.slice(0,10),uploads:0,writes:0,published:0}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Snapchat Release Readiness": {
+      "main": [
+        [
+          {
+            "node": "Read Snapchat Source Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Snapchat Source Media": {
+      "main": [
+        [
+          {
+            "node": "Read Snapchat Sandbox Claims",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Snapchat Sandbox Claims": {
+      "main": [
+        [
+          {
+            "node": "Read Snapchat Publication History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Snapchat Publication History": {
+      "main": [
+        [
+          {
+            "node": "Snapchat Release Gate Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "folder": "to be deleted",
+  "published_same_as_draft": false
+}
